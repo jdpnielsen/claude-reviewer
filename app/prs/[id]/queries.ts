@@ -275,7 +275,10 @@ export function useDeleteCommentMutation(id: string) {
   return useMutation({
     mutationFn: (commentUuid: string) =>
       apiClient.delete(`/api/prs/${id}/comments${buildQuery({ uuid: commentUuid })}`),
-    onMutate: (commentUuid) => {
+    onMutate: async (commentUuid) => {
+      // A poll already in flight was answered before the delete, so letting
+      // it land would put the comment back until the next one.
+      await queryClient.cancelQueries({ queryKey: prCommentsQueryKey(id) });
       let original: CommentWithReplies | undefined;
       updateComments(queryClient, id, (comments) =>
         comments.filter((c) => {
@@ -293,6 +296,9 @@ export function useDeleteCommentMutation(id: string) {
         updateComments(queryClient, id, (comments) => [...comments, original]);
       }
     },
+    // Cancelling a poll's first fetch leaves nothing to update optimistically
+    // (the page falls back to the PR query's comments), so refetch either way.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
   });
 }
 

@@ -257,6 +257,9 @@ describe('PR Workflow E2E Tests', () => {
       expect(await confirmDialogMessage()).toBe('Delete this comment and its 1 reply?');
       await acceptConfirmDialog();
 
+      await page.waitForFunction(() => !document.body.textContent?.includes('Good catch'), {
+        timeout: 10000,
+      });
       const content = await page.content();
       expect(content).not.toContain('Good catch');
     });
