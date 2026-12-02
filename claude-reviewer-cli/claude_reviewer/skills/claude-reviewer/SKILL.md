@@ -33,15 +33,33 @@ touch, anything that will outlive this conversation.
    `claude-reviewer serve` on their behalf. If the check comes back not-running, ask
    them to run it before you hand over a URL.
 
+## Open (or update) early: don't wait on slow checks
+
+The human's review is the slowest step in the loop, so start it as soon as the diff is
+worth reading. Once the **fast checks** pass — lint, typecheck, formatting, and unit
+tests (the ones that finish in seconds to a minute or two) — commit and `create` the PR
+(or `update` an existing one) straight away. Then run the slow ones: e2e/browser tests,
+integration suites, full builds, visual runs, anything that takes minutes.
+
+- Don't end a turn with "I'll open the claude-reviewer PR once the checks pass." Open
+  it now and say which slow checks are still running.
+- If a slow check then fails, fix it, commit, and `update` the PR again, mentioning the
+  fix in a `reply` or the description if the reviewer may have read the old version.
+  An extra `update` is cheap; a reviewer left idle while e2e runs is not.
+- Do hold back when a fast check fails, or the change doesn't build — that diff isn't
+  ready to read yet.
+- Same for every later round: after addressing feedback, run the fast checks, `update`,
+  then re-run the slow ones.
+
 ## The review loop
 
 ```bash
-# 1. Make the change on a feature branch, commit it
+# 1. Make the change on a feature branch, run the fast checks, commit it
 git checkout -b feature/my-change
-# ...edit...
+# ...edit... then lint / typecheck / unit tests
 git add -A && git commit -m "Add the thing"
 
-# 2. Open a PR for review
+# 2. Open a PR for review now - run e2e/slow suites afterwards, `update` if they fail
 claude-reviewer create --title "Add the thing" --base main
 # -> PR #a1b2c3d4 created. Review URL: http://localhost:41729/prs/a1b2c3d4
 
@@ -56,7 +74,7 @@ claude-reviewer watch a1b2c3d4
 claude-reviewer comments a1b2c3d4 --unresolved
 # a comment may include a suggested change - see below
 
-# 5. Make the fixes, commit them
+# 5. Make the fixes, run the fast checks, commit them
 git add -A && git commit -m "Address review feedback"
 
 # 6. Tell the reviewer what you changed, per comment

@@ -54,6 +54,10 @@ a merged mistake isn't.
    stacks it on that PR automatically, so each step gets reviewed on its own.
 4. **Is the change actually committed?** claude-reviewer diffs `base..head` from git,
    not the working tree. Commit first if you haven't.
+5. **Have the fast checks passed?** Lint, typecheck and unit tests, yes — but don't
+   hold the question (or the PR) for e2e, integration or other slow suites. Ask now,
+   run those while the human reviews, and `update` the PR if one fails. Never end a
+   turn with "I'll open the PR once the checks pass."
 
 ## How to ask
 
