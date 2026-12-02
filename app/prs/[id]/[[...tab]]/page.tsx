@@ -381,8 +381,25 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     }
   };
 
+  const diffCardId = (path: string) => `file-${path.replace(/[^a-zA-Z0-9]/g, '-')}`;
+
   const scrollToDiff = (path: string) => {
-    scrollIntoMain(document.getElementById(`file-${path.replace(/[^a-zA-Z0-9]/g, '-')}`));
+    scrollIntoMain(document.getElementById(diffCardId(path)));
+  };
+
+  // After `current` is marked reviewed (and so collapsed): bring the next
+  // card's top into view, so the reviewer carries on from its start instead
+  // of landing part-way down it (or wherever the collapse left them). The
+  // last card scrolls itself back into view instead. Waits a frame for the
+  // collapse to render; cards that aren't rendered are skipped.
+  const scrollToNextCard = (selector: string, current: Element | null) => {
+    requestAnimationFrame(() => {
+      const cards = [...document.querySelectorAll(selector)].filter(
+        (el) => el === current || el.getClientRects().length > 0,
+      );
+      const index = current ? cards.indexOf(current) : -1;
+      scrollIntoMain(cards[index + 1] ?? current);
+    });
   };
 
   // Run when a "View in Files" link (see CommentLink) is followed in this
@@ -664,6 +681,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
       // just said they're done with this file, so there's no reason to make
       // them wait or collapse it themselves.
       if (isFileExpanded(filePath)) toggleFile(filePath);
+      scrollToNextCard('.file-diff', document.getElementById(diffCardId(filePath)));
     }
   };
 
