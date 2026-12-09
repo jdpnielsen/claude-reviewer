@@ -462,6 +462,7 @@ class TestPrintComment:
                 "author": "Claude",
                 "text": "```suggestion\nreturn total - 1\n```",
                 "suggestions": [["return total - 1"]],
+                "source_url": None,
             }
         ]
 

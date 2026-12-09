@@ -28,6 +28,8 @@ export interface CommentReply {
   author: string;
   author_kind: AuthorKind;
   content: string;
+  // See Comment.source_url.
+  source_url: string | null;
   created_at: string;
 }
 
@@ -64,6 +66,9 @@ export interface Comment {
   // reviewer (author is null for a comment written before authors existed).
   author: string | null;
   author_kind: AuthorKind;
+  // The GitHub comment this was mirrored from by `claude-reviewer mirror` -
+  // null for one written here.
+  source_url: string | null;
 }
 
 export interface CommentWithReplies {

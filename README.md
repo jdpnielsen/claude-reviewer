@@ -155,6 +155,7 @@ claude-reviewer merge a1b2c3d4
 | `claude-reviewer comment <id> "text" (-l file:line[-end] [--old] [-c sha] \| --commit-message sha)` | Leave a review comment on a diff line/range or a commit message, marked in the web UI as an AI review |
 | `claude-reviewer move <id> <comment-uuid> -l file:line[-end] [--old] [-c sha]` | Re-anchor a comment `update` couldn't follow to where its code is now |
 | `claude-reviewer reply <id> <comment-uuid> "text" [-a author]` | Reply to a comment; `-a` defaults to `claude`, or use `-a me`/`-a <name>` |
+| `claude-reviewer mirror <id> [--dry-run]` | Copy a GitHub PR's comments (GitHub REST JSON on stdin, e.g. from `gh api --paginate`) into the review as `github:<login>` authors; re-runs add only new ones |
 | `claude-reviewer authors list\|add\|edit\|remove\|set-default` | Manage reviewer/agent identities used for reply attribution |
 | `claude-reviewer update <id> [-t title] [-d description] [-b base] [-h head] [-r repo]` | Update PR diff after making changes, listing threads it couldn't re-anchor; optionally retitle, rewrite the description, retarget the base branch, repoint at a new head branch, or move the PR to another checkout; warns when PRs stacked on it need restacking |
 | `claude-reviewer merge <id>` | Merge an approved PR (stacks merge bottom-up); PRs stacked on it are retargeted at its base branch |

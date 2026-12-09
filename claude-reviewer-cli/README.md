@@ -77,6 +77,7 @@ claude-reviewer merge a1b2c3d4 --push
 | `comment <id> "text" (-l file:line[-end] [--old] [-c sha] \| --commit-message sha)` | Leave a review comment on a diff line/range or a commit message, marked in the web UI as an AI review |
 | `move <id> <comment-uuid> -l file:line[-end] [--old] [-c sha]` | Re-anchor a comment `update` couldn't follow to where its code is now |
 | `reply <id> <comment-uuid> "text" [-a author]` | Reply to a comment (defaults to `claude`; use `-a me` for the configured human reviewer) |
+| `mirror <id> [file\|-] [--dry-run]` | Copy a GitHub PR's comments (GitHub REST JSON on stdin) into the review, as `github:<login>` authors; re-runs add only new ones |
 | `authors list\|add\|edit\|remove\|set-default` | Manage reviewer/agent identities |
 | `update [-t title] [-d description] [-b base] [-h head] [-r repo]` | Update PR diff after making changes, listing threads it couldn't re-anchor; optionally retitle, rewrite the description, retarget the base branch, repoint at a new head branch, or move the PR to another checkout; warns when PRs stacked on it need restacking |
 | `merge` | Merge an approved PR (stacks merge bottom-up); PRs stacked on it are retargeted at its base branch |
@@ -253,6 +254,19 @@ open, and one whose stacked PRs still need restacking. After a merge, the PRs
 stacked directly on it are retargeted at its base branch (before `--delete-branch`
 removes the old one) and re-diffed; since merges are `--no-ff`, their diffs - and
 review status - normally carry over unchanged.
+
+### Mirror a GitHub PR's comments
+
+```bash
+# Copy review comments, reviews and conversation comments from GitHub PR #N.
+# Re-run the same command to pick up new ones; --dry-run previews.
+{ gh api --paginate repos/OWNER/REPO/pulls/N/comments; gh api --paginate repos/OWNER/REPO/pulls/N/reviews; gh api --paginate repos/OWNER/REPO/issues/N/comments; } | claude-reviewer mirror <id>
+```
+
+Each GitHub user is registered as the author `github:<login>` (kind `agent` for
+bots), and each mirrored comment keeps a link to the original. Inline comments
+that are outdated or off the local diff come in orphaned. Nothing is written
+back to GitHub.
 
 ### Manage Authors
 
