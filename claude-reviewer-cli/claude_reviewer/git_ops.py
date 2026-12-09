@@ -329,76 +329,6 @@ class GitOps:
         """Check if a branch exists."""
         return branch in [str(b.name) for b in self.repo.heads]
 
-    def merge(
-        self,
-        head_branch: str,
-        base_branch: str = "main",
-        message: str | None = None,
-    ) -> GitResult:
-        """Merge head branch into base branch."""
-        try:
-            original_branch = self.get_current_branch()
-
-            # Checkout base branch
-            self.repo.git.checkout(base_branch)
-
-            # Merge with no-ff
-            merge_msg = message or f"Merge branch '{head_branch}' into {base_branch}"
-            self.repo.git.merge(head_branch, "--no-ff", "-m", merge_msg)
-
-            return {
-                "success": True,
-                "message": f"Merged {head_branch} into {base_branch}",
-                "previous_branch": original_branch,
-            }
-        except GitCommandError as e:
-            # Try to abort merge if it failed
-            # Try to abort merge if it failed
-            with contextlib.suppress(GitCommandError):
-                self.repo.git.merge("--abort")
-            return {
-                "success": False,
-                "message": str(e),
-            }
-
-    def push(
-        self,
-        remote: str = "origin",
-        branch: str | None = None,
-        set_upstream: bool = False,
-    ) -> GitResult:
-        """Push to remote."""
-        try:
-            target_branch = branch or self.get_current_branch()
-            args: list[str] = [remote, target_branch]
-            if set_upstream:
-                args = ["-u", *args]
-            self.repo.git.push(*args)
-            return {
-                "success": True,
-                "message": f"Pushed {target_branch} to {remote}",
-            }
-        except GitCommandError as e:
-            return {
-                "success": False,
-                "message": str(e),
-            }
-
-    def delete_branch(self, branch: str, force: bool = False) -> GitResult:
-        """Delete a local branch."""
-        try:
-            flag = "-D" if force else "-d"
-            self.repo.git.branch(flag, branch)
-            return {
-                "success": True,
-                "message": f"Deleted branch {branch}",
-            }
-        except GitCommandError as e:
-            return {
-                "success": False,
-                "message": str(e),
-            }
-
     def checkout(self, ref: str) -> GitResult:
         """Checkout a branch or commit."""
         try:
@@ -448,6 +378,31 @@ class GitOps:
                 "success": False,
                 "message": str(e),
             }
+
+    def delete_branch(self, branch: str) -> GitResult:
+        """Delete a local branch with `git branch -D`, merged or not - a branch
+        squash-merged elsewhere never counts as merged here."""
+        try:
+            self.repo.git.branch("-D", branch)
+            return {
+                "success": True,
+                "message": f"Deleted branch {branch}",
+            }
+        except GitCommandError as e:
+            return {
+                "success": False,
+                "message": str(e),
+            }
+
+    def worktree_for_branch(self, branch: str) -> tuple[str, bool] | None:
+        """The worktree `branch` is checked out in, as (path, whether it's the
+        main worktree), or None when no worktree has it checked out."""
+        output = str(self.repo.git.worktree("list", "--porcelain"))
+        for index, entry in enumerate(output.strip().split("\n\n")):
+            lines = entry.splitlines()
+            if f"branch refs/heads/{branch}" in lines:
+                return lines[0].removeprefix("worktree "), index == 0
+        return None
 
     def has_uncommitted_changes(self) -> bool:
         """Check if there are uncommitted changes."""

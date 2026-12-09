@@ -31,6 +31,7 @@ function renderHeader(
   repoAvailable: boolean,
   onDelete: () => void = () => {},
   pr: PullRequest = basePR,
+  onClose: (merged: boolean, deleteBranch: boolean) => void = () => {},
 ) {
   return render(
     <PRHeader
@@ -42,7 +43,7 @@ function renderHeader(
       deleting={false}
       repoAvailable={repoAvailable}
       onRequestAIReview={() => {}}
-      onClose={() => {}}
+      onClose={onClose}
       onReopen={() => {}}
       onSync={() => {}}
       onDelete={onDelete}
@@ -71,6 +72,32 @@ describe('PRHeader', () => {
     // Explains itself rather than just going dead.
     expect(button('Sync').title).toContain('no longer exists');
     expect(button('AI Review').title).toContain('no longer exists');
+  });
+
+  test('Close offers closing as merged or without merging', () => {
+    const onClose = vi.fn<(merged: boolean, deleteBranch: boolean) => void>();
+    renderHeader(true, () => {}, basePR, onClose);
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    fireEvent.click(button('Close'));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Close as merged/ }));
+    expect(onClose).toHaveBeenLastCalledWith(true, true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    fireEvent.click(button('Close'));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Delete branch/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Close without merging/ }));
+    expect(onClose).toHaveBeenLastCalledWith(false, false);
+  });
+
+  test('Close never asks to delete the branch of a PR whose checkout is gone', () => {
+    const onClose = vi.fn<(merged: boolean, deleteBranch: boolean) => void>();
+    renderHeader(false, () => {}, basePR, onClose);
+
+    fireEvent.click(button('Close'));
+    expect(screen.queryByRole('checkbox', { name: /Delete branch/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Close as merged/ }));
+    expect(onClose).toHaveBeenLastCalledWith(true, false);
   });
 
   test('Close and Delete stay available with the repo gone - both are DB-only', () => {

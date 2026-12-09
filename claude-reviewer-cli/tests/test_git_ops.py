@@ -155,27 +155,8 @@ class TestDiffOperations:
         assert "stat" in stats
 
 
-class TestMergeOperations:
-    """Tests for merge operations."""
-
-    def test_merge_success(self, git_ops: GitOps, temp_git_repo: Path) -> None:
-        """Test successful merge."""
-        repo = git_ops.repo
-        original_branch = git_ops.get_current_branch()
-
-        # Create feature branch
-        repo.git.checkout("-b", "feature-merge")
-        new_file = temp_git_repo / "feature.txt"
-        new_file.write_text("feature content")
-        repo.index.add(["feature.txt"])
-        repo.index.commit("Feature commit")
-
-        # Go back to main and merge
-        repo.git.checkout(original_branch)
-        result = git_ops.merge("feature-merge", original_branch)
-
-        assert result["success"] is True
-        assert "Merged" in result["message"]
+class TestWorkingTreeOperations:
+    """Tests for working tree state."""
 
     def test_has_uncommitted_changes(self, git_ops: GitOps, temp_git_repo: Path) -> None:
         """Test detecting uncommitted changes."""

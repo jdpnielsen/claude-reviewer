@@ -1,4 +1,4 @@
-"""Tests for stacked PRs: deriving stacks, and create/list/show/update/merge/
+"""Tests for stacked PRs: deriving stacks, and create/list/show/update/close/
 restack treating them as one."""
 
 from __future__ import annotations
@@ -276,64 +276,196 @@ class TestStackCommands:
         assert result.exit_code == 1
         assert "uncommitted changes" in result.output
 
-    def test_merge_refuses_a_pr_whose_parent_is_open(self, temp_db: Path, repo: Path) -> None:
-        a, b, _ = self._create_stack(repo)
-        self._approve(b)
+    def _squash_merge_a(self, repo: Path) -> None:
+        """Land a on main the way a GitHub squash merge does: a new commit
+        with a's changes, which b and c don't descend from."""
+        _run_git(repo, ["checkout", "-q", "main"])
+        _run_git(repo, ["checkout", "a", "--", "a.txt"])
+        _run_git(repo, ["commit", "-q", "-m", "a (squashed)"])
 
-        result = CliRunner().invoke(main, ["merge", b.uuid, "--no-push"])
+    def test_close_records_closed_or_merged(self, temp_db: Path, repo: Path) -> None:
+        a = self._create(repo, "a")
+        result = CliRunner().invoke(main, ["close", a.uuid, "--yes"])
+        assert result.exit_code == 0, result.output
+        assert self._pr(a.uuid).status == PRStatus.CLOSED
 
-        assert result.exit_code == 1
-        assert a.uuid in result.output
-        assert self._pr(b.uuid).status == PRStatus.APPROVED
+        b = self._create(repo, "b", "--base", "main")
+        result = CliRunner().invoke(main, ["close", b.uuid], input="y\n")
+        assert result.exit_code == 0, result.output
+        assert self._pr(b.uuid).status == PRStatus.CLOSED
 
-    def test_merge_refuses_while_children_are_stale(self, temp_db: Path, repo: Path) -> None:
-        a, _, _ = self._create_stack(repo)
-        self._amend_a(repo)
-        CliRunner().invoke(main, ["update", a.uuid])
-        self._approve(a)
+        c = self._create(repo, "c", "--base", "main")
+        result = CliRunner().invoke(main, ["close", c.uuid, "--merged", "--yes"])
+        assert result.exit_code == 0, result.output
+        assert self._pr(c.uuid).status == PRStatus.MERGED
 
-        result = CliRunner().invoke(main, ["merge", a.uuid, "--no-push"])
+        result = CliRunner().invoke(main, ["close", c.uuid, "--yes"])
+        assert "already merged" in result.output
+        assert self._pr(c.uuid).status == PRStatus.MERGED
 
-        assert result.exit_code == 1
-        assert f"restack {a.uuid}" in result.output
-        assert self._pr(a.uuid).status == PRStatus.APPROVED
+    def test_close_declined_leaves_the_pr_open(self, temp_db: Path, repo: Path) -> None:
+        a = self._create(repo, "a")
+        result = CliRunner().invoke(main, ["close", a.uuid, "--merged"], input="n\n")
+        assert result.exit_code == 0, result.output
+        assert self._pr(a.uuid).status == PRStatus.PENDING
 
-    def test_merge_retargets_children_keeping_their_review(self, temp_db: Path, repo: Path) -> None:
+    def _branch_exists(self, repo: Path, branch: str) -> bool:
+        return _run_git(repo, ["branch", "--list", branch]) != ""
+
+    def test_close_delete_branch_deletes_it_after_moving_the_stack(
+        self, temp_db: Path, repo: Path
+    ) -> None:
         a, b, c = self._create_stack(repo)
-        self._approve(a)
-        self._approve(b)
-        b_diff = db.get_latest_diff(b.uuid)
+        self._squash_merge_a(repo)
 
-        result = CliRunner().invoke(main, ["merge", a.uuid, "--no-push", "--delete-branch"])
+        result = CliRunner().invoke(main, ["close", a.uuid, "--merged", "--delete-branch", "--yes"])
+
+        assert result.exit_code == 0, result.output
+        assert "Deleted branch a" in result.output
+        assert not self._branch_exists(repo, "a")
+        assert self._pr(a.uuid).status == PRStatus.MERGED
+        assert self._pr(b.uuid).base_ref == "main"
+        assert self._is_ancestor(repo, "main", "b")
+        assert self._is_ancestor(repo, "b", "c")
+
+    def test_close_delete_branch_keeps_commits_the_pr_never_included(
+        self, temp_db: Path, repo: Path
+    ) -> None:
+        a = self._create(repo, "a")
+        _run_git(repo, ["checkout", "-q", "a"])
+        (repo / "late.txt").write_text("late\n")
+        _run_git(repo, ["add", "late.txt"])
+        _run_git(repo, ["commit", "-q", "-m", "after the last update"])
+        _run_git(repo, ["checkout", "-q", "main"])
+
+        result = CliRunner().invoke(main, ["close", a.uuid, "--delete-branch", "--yes"])
+
+        assert result.exit_code == 0, result.output
+        assert "Kept branch a" in result.output
+        assert "--force" in result.output
+        assert self._branch_exists(repo, "a")
+        assert self._pr(a.uuid).status == PRStatus.CLOSED
+
+        # Already closed: --delete-branch alone retries the cleanup.
+        result = CliRunner().invoke(main, ["close", a.uuid, "--delete-branch", "--force", "--yes"])
+        assert result.exit_code == 0, result.output
+        assert not self._branch_exists(repo, "a")
+
+    def test_close_delete_branch_keeps_a_checked_out_branch(
+        self, temp_db: Path, repo: Path, tmp_path: Path
+    ) -> None:
+        a = self._create(repo, "a")
+        b = self._create(repo, "b", "--base", "main")
+        worktree = tmp_path / "wt-a"
+        _run_git(repo, ["worktree", "add", "-q", str(worktree), "a"])
+        _run_git(repo, ["checkout", "-q", "b"])
+
+        result = CliRunner().invoke(main, ["close", a.uuid, "--delete-branch", "--yes"])
+        assert result.exit_code == 0, result.output
+        assert "git worktree remove" in " ".join(result.output.split())
+        assert self._branch_exists(repo, "a")
+
+        result = CliRunner().invoke(main, ["close", b.uuid, "--delete-branch", "--yes"])
+        assert result.exit_code == 0, result.output
+        assert "check out another branch there" in " ".join(result.output.split())
+        assert self._branch_exists(repo, "b")
+
+        # Retrying on the already-closed PR reports the failure.
+        result = CliRunner().invoke(main, ["close", b.uuid, "--delete-branch", "--yes"])
+        assert result.exit_code == 1
+        assert "already closed" in result.output
+
+    def test_close_merged_rebases_the_stack_onto_the_base(self, temp_db: Path, repo: Path) -> None:
+        a, b, c = self._create_stack(repo)
+        self._approve(b)
+        self._approve(c)
+        self._squash_merge_a(repo)
+
+        result = CliRunner().invoke(main, ["close", a.uuid, "--merged", "--yes"])
 
         assert result.exit_code == 0, result.output
         assert self._pr(a.uuid).status == PRStatus.MERGED
         retargeted = self._pr(b.uuid)
         assert retargeted.base_ref == "main"
-        assert retargeted.status == PRStatus.APPROVED
-        assert db.get_latest_diff(b.uuid) == b_diff
-        # Only direct children move; c still sits on b.
+        # b now sits on main with only its own commit; a's original commit
+        # was left out rather than replayed on top of its squashed copy.
+        assert self._is_ancestor(repo, "main", "b")
+        assert _run_git(repo, ["rev-list", "--count", "main..b"]) == "1"
+        # c was restacked onto the rebased b.
         assert self._pr(c.uuid).base_ref == "b"
+        assert self._is_ancestor(repo, "b", "c")
+        assert _run_git(repo, ["rev-list", "--count", "b..c"]) == "1"
+        # Their diffs are unchanged, so the approvals stand.
+        assert retargeted.status == PRStatus.APPROVED
+        assert self._pr(c.uuid).status == PRStatus.APPROVED
         assert db.get_parent_pr(retargeted) is None
-        assert _run_git(repo, ["branch", "--list", "a"]) == ""
+        assert _run_git(repo, ["rev-parse", "--abbrev-ref", "HEAD"]) == "main"
 
-        # And b can now merge in turn.
-        result = CliRunner().invoke(main, ["merge", b.uuid, "--no-push"])
-        assert result.exit_code == 0, result.output
-        assert self._pr(c.uuid).base_ref == "main"
-
-    def test_merge_retarget_keeps_review_across_a_web_ui_snapshot(
+    def test_close_merged_mid_stack_moves_children_onto_its_parent(
         self, temp_db: Path, repo: Path
     ) -> None:
-        # The web UI's diffs keep git's final newline; the CLI's don't. A child
-        # last synced from the web must still count as unchanged.
-        a, b, _ = self._create_stack(repo)
-        b_diff = db.get_latest_diff(b.uuid) or ""
-        db.update_pr_diff(b.uuid, b_diff + "\n", b.head_commit, b.base_commit)
-        self._approve(a)
-        self._approve(b)
+        a, b, c = self._create_stack(repo)
+        # b merged into a, squashed.
+        _run_git(repo, ["checkout", "-q", "a"])
+        _run_git(repo, ["checkout", "b", "--", "b.txt"])
+        _run_git(repo, ["commit", "-q", "-m", "b (squashed)"])
+        _run_git(repo, ["checkout", "-q", "main"])
 
-        result = CliRunner().invoke(main, ["merge", a.uuid, "--no-push"])
+        result = CliRunner().invoke(main, ["close", b.uuid, "--merged", "--yes"])
 
         assert result.exit_code == 0, result.output
-        assert self._pr(b.uuid).status == PRStatus.APPROVED
+        moved = self._pr(c.uuid)
+        assert moved.base_ref == "a"
+        assert _run_git(repo, ["rev-list", "--count", "a..c"]) == "1"
+        parent = db.get_parent_pr(moved)
+        assert parent is not None and parent.uuid == a.uuid
+
+    def test_close_without_merged_retargets_children_keeping_their_commits(
+        self, temp_db: Path, repo: Path
+    ) -> None:
+        a, b, _ = self._create_stack(repo)
+        self._approve(b)
+        b_tip = _run_git(repo, ["rev-parse", "b"])
+
+        result = CliRunner().invoke(main, ["close", a.uuid, "--yes"])
+
+        assert result.exit_code == 0, result.output
+        assert self._pr(a.uuid).status == PRStatus.CLOSED
+        retargeted = self._pr(b.uuid)
+        assert retargeted.base_ref == "main"
+        assert _run_git(repo, ["rev-parse", "b"]) == b_tip
+        # a's changes are now part of b's diff, so it needs another look.
+        assert "a.txt" in (db.get_latest_diff(b.uuid) or "")
+        assert retargeted.status == PRStatus.PENDING
+
+    def test_close_merged_refuses_a_dirty_tree_with_stacked_prs(
+        self, temp_db: Path, repo: Path
+    ) -> None:
+        a, b, _ = self._create_stack(repo)
+        (repo / "base.txt").write_text("dirty\n")
+
+        result = CliRunner().invoke(main, ["close", a.uuid, "--merged", "--yes"])
+
+        assert result.exit_code == 1
+        assert "uncommitted changes" in result.output
+        assert self._pr(a.uuid).status == PRStatus.PENDING
+        assert self._pr(b.uuid).base_ref == "a"
+
+    def test_close_merged_conflict_leaves_the_pr_open(self, temp_db: Path, repo: Path) -> None:
+        a, b, _ = self._create_stack(repo)
+        # main gained its own b.txt, clashing with b's commit.
+        (repo / "b.txt").write_text("clash\n")
+        _run_git(repo, ["add", "b.txt"])
+        _run_git(repo, ["commit", "-q", "-m", "clash"])
+        b_before = _run_git(repo, ["rev-parse", "b"])
+
+        result = CliRunner().invoke(main, ["close", a.uuid, "--merged", "--yes"])
+
+        assert result.exit_code == 1
+        assert f"update {b.uuid} --base main" in result.output
+        assert f"close {a.uuid} --merged" in result.output
+        assert self._pr(a.uuid).status == PRStatus.PENDING
+        assert self._pr(b.uuid).base_ref == "a"
+        assert _run_git(repo, ["rev-parse", "b"]) == b_before
+        assert _run_git(repo, ["rev-parse", "--abbrev-ref", "HEAD"]) == "main"
+        assert _run_git(repo, ["status", "--porcelain"]) == ""

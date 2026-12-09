@@ -105,18 +105,28 @@ git commit -m "Address review feedback"
 claude-reviewer update a1b2c3d4
 ```
 
-### 4. Merge When Approved
+### 4. Merge on GitHub, Then Close
 
-Once the PR is approved:
+claude-reviewer never merges a branch. Once the PR is approved, push the branch,
+merge it on GitHub (or wherever the project merges), then close the local PR:
 
 ```bash
 # Check status
 claude-reviewer status a1b2c3d4
 # Output: approved
 
-# Merge the PR
-claude-reviewer merge a1b2c3d4
+# Push the branch and open/merge the PR on GitHub
+git push -u origin feature/auth
+
+# Once it has landed, record it as merged and delete the local branch
+claude-reviewer close a1b2c3d4 --merged --delete-branch
 ```
+
+PRs stacked on a closed PR move to its base branch. With `--merged` they are
+rebased onto that branch, leaving out the closed PR's commits, so a squash merge
+on GitHub works too. The PR page's **Close** menu does the same as
+**Close as merged** or **Close without merging**, with a
+**Delete branch** checkbox (on by default).
 
 ## Architecture
 
@@ -161,7 +171,7 @@ claude-reviewer merge a1b2c3d4
 | `claude-reviewer resolve <id> <comment-uuid> [--reopen]` | Mark a comment thread resolved or unresolved |
 | `claude-reviewer authors list\|add\|edit\|remove\|set-default` | Manage reviewer/agent identities used for reply attribution |
 | `claude-reviewer update <id> [-t title] [-d description] [-b base] [-h head] [-r repo]` | Update PR diff after making changes, listing threads it couldn't re-anchor; optionally retitle, rewrite the description, retarget the base branch, repoint at a new head branch, or move the PR to another checkout; warns when PRs stacked on it need restacking |
-| `claude-reviewer merge <id>` | Merge an approved PR (stacks merge bottom-up); PRs stacked on it are retargeted at its base branch |
+| `claude-reviewer close <id> [--merged] [--delete-branch [--force]] [-y]` | Close a PR; `--merged` records that its branch was merged elsewhere (e.g. on GitHub). claude-reviewer never merges. PRs stacked on it move to its base branch: with `--merged` they are rebased onto it, otherwise only retargeted. `--delete-branch` then deletes its local branch, unless it has commits the PR doesn't (`--force` overrides) or is checked out; on an already-closed PR it only deletes the branch |
 | `claude-reviewer restack <id>` | Rebase every PR stacked above `<id>` onto its parent's current branch and re-diff them |
 | `claude-reviewer serve` | Start the web UI (Docker) |
 | `claude-reviewer serve --local` | Start the web UI locally (pnpm) |
@@ -190,11 +200,11 @@ claude-reviewer comments a1b2c3d4 --format json
 # Filter PR list by status
 claude-reviewer list --status pending
 
-# Merge without pushing to remote
-claude-reviewer merge a1b2c3d4 --no-push
+# Record a PR as merged on GitHub, without the confirmation prompt
+claude-reviewer close a1b2c3d4 --merged --yes
 
-# Merge and delete source branch
-claude-reviewer merge a1b2c3d4 --delete-branch
+# Abandon a PR
+claude-reviewer close a1b2c3d4
 ```
 
 ## Web UI Features
@@ -269,7 +279,8 @@ Claude Reviewer is designed to work seamlessly with Claude Code:
 5. **Claude checks comments** with `claude-reviewer comments`
 6. **Claude addresses feedback** and runs `claude-reviewer update`
 7. **You approve** when satisfied
-8. **Claude merges** with `claude-reviewer merge`
+8. **The branch is pushed and merged on GitHub**, and the PR is closed with
+   `claude-reviewer close <id> --merged`
 
 This keeps you in control while leveraging Claude's capabilities.
 
@@ -283,7 +294,7 @@ claude-reviewer skills install   # installs both, at ~/.claude/skills
 ```
 
 - **`claude-reviewer`** — the on-demand skill covering create/watch/comments/reply/
-  update/merge. Use when you explicitly ask for a local review.
+  update/close. Use when you explicitly ask for a local review.
 - **`claude-reviewer-always`** — a standing habit: Claude proactively asks whether to
   open a local PR before considering non-trivial work "done," before pushing, or
   before opening a GitHub PR. Install this one at the user level so it follows you

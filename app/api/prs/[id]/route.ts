@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { ClosePRError, closePR } from '@/lib/close-pr';
 import { previewKeyedShas, reconcilePreviewComments } from '@/lib/comment-relocation';
 import {
   deletePR,
@@ -32,6 +33,7 @@ import {
   type MessageMark,
 } from '@/lib/reviewed-cascade';
 import { getStack } from '@/lib/stack';
+import { isOpenStatus } from '@/lib/stack-grouping';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -239,20 +241,43 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'PR not found' }, { status: 404 });
     }
 
+    let messages: string[] = [];
+    let branchKept: string | null = null;
     if (body.status !== undefined) {
       const validStatuses = Object.values(PullRequestStatus) as string[];
       if (!validStatuses.includes(body.status)) {
         return NextResponse.json({ error: `Invalid status: ${body.status}` }, { status: 400 });
       }
-      // A merged PR is terminal - its history is already merged, so there is
-      // nothing to reopen/close into.
+      // A merged PR is terminal - its branch has landed, so there is nothing
+      // to reopen it into.
       if (pr.status === PullRequestStatus.Merged) {
         return NextResponse.json(
           { error: 'Cannot change the status of a merged PR' },
           { status: 409 },
         );
       }
-      updatePRStatus(id, body.status);
+      // Closing - as merged or not - goes through closePR, which moves the
+      // PRs stacked on this one. Nothing here merges a branch: merged only
+      // records that it landed elsewhere.
+      if (
+        (body.status === PullRequestStatus.Closed || body.status === PullRequestStatus.Merged) &&
+        isOpenStatus(pr.status)
+      ) {
+        try {
+          ({ messages, branchKept } = closePR(
+            pr,
+            body.status === PullRequestStatus.Merged,
+            body.deleteBranch === true,
+          ));
+        } catch (error: unknown) {
+          if (error instanceof ClosePRError) {
+            return NextResponse.json({ error: error.message }, { status: error.status });
+          }
+          throw error;
+        }
+      } else {
+        updatePRStatus(id, body.status);
+      }
     }
 
     // Editable in every status, merged included: it's prose about the PR,
@@ -265,7 +290,11 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     }
 
     const updatedPR = getPRByUuid(id);
-    return NextResponse.json({ pr: updatedPR ? toPublicPR(updatedPR) : updatedPR });
+    return NextResponse.json({
+      pr: updatedPR ? toPublicPR(updatedPR) : updatedPR,
+      messages,
+      branchKept,
+    });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });

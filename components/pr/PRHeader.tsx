@@ -1,7 +1,10 @@
 'use client';
 
+import { useClickOutside, useHotkeys } from '@mantine/hooks';
 import {
   ArrowLeft,
+  ChevronDown,
+  GitMerge,
   GitPullRequest,
   Loader2,
   RefreshCw,
@@ -12,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
+import { useState } from 'react';
 
 import PRDescription from './PRDescription';
 import type { PullRequest } from '@/app/prs/[id]/types';
@@ -29,7 +33,10 @@ interface PRHeaderProps {
   // to git in it, so they're disabled rather than left to fail.
   repoAvailable: boolean;
   onRequestAIReview: () => void;
-  onClose: () => void;
+  // `merged` records that the branch landed elsewhere (e.g. on GitHub) -
+  // nothing here merges it.
+  // `deleteBranch` asks for the PR's local branch to be deleted after closing.
+  onClose: (merged: boolean, deleteBranch: boolean) => void;
   onReopen: () => void;
   onSync: () => void;
   onDelete: () => void;
@@ -51,6 +58,15 @@ export default function PRHeader({
   onDelete,
   onSaveDescription,
 }: PRHeaderProps) {
+  const [closeMenuOpen, setCloseMenuOpen] = useState(false);
+  const closeMenuRef = useClickOutside(() => setCloseMenuOpen(false));
+  useHotkeys([['Escape', () => setCloseMenuOpen(false)]]);
+  const [deleteBranch, setDeleteBranch] = useState(true);
+  const close = (merged: boolean) => {
+    setCloseMenuOpen(false);
+    onClose(merged, repoAvailable && deleteBranch);
+  };
+
   const StatusIcon = config.icon;
   const repoGoneTitle = "This PR's repository path no longer exists";
 
@@ -123,31 +139,66 @@ export default function PRHeader({
                   )}
                   {syncing ? 'Syncing...' : 'Sync'}
                 </button>
-                <button
-                  onClick={onClose}
-                  disabled={statusChanging}
-                  title="Close this PR without merging"
-                  style={{
-                    padding: '0.25rem 0.75rem',
-                    background: '#21262d',
-                    color: '#f85149',
-                    fontSize: '0.75rem',
-                    border: '1px solid #30363d',
-                    borderRadius: '4px',
-                    cursor: statusChanging ? 'wait' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    opacity: statusChanging ? 0.7 : 1,
-                  }}
-                >
-                  {statusChanging ? (
-                    <Loader2 size={12} className="animate-spin" />
-                  ) : (
-                    <XCircle size={12} />
+                <div className="close-menu" ref={closeMenuRef}>
+                  <button
+                    onClick={() => setCloseMenuOpen((open) => !open)}
+                    disabled={statusChanging}
+                    aria-haspopup="menu"
+                    aria-expanded={closeMenuOpen}
+                    title="Close this PR, as merged or not"
+                    style={{
+                      padding: '0.25rem 0.75rem',
+                      background: '#21262d',
+                      color: '#f85149',
+                      fontSize: '0.75rem',
+                      border: '1px solid #30363d',
+                      borderRadius: '4px',
+                      cursor: statusChanging ? 'wait' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.25rem',
+                      opacity: statusChanging ? 0.7 : 1,
+                    }}
+                  >
+                    {statusChanging ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <XCircle size={12} />
+                    )}
+                    Close
+                    <ChevronDown size={12} />
+                  </button>
+                  {closeMenuOpen && (
+                    <div className="close-menu-panel" role="menu">
+                      <button role="menuitem" onClick={() => close(true)}>
+                        <GitMerge size={14} color="#a371f7" />
+                        <span>
+                          <strong>Close as merged</strong>
+                          <small>The branch was merged elsewhere, e.g. on GitHub</small>
+                        </span>
+                      </button>
+                      <button role="menuitem" onClick={() => close(false)}>
+                        <XCircle size={14} color="#f85149" />
+                        <span>
+                          <strong>Close without merging</strong>
+                          <small>The changes were abandoned</small>
+                        </span>
+                      </button>
+                      {repoAvailable && (
+                        <label className="close-menu-option">
+                          <input
+                            type="checkbox"
+                            checked={deleteBranch}
+                            onChange={(e) => setDeleteBranch(e.target.checked)}
+                          />
+                          <span>
+                            Delete branch <code>{pr.head_ref}</code>
+                          </span>
+                        </label>
+                      )}
+                    </div>
                   )}
-                  Close
-                </button>
+                </div>
               </>
             ))}
           <button

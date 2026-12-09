@@ -781,11 +781,29 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const { pr, diff, files, comments } = data;
   const config = statusConfig[pr.status];
 
-  const closePR = async () => {
-    const confirmed = await confirm(`Close PR "${pr.title}" without merging?`, { danger: true });
-    if (confirmed) setPRStatusMutation.mutate(PullRequestStatus.Closed);
+  // `merged` records that the branch landed elsewhere (e.g. on GitHub) -
+  // nothing here merges it. The PRs stacked directly on this one move to its
+  // base branch either way; see lib/close-pr.ts.
+  const closePR = async (merged: boolean, deleteBranch: boolean) => {
+    const stacked = (data.stack ?? []).filter((e) => e.base_ref === pr.head_ref).length;
+    const stackNote =
+      stacked === 0
+        ? ''
+        : ` ${stacked === 1 ? 'The PR' : `The ${stacked} PRs`} stacked on it will be ` +
+          (merged ? `rebased onto ${pr.base_ref}.` : `retargeted at ${pr.base_ref}.`);
+    const question = merged
+      ? `Close PR "${pr.title}" as merged?`
+      : `Close PR "${pr.title}" without merging?`;
+    const branchNote = deleteBranch ? ` Its branch ${pr.head_ref} will be deleted.` : '';
+    const confirmed = await confirm(question + stackNote + branchNote, { danger: !merged });
+    if (confirmed) {
+      setPRStatusMutation.mutate({
+        status: merged ? PullRequestStatus.Merged : PullRequestStatus.Closed,
+        deleteBranch,
+      });
+    }
   };
-  const reopenPR = () => setPRStatusMutation.mutate(PullRequestStatus.Pending);
+  const reopenPR = () => setPRStatusMutation.mutate({ status: PullRequestStatus.Pending });
   const syncPR = () => syncPRMutation.mutate();
   // Back to the list on success - this page's PR is gone, so staying here
   // would just refetch into a 404.

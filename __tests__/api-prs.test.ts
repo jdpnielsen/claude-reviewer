@@ -19,7 +19,6 @@ process.env.DATABASE_PATH = path.join(testDbDir, 'test.db');
 
 import { POST as commentsRoute } from '../app/api/prs/[id]/comments/route';
 import { GET as contextRoute } from '../app/api/prs/[id]/context/route';
-import { POST as mergeRoute } from '../app/api/prs/[id]/merge/route';
 import { POST as reviewRoute } from '../app/api/prs/[id]/review/route';
 import {
   DELETE as reviewedCommitDeleteRoute,
@@ -1206,68 +1205,158 @@ describe('stacked PRs', () => {
     expect(stack.find((e: { uuid: string }) => e.uuid === a).stale).toBe(false);
   });
 
-  test('merge refuses a PR whose parent is still open', async () => {
-    prFor('A', 'main', 'a');
-    const b = prFor('B', 'a', 'b');
-    updatePRStatus(b, PullRequestStatus.Approved);
-
-    const res = await mergeRoute(postReq(b, { push: false }) as never, routeParams(b));
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toMatch(/merge that first/);
-    expect(getPRByUuid(b)?.status).toBe(PullRequestStatus.Approved);
-  });
-
-  test('merge refuses while a stacked PR needs restacking', async () => {
-    const a = prFor('A', 'main', 'a');
-    prFor('B', 'a', 'b');
-    runGit(repoDir, ['checkout', '-q', 'a']);
-    commitFile('a', 'a amended\n');
+  // Lands a on main the way a GitHub squash merge does: a new commit with a's
+  // changes, which b doesn't descend from.
+  function squashMergeA() {
     runGit(repoDir, ['checkout', '-q', 'main']);
-    updatePRStatus(a, PullRequestStatus.Approved);
+    runGit(repoDir, ['checkout', 'a', '--', 'a.txt']);
+    runGit(repoDir, ['commit', '-q', '-m', 'a (squashed)']);
+  }
 
-    const res = await mergeRoute(postReq(a, { push: false }) as never, routeParams(a));
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toContain(`claude-reviewer restack ${a}`);
-    expect(runGit(repoDir, ['log', '--format=%s', 'main'])).not.toContain('add a');
-  });
+  async function setStatus(id: string, status: PullRequestStatus) {
+    return PATCH(patchReq(id, { status }) as never, routeParams(id));
+  }
 
-  test('merge retargets stacked PRs onto its base, keeping their review', async () => {
+  test('closing as merged rebases stacked PRs onto its base, keeping their review', async () => {
     const a = prFor('A', 'main', 'a');
     const b = prFor('B', 'a', 'b');
-    updatePRStatus(a, PullRequestStatus.Approved);
+    runGit(repoDir, ['checkout', '-q', '-b', 'c', 'b']);
+    commitFile('c');
+    const c = prFor('C', 'b', 'c');
     updatePRStatus(b, PullRequestStatus.Approved);
+    updatePRStatus(c, PullRequestStatus.Approved);
     const diffBefore = getLatestDiff(b);
+    squashMergeA();
 
-    const res = await mergeRoute(
-      postReq(a, { push: false, deleteBranch: true }) as never,
-      routeParams(a),
-    );
+    const res = await setStatus(a, PullRequestStatus.Merged);
     expect(res.status).toBe(200);
-    expect((await res.json()).message).toContain(`Retargeted PR #${b} onto main`);
+    expect((await res.json()).messages).toEqual([
+      `Rebased PR #${b} onto main`,
+      `Restacked PR #${c} onto b`,
+    ]);
 
+    expect(getPRByUuid(a)?.status).toBe(PullRequestStatus.Merged);
     const child = getPRByUuid(b);
     expect(child?.base_ref).toBe('main');
     expect(child?.status).toBe(PullRequestStatus.Approved);
     expect(getLatestDiff(b)).toBe(diffBefore);
     expect(child?.base_commit).toBe(resolveRefSha(repoDir, 'main'));
-    expect(getPRByUuid(a)?.status).toBe(PullRequestStatus.Merged);
-
-    // b is now a root and merges in turn.
-    const res2 = await mergeRoute(postReq(b, { push: false }) as never, routeParams(b));
-    expect(res2.status).toBe(200);
+    // Only b's own commit was replayed, not a's original.
+    expect(runGit(repoDir, ['rev-list', '--count', 'main..b'])).toBe('1');
+    expect(runGit(repoDir, ['rev-list', '--count', 'b..c'])).toBe('1');
+    expect(getPRByUuid(c)?.status).toBe(PullRequestStatus.Approved);
+    expect(runGit(repoDir, ['rev-parse', '--abbrev-ref', 'HEAD'])).toBe('main');
   });
 
-  test("merge keeps a stacked PR's review when its last snapshot came from the CLI", async () => {
+  test("closing as merged keeps a stacked PR's review when its last snapshot came from the CLI", async () => {
     // The CLI's diffs drop git's final newline; these keep it.
     const a = prFor('A', 'main', 'a');
     const b = prFor('B', 'a', 'b');
     const child = getPRByUuid(b)!;
     updatePRDiff(b, getLatestDiff(b)!.trimEnd(), child.head_commit, child.base_commit);
-    updatePRStatus(a, PullRequestStatus.Approved);
     updatePRStatus(b, PullRequestStatus.Approved);
+    squashMergeA();
 
-    const res = await mergeRoute(postReq(a, { push: false }) as never, routeParams(a));
+    const res = await setStatus(a, PullRequestStatus.Merged);
     expect(res.status).toBe(200);
     expect(getPRByUuid(b)?.status).toBe(PullRequestStatus.Approved);
+  });
+
+  test('closing without merging retargets stacked PRs, keeping their commits', async () => {
+    const a = prFor('A', 'main', 'a');
+    const b = prFor('B', 'a', 'b');
+    updatePRStatus(b, PullRequestStatus.Approved);
+    const tip = resolveRefSha(repoDir, 'b');
+
+    const res = await setStatus(a, PullRequestStatus.Closed);
+    expect(res.status).toBe(200);
+
+    expect(getPRByUuid(a)?.status).toBe(PullRequestStatus.Closed);
+    const child = getPRByUuid(b);
+    expect(child?.base_ref).toBe('main');
+    expect(resolveRefSha(repoDir, 'b')).toBe(tip);
+    // a's changes are part of b's diff now, so it needs another look.
+    expect(getLatestDiff(b)).toContain('a.txt');
+    expect(child?.status).toBe(PullRequestStatus.Pending);
+  });
+
+  test('closing as merged refuses a dirty tree when PRs are stacked on it', async () => {
+    const a = prFor('A', 'main', 'a');
+    const b = prFor('B', 'a', 'b');
+    fs.writeFileSync(path.join(repoDir, 'base.txt'), 'dirty\n');
+
+    const res = await setStatus(a, PullRequestStatus.Merged);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/uncommitted changes/);
+    expect(getPRByUuid(a)?.status).toBe(PullRequestStatus.Pending);
+    expect(getPRByUuid(b)?.base_ref).toBe('a');
+  });
+
+  test('a rebase conflict leaves the PR open and the stacked branch alone', async () => {
+    const a = prFor('A', 'main', 'a');
+    const b = prFor('B', 'a', 'b');
+    // main gained its own b.txt, clashing with b's commit.
+    commitFile('b', 'clash\n');
+    const tip = resolveRefSha(repoDir, 'b');
+
+    const res = await setStatus(a, PullRequestStatus.Merged);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toContain(`claude-reviewer update ${b} --base main`);
+    expect(getPRByUuid(a)?.status).toBe(PullRequestStatus.Pending);
+    expect(getPRByUuid(b)?.base_ref).toBe('a');
+    expect(resolveRefSha(repoDir, 'b')).toBe(tip);
+    expect(runGit(repoDir, ['rev-parse', '--abbrev-ref', 'HEAD'])).toBe('main');
+    expect(runGit(repoDir, ['status', '--porcelain'])).toBe('');
+  });
+
+  function branchExists(branch: string) {
+    return runGit(repoDir, ['branch', '--list', branch]) !== '';
+  }
+
+  test('closing with deleteBranch deletes the branch after moving the stack', async () => {
+    const a = prFor('A', 'main', 'a');
+    const b = prFor('B', 'a', 'b');
+    squashMergeA();
+
+    const res = await PATCH(
+      patchReq(a, { status: PullRequestStatus.Merged, deleteBranch: true }) as never,
+      routeParams(a),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.branchKept).toBeNull();
+    expect(body.messages.at(-1)).toMatch(/^Deleted branch a \(was [0-9a-f]{7}\)$/);
+    expect(branchExists('a')).toBe(false);
+    expect(getPRByUuid(b)?.base_ref).toBe('main');
+    expect(runGit(repoDir, ['rev-list', '--count', 'main..b'])).toBe('1');
+  });
+
+  test('deleteBranch keeps a branch with commits the PR never included', async () => {
+    const a = prFor('A', 'main', 'a');
+    runGit(repoDir, ['checkout', '-q', 'a']);
+    commitFile('late');
+    runGit(repoDir, ['checkout', '-q', 'main']);
+
+    const res = await PATCH(
+      patchReq(a, { status: PullRequestStatus.Closed, deleteBranch: true }) as never,
+      routeParams(a),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).branchKept).toMatch(/^Kept branch a: its tip/);
+    expect(branchExists('a')).toBe(true);
+    expect(getPRByUuid(a)?.status).toBe(PullRequestStatus.Closed);
+  });
+
+  test('deleteBranch keeps a branch that is checked out', async () => {
+    const a = prFor('A', 'main', 'a');
+    runGit(repoDir, ['checkout', '-q', 'a']);
+
+    const res = await PATCH(
+      patchReq(a, { status: PullRequestStatus.Closed, deleteBranch: true }) as never,
+      routeParams(a),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).branchKept).toContain('check out another branch there');
+    expect(branchExists('a')).toBe(true);
   });
 });

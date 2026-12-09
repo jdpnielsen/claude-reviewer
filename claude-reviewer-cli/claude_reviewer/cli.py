@@ -234,7 +234,7 @@ def _rediff_pr(
 
 def _rediff_keeping_review(pr: PullRequest, git: GitOps, repo_path: str) -> bool:
     """Re-diff a PR that moved without its own changes changing - restacked
-    onto its parent, or retargeted after its parent merged. Keeps its review
+    onto its parent, or moved to the base branch after its parent closed. Keeps its review
     status when the diff comes out identical (the reviewer has already seen
     exactly this), otherwise resets it to pending. Returns whether it reset."""
     previous_diff = db.get_latest_diff(pr.uuid) or ""
@@ -596,24 +596,214 @@ def list_prs(repo: str | None, status: str | None, limit: int, show_all: bool) -
 
 @main.command()
 @click.argument("pr_id")
-def close(pr_id: str) -> None:
-    """Close a PR without merging."""
+@click.option(
+    "--merged",
+    is_flag=True,
+    help="Record the PR as merged elsewhere (e.g. on GitHub) instead of abandoned",
+)
+@click.option(
+    "--delete-branch",
+    is_flag=True,
+    help="Delete the PR's local branch after closing it",
+)
+@click.option(
+    "--force",
+    is_flag=True,
+    help="With --delete-branch: delete it even if it has commits the PR doesn't",
+)
+@click.option("--yes", "-y", is_flag=True, help="Close without asking for confirmation")
+@click.option("--repo", "-r", default=None, help="Path to git repository")
+def close(
+    pr_id: str,
+    merged: bool,
+    delete_branch: bool,
+    force: bool,
+    yes: bool,
+    repo: str | None,
+) -> None:
+    """Close a PR. Pass --merged once its branch has landed elsewhere.
+
+    claude-reviewer never merges anything: push an approved branch and merge
+    it on GitHub (or wherever), then close the PR here with --merged.
+
+    PRs stacked directly on this one are retargeted at its base branch. With
+    --merged they are also rebased onto that branch, leaving out this PR's
+    commits, and the PRs stacked above them are restacked. If a rebase fails,
+    the PR stays open so the close can be run again once it's resolved.
+
+    --delete-branch then deletes the PR's local branch (`git branch -D`), but
+    keeps it when it has commits the PR doesn't (unless --force) or is checked
+    out somewhere. On a PR that's already closed it only deletes the branch.
+    """
     pr = db.get_pr_by_uuid(pr_id)
     if not pr:
         console.print(f"[red]Error: PR '{pr_id}' not found[/red]")
         sys.exit(1)
 
-    if pr.status == PRStatus.MERGED:
-        console.print(f"[yellow]Warning: PR '{pr_id}' is already merged[/yellow]")
+    repo_path = repo or pr.repo_path
+
+    if pr.status in (PRStatus.MERGED, PRStatus.CLOSED):
+        console.print(f"[yellow]PR '{pr_id}' is already {pr.status.value}[/yellow]")
+        if delete_branch:
+            if not yes and not click.confirm(f"Delete its branch {pr.head_ref}?"):
+                return
+            if not _delete_pr_branch(pr, repo_path, force):
+                sys.exit(1)
         return
 
-    if pr.status == PRStatus.CLOSED:
-        console.print(f"[yellow]PR '{pr_id}' is already closed[/yellow]")
+    action = "close" if not merged else "close as merged"
+    if delete_branch:
+        action += f" and delete branch {pr.head_ref} of"
+    if not yes and not click.confirm(
+        f"Are you sure you want to {action} PR #{pr_id} '{pr.title}'?"
+    ):
         return
 
-    if click.confirm(f"Are you sure you want to close PR #{pr_id} '{pr.title}'?"):
-        db.update_pr_status(pr_id, PRStatus.CLOSED)
-        console.print(f"[green]PR #{pr_id} closed[/green]")
+    children = db.get_child_prs(pr)
+    if children:
+        if not Path(repo_path).is_dir():
+            # Nothing to rebase or re-diff without the checkout; just point the
+            # stacked PRs at the branch this one was headed for.
+            for child in children:
+                db.update_pr_metadata(child.uuid, base_ref=pr.base_ref)
+                console.print(
+                    f"[dim]Retargeted PR #{child.uuid} ({child.head_ref}) at {pr.base_ref}[/dim]"
+                )
+        elif merged:
+            if not _rebase_children_onto_base(pr, children, repo_path):
+                console.print(
+                    f"[yellow]PR #{pr_id} was left open. Run `claude-reviewer close {pr_id} "
+                    "--merged` again once the rebase is resolved.[/yellow]"
+                )
+                sys.exit(1)
+        else:
+            git = GitOps(repo_path)
+            for child in children:
+                db.update_pr_metadata(child.uuid, base_ref=pr.base_ref)
+                reset = _rediff_keeping_review(replace(child, base_ref=pr.base_ref), git, repo_path)
+                note = " (diff changed - status reset to pending)" if reset else ""
+                console.print(
+                    f"[dim]Retargeted PR #{child.uuid} ({child.head_ref}) at {pr.base_ref}{note}[/dim]"
+                )
+
+    db.update_pr_status(pr_id, PRStatus.MERGED if merged else PRStatus.CLOSED)
+    console.print(f"[green]PR #{pr_id} {'closed as merged' if merged else 'closed'}[/green]")
+    if delete_branch:
+        _delete_pr_branch(pr, repo_path, force)
+
+
+def _delete_pr_branch(pr: PullRequest, repo_path: str, force: bool) -> bool:
+    """Delete a closed PR's local branch. Keeps it, printing what to do
+    instead, when it has commits past the PR's recorded head (unless `force`)
+    or is checked out in a worktree. Returns whether the branch is gone."""
+    branch = pr.head_ref
+    if not Path(repo_path).is_dir():
+        console.print(
+            f"[yellow]Kept branch {branch}: the checkout at {repo_path} no longer exists[/yellow]"
+        )
+        return False
+
+    git = GitOps(repo_path)
+    tip = git.resolve_ref(f"refs/heads/{branch}")
+    if tip is None:
+        console.print(f"[dim]Branch {branch} is already deleted[/dim]")
+        return True
+
+    if not force and pr.head_commit and tip != pr.head_commit:
+        console.print(
+            f"[yellow]Kept branch {branch}: its tip {tip[:7]} isn't the PR's head "
+            f"{pr.head_commit[:7]}, so it has commits the review never included. "
+            "Pass --force to delete it anyway.[/yellow]"
+        )
+        return False
+
+    worktree = git.worktree_for_branch(branch)
+    if worktree:
+        path, is_main = worktree
+        how = (
+            "check out another branch there"
+            if is_main
+            else f"remove that worktree (`git worktree remove {path}`)"
+        )
+        console.print(
+            f"[yellow]Kept branch {branch}: it's checked out at {path}. "
+            f"To delete it, {how}, then run `git branch -D {branch}`.[/yellow]"
+        )
+        return False
+
+    result = git.delete_branch(branch)
+    if not result["success"]:
+        console.print(f"[red]Couldn't delete branch {branch}: {result['message']}[/red]")
+        return False
+    console.print(f"[dim]Deleted branch {branch} (was {tip[:7]})[/dim]")
+    return True
+
+
+def _rebase_children_onto_base(
+    pr: PullRequest, children: list[PullRequest], repo_path: str
+) -> bool:
+    """For a PR merged elsewhere: rebase each PR stacked directly on it onto
+    its base branch, leaving out its commits, retarget it there, and restack
+    the PRs above it. Returns False, leaving the rest untouched, at the first
+    rebase that fails."""
+    git = GitOps(repo_path)
+    if git.has_uncommitted_changes():
+        console.print("[red]Error: Repository has uncommitted changes[/red]")
+        console.print(
+            "[dim]Commit or stash them first - the PRs stacked on this one are rebased "
+            f"onto {pr.base_ref}[/dim]"
+        )
+        return False
+
+    original_ref = _original_ref(git)
+    try:
+        for child in children:
+            upstream = _restack_upstream(git, pr, child)
+            if upstream is None:
+                console.print(
+                    f"[red]Couldn't tell where PR #{child.uuid} ({child.head_ref}) was cut from "
+                    f"{pr.head_ref}[/red]"
+                )
+                console.print(
+                    f"[dim]Rebase it by hand (`git rebase --onto {pr.base_ref} "
+                    f"<old {pr.head_ref} tip> {child.head_ref}`), then run "
+                    f"`claude-reviewer update {child.uuid} --base {pr.base_ref}`[/dim]"
+                )
+                return False
+
+            result = git.rebase_onto(pr.base_ref, upstream, child.head_ref)
+            if not result["success"]:
+                console.print(
+                    f"[red]Rebasing PR #{child.uuid} ({child.head_ref}) onto {pr.base_ref} "
+                    f"failed - it's been left as it was:[/red]\n{result['message']}"
+                )
+                console.print(
+                    f"[dim]Resolve it by hand with `git rebase --onto {pr.base_ref} "
+                    f"{upstream[:12]} {child.head_ref}`, then run "
+                    f"`claude-reviewer update {child.uuid} --base {pr.base_ref}`[/dim]"
+                )
+                return False
+
+            db.update_pr_metadata(child.uuid, base_ref=pr.base_ref)
+            reset = _rediff_keeping_review(replace(child, base_ref=pr.base_ref), git, repo_path)
+            note = " (diff changed - status reset to pending)" if reset else ""
+            console.print(
+                f"[green]Rebased PR #{child.uuid} ({child.head_ref}) onto {pr.base_ref}{note}[/green]"
+            )
+
+            retargeted = db.get_pr_by_uuid(child.uuid)
+            assert retargeted is not None
+            _, reset_above, failed = _restack_above(git, repo_path, retargeted)
+            for c in reset_above:
+                console.print(
+                    f"[yellow]PR #{c.uuid}'s diff changed while restacking - "
+                    "status reset to pending[/yellow]"
+                )
+            if failed:
+                return False
+        return True
+    finally:
+        git.checkout(original_ref)
 
 
 @main.command()
@@ -817,104 +1007,6 @@ def _warn_stale_stack(git: GitOps, pr: PullRequest) -> None:
         console.print(f"[dim]Run `claude-reviewer restack {pr.uuid}` to rebase them.[/dim]")
 
 
-@main.command()
-@click.argument("pr_id")
-@click.option("--push/--no-push", default=True, help="Push to remote after merge")
-@click.option(
-    "--delete-branch/--keep-branch", default=False, help="Delete source branch after merge"
-)
-@click.option("--repo", "-r", default=None, help="Path to git repository")
-def merge(pr_id: str, push: bool, delete_branch: bool, repo: str | None) -> None:
-    """Merge an approved PR."""
-    pr = db.get_pr_by_uuid(pr_id)
-    if not pr:
-        console.print(f"[red]Error: PR '{pr_id}' not found[/red]")
-        sys.exit(1)
-
-    if pr.status != PRStatus.APPROVED:
-        console.print(f"[red]Error: PR is not approved (current status: {pr.status.value})[/red]")
-        console.print("[dim]Only approved PRs can be merged[/dim]")
-        sys.exit(1)
-
-    # Stacks merge bottom-up: merging a child first would land it in its
-    # parent's branch rather than the base the stack is headed for.
-    parent = db.get_parent_pr(pr)
-    if parent:
-        console.print(
-            f"[red]Error: PR is stacked on PR #{parent.uuid} ({parent.head_ref}), "
-            "which isn't merged yet[/red]"
-        )
-        console.print(f"[dim]Merge PR #{parent.uuid} first[/dim]")
-        sys.exit(1)
-
-    repo_path = repo or pr.repo_path
-    git = GitOps(repo_path)
-
-    # Check for uncommitted changes
-    if git.has_uncommitted_changes():
-        console.print("[red]Error: Repository has uncommitted changes[/red]")
-        console.print("[dim]Please commit or stash changes before merging[/dim]")
-        sys.exit(1)
-
-    # A child still on this PR's pre-amend commits would carry them into the
-    # base once retargeted, so it has to be restacked before this merges.
-    children = db.get_child_prs(pr)
-    stale = [c for c in children if _is_stale(git, pr, c)]
-    if stale:
-        console.print(
-            "[red]Error: PR(s) stacked on this one still sit on its old commits: "
-            + ", ".join(f"#{c.uuid} ({c.head_ref})" for c in stale)
-            + "[/red]"
-        )
-        console.print(f"[dim]Run `claude-reviewer restack {pr_id}` first[/dim]")
-        sys.exit(1)
-
-    # Perform merge
-    merge_result = git.merge(pr.head_ref, pr.base_ref)
-
-    if not merge_result["success"]:
-        console.print(f"[red]Merge failed: {merge_result['message']}[/red]")
-        sys.exit(1)
-
-    console.print(f"[green]{merge_result['message']}[/green]")
-
-    # Push if requested
-    if push:
-        push_result = git.push()
-        if push_result["success"]:
-            console.print(f"[green]{push_result['message']}[/green]")
-        else:
-            console.print(f"[yellow]Warning: Push failed: {push_result['message']}[/yellow]")
-
-    # Retarget the PRs stacked on this one at the branch it merged into, before
-    # its branch can be deleted out from under them. The merge is --no-ff, so
-    # their merge base with the new base is this PR's tip and their diffs come
-    # out unchanged.
-    for child in children:
-        db.update_pr_metadata(child.uuid, base_ref=pr.base_ref)
-        reset = _rediff_keeping_review(replace(child, base_ref=pr.base_ref), git, repo_path)
-        note = " (diff changed - status reset to pending)" if reset else ""
-        console.print(
-            f"[dim]Retargeted PR #{child.uuid} ({child.head_ref}) at {pr.base_ref}{note}[/dim]"
-        )
-
-    # Delete source branch if requested
-    if delete_branch:
-        delete_result = git.delete_branch(pr.head_ref)
-        if delete_result["success"]:
-            console.print(f"[dim]{delete_result['message']}[/dim]")
-
-    # Update PR status
-    db.update_pr_status(pr_id, PRStatus.MERGED)
-
-    console.print(
-        Panel(
-            f"[green]PR #{pr_id} merged successfully![/green]",
-            title="Merge Complete",
-        )
-    )
-
-
 def _restack_upstream(git: GitOps, parent: PullRequest, child: PullRequest) -> str | None:
     """The commit to cut `child` at when rebasing it onto `parent`'s new tip -
     the parent tip it was cut from, so only the child's own commits replay.
@@ -927,6 +1019,75 @@ def _restack_upstream(git: GitOps, parent: PullRequest, child: PullRequest) -> s
     if child.base_commit and git.is_ancestor(child.base_commit, child.head_ref):
         return child.base_commit
     return git.fork_point(parent.head_ref, child.head_ref)
+
+
+def _original_ref(git: GitOps) -> str:
+    """The branch checked out in the repo, or the commit for a detached HEAD -
+    what to check out again after rebasing other branches."""
+    try:
+        return git.get_current_branch()
+    except TypeError:
+        return git.get_current_commit()
+
+
+def _restack_above(
+    git: GitOps, repo_path: str, pr: PullRequest
+) -> tuple[list[PullRequest], list[PullRequest], bool]:
+    """Rebase every stale PR stacked above `pr` onto its parent's current
+    branch, top-down, re-diffing each one. Stops at the first PR it can't
+    rebase. Leaves the last rebased branch checked out.
+
+    Returns the restacked PRs, those of them whose diff changed (reset to
+    pending), and whether it stopped on a failure.
+    """
+    restacked: list[PullRequest] = []
+    reset: list[PullRequest] = []
+    # Top-down, so each child is rebased onto a parent that's already been
+    # restacked, and re-read from the db so it sees its parent's new tip.
+    queue = [pr]
+    while queue:
+        parent = queue.pop(0)
+        for child in db.get_child_prs(parent):
+            if not _is_stale(git, parent, child):
+                queue.append(child)
+                continue
+
+            upstream = _restack_upstream(git, parent, child)
+            if upstream is None:
+                console.print(
+                    f"[red]Couldn't tell where PR #{child.uuid} ({child.head_ref}) was cut from "
+                    f"{parent.head_ref}[/red]"
+                )
+                console.print(
+                    f"[dim]Rebase it by hand (`git rebase --onto {parent.head_ref} "
+                    f"<old {parent.head_ref} tip> {child.head_ref}`), then run "
+                    f"`claude-reviewer update {child.uuid}`[/dim]"
+                )
+                return restacked, reset, True
+
+            result = git.rebase_onto(parent.head_ref, upstream, child.head_ref)
+            if not result["success"]:
+                console.print(
+                    f"[red]Rebasing PR #{child.uuid} ({child.head_ref}) onto {parent.head_ref} "
+                    f"failed - it's been left as it was:[/red]\n{result['message']}"
+                )
+                console.print(
+                    f"[dim]Resolve it by hand with `git rebase --onto {parent.head_ref} "
+                    f"{upstream[:12]} {child.head_ref}`, then run "
+                    f"`claude-reviewer restack {parent.uuid}` again[/dim]"
+                )
+                return restacked, reset, True
+
+            if _rediff_keeping_review(child, git, repo_path):
+                reset.append(child)
+            restacked.append(child)
+            console.print(
+                f"[green]Restacked PR #{child.uuid} ({child.head_ref}) onto {parent.head_ref}[/green]"
+            )
+            refreshed = db.get_pr_by_uuid(child.uuid)
+            assert refreshed is not None
+            queue.append(refreshed)
+    return restacked, reset, False
 
 
 @main.command()
@@ -951,61 +1112,8 @@ def restack(pr_id: str, repo: str | None) -> None:
         console.print("[dim]Please commit or stash changes before restacking[/dim]")
         sys.exit(1)
 
-    try:
-        original_ref = git.get_current_branch()
-    except TypeError:
-        original_ref = git.get_current_commit()  # detached HEAD
-
-    restacked: list[PullRequest] = []
-    reset: list[PullRequest] = []
-    failed = False
-    # Top-down, so each child is rebased onto a parent that's already been
-    # restacked, and re-read from the db so it sees its parent's new tip.
-    queue = [pr]
-    while queue and not failed:
-        parent = queue.pop(0)
-        for child in db.get_child_prs(parent):
-            if not _is_stale(git, parent, child):
-                queue.append(child)
-                continue
-
-            upstream = _restack_upstream(git, parent, child)
-            if upstream is None:
-                console.print(
-                    f"[red]Couldn't tell where PR #{child.uuid} ({child.head_ref}) was cut from "
-                    f"{parent.head_ref}[/red]"
-                )
-                console.print(
-                    f"[dim]Rebase it by hand (`git rebase --onto {parent.head_ref} "
-                    f"<old {parent.head_ref} tip> {child.head_ref}`), then run "
-                    f"`claude-reviewer update {child.uuid}`[/dim]"
-                )
-                failed = True
-                break
-
-            result = git.rebase_onto(parent.head_ref, upstream, child.head_ref)
-            if not result["success"]:
-                console.print(
-                    f"[red]Rebasing PR #{child.uuid} ({child.head_ref}) onto {parent.head_ref} "
-                    f"failed - it's been left as it was:[/red]\n{result['message']}"
-                )
-                console.print(
-                    f"[dim]Resolve it by hand with `git rebase --onto {parent.head_ref} "
-                    f"{upstream[:12]} {child.head_ref}`, then run "
-                    f"`claude-reviewer restack {parent.uuid}` again[/dim]"
-                )
-                failed = True
-                break
-
-            if _rediff_keeping_review(child, git, repo_path):
-                reset.append(child)
-            restacked.append(child)
-            console.print(
-                f"[green]Restacked PR #{child.uuid} ({child.head_ref}) onto {parent.head_ref}[/green]"
-            )
-            refreshed = db.get_pr_by_uuid(child.uuid)
-            assert refreshed is not None
-            queue.append(refreshed)
+    original_ref = _original_ref(git)
+    restacked, reset, failed = _restack_above(git, repo_path, pr)
 
     git.checkout(original_ref)
 

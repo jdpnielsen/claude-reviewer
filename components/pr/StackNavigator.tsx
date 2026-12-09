@@ -96,7 +96,8 @@ export default function StackNavigator({ stack, currentUuid }: StackNavigatorPro
         })}
       </ol>
       <p className="stack-panel-hint">
-        Stacks merge bottom-up. Merging a PR points the ones stacked on it at its base branch.
+        Stacks merge bottom-up. Closing a PR as merged rebases the ones stacked on it onto its base
+        branch.
       </p>
     </section>
   );
