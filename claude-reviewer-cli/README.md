@@ -2,7 +2,6 @@
 
 A local PR review system for Claude Code. Create pull requests, review diffs with inline comments, and approve changes before they reach GitHub, all without leaving your terminal.
 
-[![PyPI version](https://badge.fury.io/py/claude-reviewer.svg)](https://badge.fury.io/py/claude-reviewer)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -17,8 +16,12 @@ When working with AI coding assistants like Claude, you often want to review cha
 
 ## Installation
 
+The CLI runs from a clone of this repository, which also contains the web UI:
+
 ```bash
-pip install claude-reviewer
+git clone https://github.com/jdpnielsen/claude-reviewer.git
+cd claude-reviewer
+pip install -e claude-reviewer-cli
 
 # Teach Claude the review workflow (installs to ~/.claude/skills)
 claude-reviewer skills install
@@ -37,7 +40,7 @@ claude-reviewer create --title "Add new feature"
 
 # Output:
 # PR #a1b2c3d4 created successfully
-# Review URL: http://localhost:3456/prs/a1b2c3d4
+# Review URL: http://localhost:41729/prs/a1b2c3d4
 ```
 
 ### 2. Start the Web UI
@@ -85,7 +88,7 @@ claude-reviewer close a1b2c3d4 --merged --delete-branch
 | `update [-t title] [-d description] [-b base] [-h head] [-r repo]` | Update PR diff after making changes, listing threads it couldn't re-anchor; optionally retitle, rewrite the description, retarget the base branch, repoint at a new head branch, or move the PR to another checkout; warns when PRs stacked on it need restacking |
 | `close <id> [--merged] [--delete-branch [--force]] [-y]` | Close a PR; `--merged` records that its branch was merged elsewhere (e.g. on GitHub). claude-reviewer never merges. PRs stacked on it move to its base branch: with `--merged` they are rebased onto it, otherwise only retargeted. `--delete-branch` then deletes its local branch, unless it has commits the PR doesn't (`--force` overrides) or is checked out; on an already-closed PR it only deletes the branch |
 | `restack <id>` | Rebase every PR stacked above `<id>` onto its parent's current branch and re-diff them |
-| `serve` | Start the web UI |
+| `serve [--dev]` | Start the web UI from the clone (pnpm); `--dev` runs the Next.js dev server |
 | `serve --check` | Report whether the web UI is reachable; starts nothing |
 | `stop` | Stop the web UI |
 | `open [id]` | Open the dashboard (or a specific PR) in your browser; reports and suggests `serve` if it's not running yet |
@@ -338,8 +341,13 @@ Start it with:
 claude-reviewer serve
 ```
 
-This automatically pulls the Docker image from Docker Hub and starts the web UI.
-Open http://localhost:3456 to view your PRs.
+This runs the web app in the clone the CLI is installed from with pnpm (Node.js
+22.13+, with `corepack enable && corepack install` run once in the clone). The first
+run installs dependencies and builds the app. Open http://localhost:41729 to view
+your PRs.
+
+After pulling changes to the web app, delete `.next` (or run `pnpm build`) so
+`serve` builds it again.
 
 ### Serve Options
 
@@ -347,10 +355,7 @@ Open http://localhost:3456 to view your PRs.
 # Use a different port
 claude-reviewer serve --port 8080
 
-# Skip pulling latest image (use cached)
-claude-reviewer serve --no-pull
-
-# Development mode (uses local docker-compose)
+# Run the Next.js dev server instead of a production build
 claude-reviewer serve --dev
 ```
 
@@ -358,15 +363,11 @@ claude-reviewer serve --dev
 
 ### Default Port
 
-The web UI runs on port **3456** by default (chosen to avoid conflicts with common dev servers like React on 3000).
+The web UI runs on port **41729** by default (chosen to avoid conflicts with common dev servers).
 
 To use a different port:
 
 ```bash
-# Via environment variable
-PORT=8080 claude-reviewer serve
-
-# Or via CLI flag
 claude-reviewer serve --port 8080
 ```
 
@@ -374,9 +375,8 @@ claude-reviewer serve --port 8080
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `PORT` | Port for web UI | `3456` |
 | `CLAUDE_REVIEWER_HOST` | Host for review URLs | `localhost` |
-| `CLAUDE_REVIEWER_WEB_DIR` | Path to web app | (auto-detected) |
+| `CLAUDE_REVIEWER_WEB_DIR` | Clone whose web app `serve` runs | the clone the CLI is installed from |
 
 ### Database Location
 
@@ -449,42 +449,6 @@ When making significant changes, use the local review system:
    ```
 ```
 
-## Docker
-
-The `claude-reviewer serve` command automatically pulls and runs the Docker image.
-You don't need to manually manage Docker - just run:
-
-```bash
-claude-reviewer serve   # Pulls image and starts container
-claude-reviewer stop    # Stops the container
-```
-
-### Manual Docker Usage
-
-If you prefer to run Docker manually:
-
-```bash
-# Pull and run (using host user for proper file permissions)
-docker run -d \
-  --name claude-reviewer-web \
-  --user "$(id -u):$(id -g)" \
-  -p 3456:3000 \
-  -v ~/.claude-reviewer:/data \
-  -v ~:/host-home:ro \
-  bowles/claude-reviewer:latest
-```
-
-### Development with Docker Compose
-
-For local development:
-
-```bash
-git clone https://github.com/bowlesb/claude-reviewer
-cd claude-reviewer
-pip install -e claude-reviewer-cli
-claude-reviewer serve --dev
-```
-
 ## Integration with Claude Code
 
 Claude Reviewer is designed to work seamlessly with Claude Code:
@@ -497,7 +461,7 @@ git commit -m "Add new feature"
 
 # Claude creates PR
 claude-reviewer create --title "Add new feature"
-# Output: Review URL: http://localhost:3456/prs/abc123
+# Output: Review URL: http://localhost:41729/prs/abc123
 
 # User reviews in browser, requests changes
 
@@ -521,7 +485,7 @@ claude-reviewer close abc123 --merged
 
 ```bash
 # Clone the repo
-git clone https://github.com/benbowles/claude-reviewer
+git clone https://github.com/jdpnielsen/claude-reviewer.git
 cd claude-reviewer/claude-reviewer-cli
 
 # Install with dev dependencies

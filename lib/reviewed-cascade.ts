@@ -19,7 +19,6 @@ import {
   getCommitDiff,
   isRepoAvailable,
   listCommits,
-  resolveRepoPath,
   type CommitInfo,
 } from './git';
 
@@ -91,7 +90,7 @@ const filesCache = new Map<string, string[]>();
 /** The paths a commit's own diff touches - cached, since a sha's diff
  * never changes and the PR route asks on every poll. */
 export function commitFilePaths(repoPath: string, sha: string): string[] {
-  const key = `${resolveRepoPath(repoPath)}\0${sha}`;
+  const key = `${repoPath}\0${sha}`;
   const cached = filesCache.get(key);
   if (cached) return cached;
   const paths = parseDiffFiles(getCommitDiff(repoPath, sha)).map((f) => f.path);

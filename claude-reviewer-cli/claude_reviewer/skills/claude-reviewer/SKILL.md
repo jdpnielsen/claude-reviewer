@@ -1,6 +1,6 @@
 ---
 name: claude-reviewer
-description: Run a local, offline PR review cycle with the claude-reviewer CLI instead of pushing straight to a GitHub PR. Use this whenever the user asks to "open/create a claude-reviewer PR," "get this reviewed locally," "check the review status/comments," "address the review feedback," "update the PR," or "close the PR" — or whenever you've just finished a feature branch and need a human review checkpoint before it goes further. Covers create/watch/comments/comment/reply/edit/update/close plus the web UI (serve/stop) and multi-agent usage. Requires the `claude-reviewer` CLI (pip install claude-reviewer) and a git repo on a feature branch (not main).
+description: Run a local, offline PR review cycle with the claude-reviewer CLI instead of pushing straight to a GitHub PR. Use this whenever the user asks to "open/create a claude-reviewer PR," "get this reviewed locally," "check the review status/comments," "address the review feedback," "update the PR," or "close the PR" — or whenever you've just finished a feature branch and need a human review checkpoint before it goes further. Covers create/watch/comments/comment/reply/edit/update/close plus the web UI (serve/stop) and multi-agent usage. Requires the `claude-reviewer` CLI (installed from a clone of its repo with `pip install -e claude-reviewer-cli`) and a git repo on a feature branch (not main).
 ---
 
 # claude-reviewer: local PR review cycle
@@ -225,7 +225,7 @@ it uses `--dangerously-skip-permissions` under the hood.
 | `restack <id> [-r repo]` | Rebase every PR stacked above `<id>` onto its parent's current branch (top-down, `git rebase --onto` from each PR's recorded fork point), re-diff them and relocate their comments. `<id>` itself doesn't move. Needs a clean working tree; stops and leaves the branch untouched on a conflict. A restacked PR keeps its review status if its diff is unchanged. |
 | `close <id> [--merged] [--delete-branch [--force]] [-y]` | Close a PR. `--merged` records that its branch was merged elsewhere (claude-reviewer never merges); without it the PR is abandoned. PRs stacked directly on it move to its base branch: with `--merged` they are rebased onto it (cutting at this PR's tip, so a squash merge works), re-diffed, and the PRs above them restacked; without it they are only retargeted, keeping this PR's commits. `--merged` with stacked PRs needs a clean working tree; on a conflict it leaves the PR open and prints the commands to finish by hand. `--delete-branch` then deletes the PR's local branch (`git branch -D`), but keeps it, printing why, when it has commits past the PR's last `update` (`--force` overrides) or is checked out in a worktree; on an already-closed PR it only deletes the branch. Remove a worktree on the branch before closing, or the branch is kept. `-y` skips the confirmation prompt. |
 | `delete <id>` | Wipe a PR entirely. |
-| `serve [--local\|--dev] [-p port]` | Start the web UI (default port 41729). Only ever suggest this to the human, don't run it yourself. |
+| `serve [--dev] [-p port]` | Start the web UI from the clone the CLI is installed from (default port 41729); `--dev` runs the Next.js dev server. Only ever suggest this to the human, don't run it yourself. |
 | `serve --check [-p port]` | Report whether the web UI is reachable; exits 0/1, starts nothing. Safe to run yourself. |
 | `open [id] [-p port]` | Open the dashboard (or PR `id`) in a browser if the web UI is already running; otherwise reports that and suggests `serve` — never starts anything itself. Popping open a browser tab is still visible on the human's screen, so only run this when they've explicitly asked you to open/show the review UI. |
 | `stop` | Stop the web UI. |
@@ -264,12 +264,11 @@ what `gh` returns, and re-run the same pipe later to pick up new comments.
 - **PR created but review URL 404s**: `serve --check` would have caught this — run
   it before handing over any URL, not just after a 404 report. Either way, don't
   start the server yourself; ask the human to run `claude-reviewer serve` (or
-  `serve --dev` from this source checkout). Spinning up a local server/container on
-  their machine is their decision to make, not yours.
+  `serve --dev`). Spinning up a local server on their machine is their decision to make, not yours.
 - **Human says `serve` errored with "Port already in use"**: that's not a real
   error — it means the web UI was already running. Reassure them, no action needed.
-- **Server was running last session but isn't now**: web UI containers/processes
-  don't survive a reboot or a `docker system prune`. `watch`/`comments`/`list` keep
+- **Server was running last session but isn't now**: the web UI process doesn't
+  survive a reboot or a closed terminal. `watch`/`comments`/`list` keep
   working fine in this case — they talk to SQLite directly, not the server — which is
   exactly why "the CLI works" doesn't mean the review link does. `serve --check` is
   the one command that actually answers the question; run it if in doubt.

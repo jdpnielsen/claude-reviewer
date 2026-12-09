@@ -23,23 +23,6 @@ interface GitResult {
 }
 
 /**
- * Translate a host repo path to its location inside the web server's
- * process when running in the Docker container bundled with this project
- * (docker-compose.yml bind-mounts the host's home directory to
- * HOST_PATH_PREFIX). Outside Docker (HOST_PATH_PREFIX unset), returns the
- * path unchanged.
- */
-export function resolveRepoPath(repoPath: string): string {
-  const hostPrefix = process.env.HOST_PATH_PREFIX;
-  if (hostPrefix && repoPath.startsWith('/Users/')) {
-    const parts = repoPath.split('/');
-    const userPath = parts.slice(3).join('/'); // Skip /Users/<username>
-    return path.join(hostPrefix, userPath);
-  }
-  return repoPath;
-}
-
-/**
  * Whether a PR's recorded repo path is still somewhere git can run.
  *
  * A PR outlives its checkout: one created inside a throwaway worktree (or in
@@ -56,9 +39,8 @@ export function resolveRepoPath(repoPath: string): string {
  * both layouts.
  */
 export function isRepoAvailable(repoPath: string): boolean {
-  const resolved = resolveRepoPath(repoPath);
   try {
-    return fs.statSync(resolved).isDirectory() && fs.existsSync(path.join(resolved, '.git'));
+    return fs.statSync(repoPath).isDirectory() && fs.existsSync(path.join(repoPath, '.git'));
   } catch {
     // statSync throws (ENOENT/EACCES) rather than returning - either way git
     // can't run there.
@@ -72,7 +54,7 @@ export function isRepoAvailable(repoPath: string): boolean {
  */
 export function countCommits(repoPath: string, baseCommit: string, headCommit: string): number {
   const output = execFileSync('git', ['rev-list', '--count', `${baseCommit}..${headCommit}`], {
-    cwd: resolveRepoPath(repoPath),
+    cwd: repoPath,
     encoding: 'utf-8',
   });
   return parseInt(output.trim(), 10);
@@ -87,7 +69,7 @@ export function listCommits(
   baseCommit: string,
   headCommit: string,
 ): CommitInfo[] {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   const output = execFileSync(
     'git',
     [
@@ -117,7 +99,7 @@ export function listCommits(
 }
 
 export function getCommitDiff(repoPath: string, sha: string): string {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   // "sha^..sha" diffs against the first parent even for a merge commit,
   // so this doesn't need special-casing for merge commits in the PR range.
   return execFileSync('git', ['diff', '--no-color', `${sha}^..${sha}`], {
@@ -134,7 +116,7 @@ export function getCommitDiff(repoPath: string, sha: string): string {
  * snapshot the CLI would.
  */
 export function getRefDiff(repoPath: string, baseRef: string, headRef: string): string {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   return execFileSync('git', ['diff', '--no-color', `${baseRef}...${headRef}`], {
     cwd,
     encoding: 'utf-8',
@@ -144,14 +126,14 @@ export function getRefDiff(repoPath: string, baseRef: string, headRef: string): 
 
 /** Resolve a ref (branch/tag/sha) to its full commit SHA. */
 export function resolveRefSha(repoPath: string, ref: string): string {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   return execFileSync('git', ['rev-parse', `${ref}^{commit}`], { cwd, encoding: 'utf-8' }).trim();
 }
 
 // Whether `ancestor` is reachable from `descendant` (`git merge-base
 // --is-ancestor`). False for an unknown ref as well as a non-ancestor.
 export function isAncestor(repoPath: string, ancestor: string, descendant: string): boolean {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   try {
     execFileSync('git', ['merge-base', '--is-ancestor', ancestor, descendant], {
       cwd,
@@ -166,14 +148,14 @@ export function isAncestor(repoPath: string, ancestor: string, descendant: strin
 // Whether the checkout has uncommitted changes (untracked files included, as
 // `git status` lists them).
 export function hasUncommittedChanges(repoPath: string): boolean {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   return execFileSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf-8' }).trim() !== '';
 }
 
 // The branch checked out, or the commit for a detached HEAD - what to check
 // out again after rebasing other branches.
 export function currentRef(repoPath: string): string {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
     cwd,
     encoding: 'utf-8',
@@ -183,7 +165,7 @@ export function currentRef(repoPath: string): string {
 
 export function checkoutRef(repoPath: string, ref: string): void {
   execFileSync('git', ['checkout', '-q', ref], {
-    cwd: resolveRepoPath(repoPath),
+    cwd: repoPath,
     stdio: 'ignore',
   });
 }
@@ -194,7 +176,7 @@ export function checkoutRef(repoPath: string, ref: string): void {
 export function forkPoint(repoPath: string, upstream: string, branch: string): string | null {
   try {
     const sha = execFileSync('git', ['merge-base', '--fork-point', upstream, branch], {
-      cwd: resolveRepoPath(repoPath),
+      cwd: repoPath,
       encoding: 'utf-8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
@@ -213,7 +195,7 @@ export function rebaseOnto(
   upstream: string,
   branch: string,
 ): GitResult {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   try {
     execFileSync('git', ['rebase', '--onto', newBase, upstream, branch], {
       cwd,
@@ -241,7 +223,7 @@ export function rebaseOnto(
 export function deleteBranch(repoPath: string, branch: string): GitResult {
   try {
     execFileSync('git', ['branch', '-D', branch], {
-      cwd: resolveRepoPath(repoPath),
+      cwd: repoPath,
       encoding: 'utf-8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -263,7 +245,7 @@ export function worktreeForBranch(
   branch: string,
 ): { path: string; isMain: boolean } | null {
   const output = execFileSync('git', ['worktree', 'list', '--porcelain'], {
-    cwd: resolveRepoPath(repoPath),
+    cwd: repoPath,
     encoding: 'utf-8',
   });
   const entries = output.trim().split('\n\n');
@@ -284,7 +266,7 @@ export function blameCommit(
   filePath: string,
   line: number,
 ): string | null {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   try {
     const output = execFileSync(
       'git',
@@ -310,7 +292,7 @@ export function blameCommit(
  * reviewed-files API route) without needing to re-read/diff the file.
  */
 export function getBlobHash(repoPath: string, sha: string, filePath: string): string | null {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   try {
     return execFileSync('git', ['rev-parse', '--verify', `${sha}:${filePath}`], {
       cwd,
@@ -328,7 +310,7 @@ export function getBlobHash(repoPath: string, sha: string, filePath: string): st
  * the hash below depend on git's formatting rather than on the message.
  */
 export function getCommitMessage(repoPath: string, sha: string): string | null {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   try {
     return execFileSync('git', ['log', '-1', '--format=%B', sha], {
       cwd,
@@ -356,7 +338,7 @@ export function getCommitMessageHash(repoPath: string, sha: string): string | nu
 
 /** Read a file's content as of a specific commit (`git show sha:path`). */
 export function getFileAtCommit(repoPath: string, sha: string, filePath: string): string | null {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   try {
     return execFileSync('git', ['show', `${sha}:${filePath}`], {
       cwd,
@@ -484,7 +466,7 @@ export function computeCommitCorrespondence(
   newBase: string,
   newHead: string,
 ): CommitCorrespondence {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
 
   let oldShas: string[];
   try {
@@ -508,7 +490,7 @@ export function computeCommitListCorrespondence(
   oldShas: string[],
   newShas: string[],
 ): CommitCorrespondence {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   const present = existingCommits(cwd, oldShas);
   const presentShas = oldShas.filter((sha) => present.has(sha));
   const missingShas = oldShas.filter((sha) => !present.has(sha));
@@ -791,7 +773,7 @@ export function autosquashCommits(
   baseCommit: string,
   headCommit: string,
 ): AutosquashResult {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   const git = (args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf-8' }).trim();
 
   const merges = git(['rev-list', '--min-parents=2', '--count', `${baseCommit}..${headCommit}`]);
@@ -921,7 +903,7 @@ export function getAutosquashPreview(
   baseCommit: string,
   headCommit: string,
 ): AutosquashPreview {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   const key = [cwd, baseCommit, headCommit].join('\0');
 
   const cached = previewCache.get(key);

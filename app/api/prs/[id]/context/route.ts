@@ -4,7 +4,6 @@ import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getPRByUuid } from '@/lib/database';
-import { resolveRepoPath } from '@/lib/git';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -50,7 +49,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'file parameter required' }, { status: 400 });
     }
 
-    const repoPath = resolveRepoPath(pr.repo_path);
+    const repoPath = pr.repo_path;
 
     // Use git show to get file content at the specific commit
     try {

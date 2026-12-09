@@ -18,6 +18,7 @@ from claude_reviewer import database as db
 from claude_reviewer.cli import (
     SKILLS_DIR,
     _comment_json,
+    find_web_dir,
     get_diff_line_context,
     get_local_server_pid_file,
     main,
@@ -77,18 +78,110 @@ class TestStopCommand:
     def test_reports_stopped_when_local_server_was_running(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """`stop` reports success when a local (non-Docker) server was stopped."""
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *args, **kwargs: subprocess.CompletedProcess(args, 1, stdout="", stderr=""),
-        )
+        """`stop` reports success when the server `serve` started was stopped."""
         monkeypatch.setattr("claude_reviewer.cli.stop_local_server", lambda port: True)
 
         result = CliRunner().invoke(main, ["stop"])
 
         assert result.exit_code == 0
         assert "Stopped" in result.output
+
+    def test_reports_nothing_running(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """`stop` reports that no server was running when there was nothing to stop."""
+        monkeypatch.setattr("claude_reviewer.cli.stop_local_server", lambda port: False)
+
+        result = CliRunner().invoke(main, ["stop"])
+
+        assert result.exit_code == 0
+        assert "No claude-reviewer web UI was running" in result.output
+
+
+class TestFindWebDir:
+    """Tests for find_web_dir."""
+
+    def test_returns_the_clone_the_cli_is_installed_from(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without CLAUDE_REVIEWER_WEB_DIR, the clone containing this CLI is returned."""
+        monkeypatch.delenv("CLAUDE_REVIEWER_WEB_DIR", raising=False)
+
+        web_dir = find_web_dir()
+
+        assert web_dir is not None
+        assert (web_dir / "claude-reviewer-cli" / "claude_reviewer" / "cli.py").is_file()
+
+    def test_uses_claude_reviewer_web_dir(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """CLAUDE_REVIEWER_WEB_DIR is returned when it has a Next.js app in it."""
+        (tmp_path / "package.json").write_text("{}")
+        (tmp_path / "next.config.ts").write_text("")
+        monkeypatch.setenv("CLAUDE_REVIEWER_WEB_DIR", str(tmp_path))
+
+        assert find_web_dir() == tmp_path
+
+    def test_returns_none_without_a_web_app(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A directory with no package.json and next.config.ts is not returned."""
+        monkeypatch.setenv("CLAUDE_REVIEWER_WEB_DIR", str(tmp_path))
+
+        assert find_web_dir() is None
+
+
+class TestServe:
+    """Tests for `serve` starting the web server."""
+
+    @pytest.fixture
+    def started(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
+        """Record run_local_server calls instead of starting pnpm."""
+        calls: list[dict[str, object]] = []
+        monkeypatch.setattr("claude_reviewer.cli.is_port_in_use", lambda port: False)
+        monkeypatch.setattr("claude_reviewer.cli.find_web_dir", lambda: tmp_path)
+        monkeypatch.setattr(
+            "claude_reviewer.cli.run_local_server",
+            lambda port, web_dir, dev=False: calls.append(
+                {"port": port, "web_dir": web_dir, "dev": dev}
+            ),
+        )
+        return calls
+
+    def test_runs_the_web_app_from_the_clone(
+        self, tmp_path: Path, started: list[dict[str, object]]
+    ) -> None:
+        """`serve` runs a production build of the web app in the clone."""
+        result = CliRunner().invoke(main, ["serve", "--port", "41800"])
+
+        assert result.exit_code == 0
+        assert started == [{"port": 41800, "web_dir": tmp_path, "dev": False}]
+
+    def test_dev_runs_the_dev_server(self, started: list[dict[str, object]]) -> None:
+        """`serve --dev` runs the Next.js dev server."""
+        result = CliRunner().invoke(main, ["serve", "--dev"])
+
+        assert result.exit_code == 0
+        assert started[0]["dev"] is True
+
+    def test_accepts_local(self, started: list[dict[str, object]]) -> None:
+        """`serve --local` is accepted and runs the same production build as `serve`."""
+        result = CliRunner().invoke(main, ["serve", "--local"])
+
+        assert result.exit_code == 0
+        assert started[0]["dev"] is False
+
+    def test_fails_without_a_web_app(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """`serve` exits 1 and explains how to install from a clone when no web app is found."""
+        monkeypatch.setattr("claude_reviewer.cli.is_port_in_use", lambda port: False)
+        monkeypatch.setattr("claude_reviewer.cli.find_web_dir", lambda: None)
+        monkeypatch.setattr(
+            "claude_reviewer.cli.run_local_server",
+            lambda *args, **kwargs: pytest.fail("serve should not start a server"),
+        )
+
+        result = CliRunner().invoke(main, ["serve"])
+
+        assert result.exit_code == 1
+        assert "pip install -e claude-reviewer-cli" in " ".join(result.output.split())
 
 
 class TestServeCheck:
@@ -113,7 +206,7 @@ class TestServeCheck:
         assert "not running" in result.output.lower()
 
     def test_does_not_attempt_to_start_anything(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """--check never touches docker or pnpm, regardless of whether the UI is up."""
+        """--check never runs pnpm, regardless of whether the UI is up."""
         monkeypatch.setattr("claude_reviewer.cli.is_web_ui_running", lambda port: False)
         monkeypatch.setattr(
             subprocess,
