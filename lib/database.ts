@@ -845,6 +845,19 @@ export function updatePRBaseRef(uuid: string, baseRef: string): boolean {
   return result.changes > 0;
 }
 
+// Replace a PR's description - the web UI's equivalent of the CLI's
+// `update --description`. An empty string clears it.
+export function updatePRDescription(uuid: string, description: string): boolean {
+  const db = getDatabase();
+  const result = db
+    .prepare(
+      'UPDATE pull_requests SET description = ?, updated_at = CURRENT_TIMESTAMP WHERE uuid = ?',
+    )
+    .run(description, uuid);
+  checkpoint();
+  return result.changes > 0;
+}
+
 export function updatePRStatus(uuid: string, status: PullRequest['status']): boolean {
   const db = getDatabase();
   const result = db

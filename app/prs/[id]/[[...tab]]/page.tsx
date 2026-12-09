@@ -25,6 +25,7 @@ import {
   useUnmarkCommitMessageReviewedMutation,
   useUnmarkCommitReviewedMutation,
   useUnmarkFileReviewedMutation,
+  useUpdatePRDescriptionMutation,
 } from '@/app/prs/[id]/queries';
 import type {
   Comment,
@@ -141,6 +142,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const submitReviewMutation = useSubmitReviewMutation(id);
   const requestAIReviewMutation = useRequestAIReviewMutation(id);
   const setPRStatusMutation = useSetPRStatusMutation(id);
+  const updateDescriptionMutation = useUpdatePRDescriptionMutation(id);
   const syncPRMutation = useSyncPRMutation(id);
   const deletePRMutation = useDeletePRMutation(id);
   const markFileReviewedMutation = useMarkFileReviewedMutation(id);
@@ -158,7 +160,13 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     reviewedMessages: commentsQuery.data?.reviewedMessages ?? prQuery.data.reviewedMessages,
     reviewedCommits: commentsQuery.data?.reviewedCommits ?? prQuery.data.reviewedCommits,
     previewCommits: commentsQuery.data?.previewCommits ?? prQuery.data.previewCommits,
-    pr: { ...prQuery.data.pr, status: commentsQuery.data?.pr.status ?? prQuery.data.pr.status },
+    // The description is polled too, so a CLI `update --description` (or an
+    // edit from another tab) shows up without a reload.
+    pr: {
+      ...prQuery.data.pr,
+      status: commentsQuery.data?.pr.status ?? prQuery.data.pr.status,
+      description: commentsQuery.data?.pr.description ?? prQuery.data.pr.description,
+    },
   };
 
   // What the commit selector steps through: the PR's own commits, or the
@@ -831,6 +839,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
         onReopen={reopenPR}
         onSync={syncPR}
         onDelete={deletePR}
+        onSaveDescription={(description) => updateDescriptionMutation.mutateAsync(description)}
       />
 
       <div className="pr-tabbar">

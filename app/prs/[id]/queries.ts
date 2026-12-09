@@ -335,6 +335,23 @@ export function useSetPRStatusMutation(id: string) {
   });
 }
 
+// Replace the PR's description (web-UI equivalent of the CLI's
+// `update --description`). page.tsx reads the description from the polled
+// query, falling back to usePRQuery's, so both are refreshed - the prefix
+// match on ['pr', id] covers every commit/view variant of the latter. Errors
+// are left to the caller, which keeps the editor open with the draft intact.
+export function useUpdatePRDescriptionMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (description: string) => apiClient.patch(`/api/prs/${id}`, { description }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
+        queryClient.invalidateQueries({ queryKey: ['pr', id] }),
+      ]),
+  });
+}
+
 // Permanently remove the PR and all its review data (web-UI equivalent of the
 // CLI's `delete`). Runs no git server-side, so this works even when the PR's
 // checkout is gone - which is the case it mainly exists for, since such a PR

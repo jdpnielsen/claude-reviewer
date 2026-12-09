@@ -6,6 +6,7 @@ import {
   getPRByUuid,
   getLatestDiff,
   updatePRStatus,
+  updatePRDescription,
   getCommentsWithReplies,
   getReviewedCommitMessages,
   getReviewedFiles,
@@ -227,7 +228,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   }
 }
 
-// PATCH /api/prs/[id] - Update PR (status, etc)
+// PATCH /api/prs/[id] - Update PR (status, description)
 export async function PATCH(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
@@ -252,6 +253,15 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
         );
       }
       updatePRStatus(id, body.status);
+    }
+
+    // Editable in every status, merged included: it's prose about the PR,
+    // not part of its history.
+    if (body.description !== undefined) {
+      if (typeof body.description !== 'string') {
+        return NextResponse.json({ error: 'description must be a string' }, { status: 400 });
+      }
+      updatePRDescription(id, body.description);
     }
 
     const updatedPR = getPRByUuid(id);

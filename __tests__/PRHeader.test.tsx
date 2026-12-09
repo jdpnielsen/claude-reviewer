@@ -46,6 +46,7 @@ function renderHeader(
       onReopen={() => {}}
       onSync={() => {}}
       onDelete={onDelete}
+      onSaveDescription={async () => {}}
     />,
   );
 }
