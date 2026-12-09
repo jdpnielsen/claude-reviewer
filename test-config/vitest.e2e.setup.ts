@@ -42,10 +42,8 @@ async function waitForServer(url: string, timeout = 30000): Promise<void> {
 beforeAll(async () => {
   // Start the Next.js server
   console.log('Starting Next.js server...');
-  // Unlike npm, pnpm forwards script args as-is without stripping a `--`
-  // separator, so passing one here would literally reach `next dev` as an
-  // argument (breaking its CLI parsing) instead of being consumed by pnpm.
-  global.__SERVER__ = spawn('pnpm', ['run', 'dev', '-p', PORT.toString()], {
+  // The dev script reads the port from PORT (default 41729).
+  global.__SERVER__ = spawn('pnpm', ['run', 'dev'], {
     cwd: process.cwd(),
     stdio: 'pipe',
     detached: true,
@@ -53,6 +51,7 @@ beforeAll(async () => {
       ...process.env,
       DATABASE_DIR: testDbDir,
       DATABASE_PATH: testDbPath,
+      PORT: String(PORT),
     },
   });
 
