@@ -29,6 +29,7 @@ function comment(overrides: Partial<Comment> = {}): Comment {
     anchor_context_after: null,
     author: null,
     author_kind: AuthorKind.Human,
+    source_url: null,
     ...overrides,
   };
 }

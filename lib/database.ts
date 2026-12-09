@@ -78,6 +78,10 @@ export interface Comment {
   author_id: number | null;
   author: string | null;
   author_kind: AuthorKind;
+  // Where this comment lives on the GitHub PR it was mirrored from by
+  // `claude-reviewer mirror` - NULL for one written here. Its author is then
+  // a "github:<login>" author (see isMirroredAuthor).
+  source_url: string | null;
 }
 
 // Every comment read goes through this, so author/author_kind are always
@@ -126,6 +130,8 @@ export interface CommentReply {
   author: string;
   author_kind: AuthorKind;
   content: string;
+  // See Comment.source_url.
+  source_url: string | null;
   created_at: string;
 }
 
@@ -332,6 +338,7 @@ function initSchema(db: Database.Database): void {
         anchor_context_after TEXT,
         status TEXT NOT NULL DEFAULT 'active',
         author_id INTEGER REFERENCES authors(id),
+        source_url TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -388,6 +395,7 @@ function initSchema(db: Database.Database): void {
         comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
         author_id INTEGER NOT NULL REFERENCES authors(id),
         content TEXT NOT NULL,
+        source_url TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -478,6 +486,7 @@ function initSchema(db: Database.Database): void {
   migrateCommentsResolutionMode(db);
   migrateCommentsReviewAction(db);
   migrateCommentsAuthor(db);
+  migrateSourceUrl(db);
 }
 
 // A database created before the authors table existed has comment_replies/
@@ -640,6 +649,25 @@ function migrateCommentsAuthor(db: Database.Database): void {
       // A concurrent process (the Python CLI, or another reconnect) may have
       // added the column between the check above and this ALTER.
       if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
+    }
+  }
+  checkpoint();
+}
+
+// Adds source_url to comments and comment_replies for databases created before
+// comments could be mirrored from a GitHub PR (`claude-reviewer mirror`). NULL
+// - a comment written here has no source elsewhere.
+function migrateSourceUrl(db: Database.Database): void {
+  for (const table of ['comments', 'comment_replies']) {
+    const columns = db.pragma(`table_info(${table})`) as Array<{ name: string }>;
+    if (!columns.some((c) => c.name === 'source_url')) {
+      try {
+        db.exec(`ALTER TABLE ${table} ADD COLUMN source_url TEXT`);
+      } catch (e) {
+        // A concurrent process (the Python CLI, or another reconnect) may have
+        // added the column between the check above and this ALTER.
+        if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
+      }
     }
   }
   checkpoint();
@@ -1520,7 +1548,7 @@ export function getReplies(commentUuid: string): CommentReply[] {
 
   return db
     .prepare(`
-    SELECT cr.id, cr.uuid, cr.comment_id, cr.author_id, a.name AS author, a.kind AS author_kind, cr.content, cr.created_at
+    SELECT cr.id, cr.uuid, cr.comment_id, cr.author_id, a.name AS author, a.kind AS author_kind, cr.content, cr.source_url, cr.created_at
     FROM comment_replies cr
     JOIN authors a ON a.id = cr.author_id
     WHERE cr.comment_id = ?

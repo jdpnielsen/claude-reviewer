@@ -101,6 +101,10 @@ class Comment:
     # comments had authors.
     author: Optional[str] = None
     author_kind: str = "human"
+    # Where this comment lives on the hosted PR (GitHub) it was mirrored
+    # from by `claude-reviewer mirror` - None for one written here. Its
+    # author is then a "github:<login>" author; see github_mirror.
+    source_url: Optional[str] = None
 
 
 @dataclass
@@ -188,6 +192,9 @@ class CommentReply:
     author_kind: str  # "human" | "agent"
     content: str
     created_at: Optional[datetime] = None
+    # Where this reply lives on the hosted PR it was mirrored from - None
+    # for one written here. See Comment.source_url.
+    source_url: Optional[str] = None
 
 
 @dataclass

@@ -27,6 +27,8 @@ from rich.table import Table
 from . import database as db
 from .comment_relocation import capture_anchor, relocate_comments
 from .git_ops import GitOps
+from .github_mirror import GITHUB_AUTHOR_PREFIX, MirrorItem, Skipped, parse_payload
+from .github_mirror import plan as plan_mirror
 from .models import (
     OPEN_PR_STATUSES,
     Comment,
@@ -79,8 +81,12 @@ def print_comment(
     )
     # Only flagged for the non-default modes, so the common "just fix it"
     # case stays uncluttered - see CommentResolutionMode.
+    # A mirrored comment always says who wrote it - the reviewer to answer
+    # is on GitHub, not here.
     author_note = (
-        f" [green]\\[by {c.author or 'agent'}][/green]" if c.author_kind == "agent" else ""
+        f" [green]\\[by {c.author or 'agent'}][/green]"
+        if c.author_kind == "agent"
+        else f" [blue]\\[by {c.author}][/blue]" if _is_mirrored_author(c.author) else ""
     )
     mode_note = {
         CommentResolutionMode.DISCUSS: " [yellow]\\[discuss][/yellow]",
@@ -89,11 +95,10 @@ def print_comment(
     if c.target_type == "commit_message":
         location = "[cyan]commit message[/cyan]"
     elif c.target_type == "review_summary":
-        location = (
-            "[green]approved[/green]"
-            if c.review_action == "approve"
-            else "[red]changes requested[/red]"
-        )
+        location = {
+            "approve": "[green]approved[/green]",
+            "comment": "[cyan]PR comment[/cyan]",
+        }.get(c.review_action or "", "[red]changes requested[/red]")
     else:
         line_ref = (
             f"{c.line_number}-{c.end_line_number}"
@@ -106,6 +111,8 @@ def print_comment(
         f"[dim]· {c.uuid}[/dim]",
         highlight=False,
     )
+    if c.source_url:
+        console.print(f"{indent}  [dim]{c.source_url}[/dim]", highlight=False)
     _print_content(c.content, c.file_path, f"{indent}  ")
     for reply in replies or []:
         author_color = "green" if reply.author_kind == "agent" else "blue"
@@ -117,6 +124,10 @@ def print_comment(
             _print_content(reply.content, c.file_path, f"{indent}    ")
         else:
             console.print(f"{label} {reply.content}", highlight=False)
+
+
+def _is_mirrored_author(author: str | None) -> bool:
+    return bool(author and author.lower().startswith(GITHUB_AUTHOR_PREFIX))
 
 
 def _print_content(content: str, file_path: str, indent: str) -> None:
@@ -174,8 +185,14 @@ def _comment_json(
         "review_action": c.review_action,
         "author": c.author,
         "author_kind": c.author_kind,
+        "source_url": c.source_url,
         "replies": [
-            {"author": r.author, "text": r.content, "suggestions": _suggestions_in(r.content)}
+            {
+                "author": r.author,
+                "text": r.content,
+                "suggestions": _suggestions_in(r.content),
+                "source_url": r.source_url,
+            }
             for r in replies
         ],
     }
@@ -1710,6 +1727,180 @@ def move(pr_id: str, comment_uuid: str, location: str, old: bool, commit_ref: st
         target.anchor,
     )
     console.print(f"[green]Comment {comment_uuid} moved to {location}[/green]")
+
+
+def _place_mirrored_line(
+    pr: PullRequest, changed: set[str], item: MirrorItem
+) -> CommentAnchor | None:
+    """The anchor for a mirrored line comment on this PR's whole diff, or
+    None if it can't be placed there: GitHub marks it outdated, the file
+    isn't in this diff, or the line isn't in the file."""
+    assert item.path is not None and item.start_line is not None and item.end_line is not None
+    if item.outdated or item.path not in changed:
+        return None
+    anchor_args = (pr.repo_path, None, pr.base_commit, pr.head_commit, item.line_type)
+    anchor = capture_anchor(*anchor_args, item.path, item.start_line)
+    if anchor is None or capture_anchor(*anchor_args, item.path, item.end_line) is None:
+        return None
+    return anchor
+
+
+@main.command()
+@click.argument("pr_id")
+@click.argument("source", type=click.File("r"), default="-")
+@click.option(
+    "--mode",
+    type=click.Choice(list(_MODE_CHOICES)),
+    default="fix",
+    help="How mirrored comments should be handled (default: fix)",
+)
+@click.option("--dry-run", is_flag=True, help="Show what would be mirrored without writing it")
+@click.option(
+    "--format", "-f", "output_format", type=click.Choice(["text", "json"]), default="text"
+)
+def mirror(pr_id: str, source: Any, mode: str, dry_run: bool, output_format: str) -> None:
+    """Copy comments from a GitHub PR into a local PR.
+
+    Reads GitHub REST API JSON from SOURCE (default: stdin) - review comments,
+    reviews and/or conversation comments, any mix, as `gh api --paginate`
+    prints them:
+
+    \b
+      { gh api --paginate repos/O/R/pulls/N/comments
+        gh api --paginate repos/O/R/pulls/N/reviews
+        gh api --paginate repos/O/R/issues/N/comments
+      } | claude-reviewer mirror <pr-id>
+
+    Safe to re-run: anything already mirrored (matched by its GitHub URL) is
+    skipped, so only new comments and replies are added. Authors are
+    registered as "github:<login>" (kind agent for a GitHub bot). A line
+    comment that doesn't fit this PR's diff - outdated on GitHub, or the
+    local branch differs - is kept, marked orphaned. Resolved state isn't
+    mirrored; GitHub's REST API doesn't expose it.
+    """
+    pr = db.get_pr_by_uuid(pr_id)
+    if not pr:
+        console.print(f"[red]Error: PR '{pr_id}' not found[/red]")
+        sys.exit(1)
+
+    try:
+        items, skipped = plan_mirror(parse_payload(source.read()))
+    except (ValueError, KeyError) as e:
+        console.print(f"[red]Error: Couldn't read GitHub JSON: {e}[/red]")
+        sys.exit(1)
+
+    try:
+        git = GitOps(pr.repo_path)
+    except ValueError:
+        console.print(f"[red]Error: Not a git repository: {pr.repo_path}[/red]")
+        sys.exit(1)
+    changed = set(
+        git.repo.git.diff(
+            "--no-renames", "--name-only", f"{pr.base_commit}...{pr.head_commit}"
+        ).splitlines()
+    )
+
+    # source_url -> local comment uuid, for what's already here and for what
+    # this run adds; and GitHub id -> source_url, to find a reply's thread.
+    mirrored = db.get_mirrored_source_urls(pr.uuid)
+    url_by_id = {item.source_id: item.source_url for item in items}
+    added: list[dict[str, Any]] = []
+    already = 0
+
+    for item in items:
+        if item.source_url in mirrored:
+            already += 1
+            continue
+        if not dry_run:
+            db.ensure_author(item.author_kind, item.author)
+
+        entry: dict[str, Any] = {"type": item.kind, "author": item.author, "orphaned": False}
+        if item.kind == "reply":
+            assert item.in_reply_to is not None
+            thread = mirrored.get(url_by_id.get(item.in_reply_to, ""))
+            if not thread:
+                skipped.append(Skipped(item.source_url, "its thread's first comment wasn't given"))
+                continue
+            entry["comment_uuid"] = thread
+            if not dry_run:
+                entry["reply_uuid"] = db.add_reply(
+                    thread, item.body, item.author, source_url=item.source_url
+                )
+            mirrored[item.source_url] = thread
+        else:
+            comment_uuid = "(dry run)"
+            if item.kind == "line":
+                assert item.path is not None and item.start_line is not None
+                anchor = _place_mirrored_line(pr, changed, item)
+                entry["orphaned"] = anchor is None
+                entry["location"] = f"{item.path}:{item.start_line}" + (
+                    f"-{item.end_line}" if item.end_line != item.start_line else ""
+                )
+                if not dry_run:
+                    comment_uuid = db.add_comment(
+                        pr.uuid,
+                        item.path,
+                        item.start_line,
+                        item.body,
+                        line_type=item.line_type,
+                        end_line_number=item.end_line,
+                        resolution_mode=_MODE_CHOICES[mode],
+                        anchor=anchor,
+                        author=item.author,
+                        source_url=item.source_url,
+                        status=(
+                            CommentRelocationStatus.ORPHANED
+                            if anchor is None
+                            else CommentRelocationStatus.ACTIVE
+                        ),
+                    )
+            elif not dry_run:
+                comment_uuid = db.add_comment(
+                    pr.uuid,
+                    "",
+                    0,
+                    item.body,
+                    end_line_number=0,
+                    target_type="review_summary",
+                    resolution_mode=_MODE_CHOICES[mode],
+                    review_action=item.review_action,
+                    author=item.author,
+                    source_url=item.source_url,
+                )
+            entry["comment_uuid"] = comment_uuid
+            mirrored[item.source_url] = comment_uuid
+        entry["source_url"] = item.source_url
+        added.append(entry)
+
+    if output_format == "json":
+        print(
+            json.dumps(
+                {
+                    "dry_run": dry_run,
+                    "added": added,
+                    "already_mirrored": already,
+                    "skipped": [{"source_url": s.source_url, "reason": s.reason} for s in skipped],
+                },
+                indent=2,
+            )
+        )
+        return
+
+    verb = "Would mirror" if dry_run else "Mirrored"
+    console.print(
+        f"[green]{verb} {len(added)} comment(s)[/green]"
+        f"[dim], {already} already mirrored, {len(skipped)} skipped[/dim]"
+    )
+    for entry in added:
+        where = entry.get("location") or (
+            f"reply on {entry['comment_uuid']}" if entry["type"] == "reply" else "PR conversation"
+        )
+        orphan_note = " [yellow]\\[orphaned][/yellow]" if entry["orphaned"] else ""
+        console.print(f"  {where}{orphan_note} [dim]· {entry['author']}[/dim]", highlight=False)
+    for skip in skipped:
+        console.print(
+            f"  [yellow]skipped[/yellow] {skip.source_url}: {skip.reason}", highlight=False
+        )
 
 
 @main.group()

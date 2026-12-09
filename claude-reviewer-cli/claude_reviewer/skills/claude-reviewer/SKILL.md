@@ -209,6 +209,7 @@ it uses `--dangerously-skip-permissions` under the hood.
 | `comment <id> "text" (-l file:line[-end] [--old] [-c sha] \| --commit-message sha) [--mode m] [-a author]` | Leave a review comment on a diff line/range or a commit message, marked in the web UI as an AI review. Anchored like a web UI comment, so `update` relocates it. `--mode` is `fix` (default), `discuss` or `fix-if-agreed`; `-a` defaults to `claude`. |
 | `move <id> <comment-uuid> -l file:line[-end] [--old] [-c sha]` | Re-anchor a line comment where its code is now, for a thread `update` reported it couldn't follow. Validated like `comment`'s `-l`. |
 | `reply <id> <comment-uuid> "text" [-a author]` | Explain what you did about a comment. `-a` defaults to `claude`; use `-a me` to reply as the configured human reviewer instead, or `-a <name>` for any other registered author. |
+| `mirror <id> [file\|-] [--mode m] [--dry-run] [-f json]` | Copy a GitHub PR's comments into this review from GitHub REST JSON on stdin (see Mirroring a GitHub PR below). Re-runnable: only comments not yet mirrored are added. |
 | `authors list` / `add <name> --kind human\|agent` / `edit <name>` / `remove <name>` / `set-default <name>` | Manage the roster of reviewer/agent identities replies get attributed to. |
 | `update <id> [-t title] [-d description] [-b base] [-h head] [-r repo]` | Re-diff after new commits; resets status to pending. Relocates comments and the web UI's "reviewed" marks onto rewritten SHAs, so a rebase/amend doesn't reset them, and lists any open thread it couldn't re-anchor (see below). `-t` retitles the PR and `-d` replaces its description (markdown, rendered in the web UI - omit to keep the current one, `-d ""` to clear it). `-b` retargets it at a new base branch, `-h` repoints it at a new head branch; either re-diffs and relocates. Warns when PRs stacked on this one are left on its old commits (run `restack`). `-r` moves the PR to another checkout of its repo (saved as its `repo_path`), e.g. after its worktree was removed. Refs are validated first (both of them, in the new checkout, when `-r` moves it), and base can't equal head. |
 | `watch <id> [--until ...]` | Block until feedback arrives. Default `--until feedback_given`. |
@@ -222,6 +223,31 @@ it uses `--dangerously-skip-permissions` under the hood.
 | `stop` | Stop the web UI. |
 
 Full flag list: `claude-reviewer <command> --help`.
+
+## Mirroring a GitHub PR
+
+When a branch also has a GitHub PR, `mirror` copies its review comments, review
+bodies and conversation comments into the local review, so you can work through
+them (`comments`, `reply`, the web UI) like local ones. There's no sync: pipe in
+what `gh` returns, and re-run the same pipe later to pick up new comments.
+
+```bash
+{ gh api --paginate repos/OWNER/REPO/pulls/N/comments; gh api --paginate repos/OWNER/REPO/pulls/N/reviews; gh api --paginate repos/OWNER/REPO/issues/N/comments; } | claude-reviewer mirror <id>
+```
+
+- Each GitHub user becomes the author `github:<login>` (kind `agent` for bots).
+  That prefix is the convention: `comments` tags them `[by github:<login>]`, and
+  the web UI badges them and links to the original.
+- Every mirrored comment and reply keeps its GitHub URL (`source_url` in
+  `-f json`), which is also how re-runs know what's already there.
+- Inline comments are anchored on the local diff; outdated ones, or ones whose
+  line isn't in it, come in `[orphaned]` - `move` them if they still apply.
+- Skipped: file-level comments, pending/dismissed reviews, empty reviews, and
+  replies whose thread starts outside the input. Resolved state isn't copied
+  (the REST API doesn't expose it).
+- Your local `reply` doesn't reach GitHub. To answer the reviewer there, post
+  it with `gh` yourself, when the user asks you to.
+- Use `--dry-run` first to see what would be added.
 
 ## Things that trip people up
 

@@ -30,6 +30,7 @@ function comment(uuid: string): Comment {
     anchor_context_after: null,
     author: null,
     author_kind: AuthorKind.Human,
+    source_url: null,
   };
 }
 
@@ -78,6 +79,7 @@ describe('CommentThread suggestions in replies', () => {
     author: 'Claude',
     author_kind: AuthorKind.Agent,
     content,
+    source_url: null,
     created_at: '2026-09-25T00:01:00Z',
   });
 

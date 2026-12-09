@@ -126,6 +126,7 @@ CREATE TABLE IF NOT EXISTS comments (
     anchor_context_after TEXT,
     status TEXT NOT NULL DEFAULT 'active',
     author_id INTEGER REFERENCES authors(id),
+    source_url TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -182,6 +183,7 @@ CREATE TABLE IF NOT EXISTS comment_replies (
     comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
     author_id INTEGER NOT NULL REFERENCES authors(id),
     content TEXT NOT NULL,
+    source_url TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -311,6 +313,7 @@ def init_db(db_path: Path | None = None) -> None:
         _migrate_comments_resolution_mode(conn)
         _migrate_comments_review_action(conn)
         _migrate_comments_author(conn)
+        _migrate_source_url(conn)
 
 
 def _rebuild_reply_tables_if_pre_authors(conn: sqlite3.Connection) -> None:
@@ -511,6 +514,20 @@ def _migrate_comments_author(conn: sqlite3.Connection) -> None:
                 raise
 
 
+def _migrate_source_url(conn: sqlite3.Connection) -> None:
+    """Add source_url to comments and comment_replies for databases created
+    before comments could be mirrored from a hosted PR (see `mirror`). NULL -
+    a comment written here has no source elsewhere."""
+    for table in ("comments", "comment_replies"):
+        columns = conn.execute(f"PRAGMA table_info({table})").fetchall()
+        if not any(col["name"] == "source_url" for col in columns):
+            try:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN source_url TEXT")
+            except sqlite3.OperationalError as e:
+                if "duplicate column" not in str(e).lower():
+                    raise
+
+
 def _row_to_pr(row: sqlite3.Row) -> PullRequest:
     """Convert a database row to a PullRequest object."""
     return PullRequest(
@@ -554,6 +571,7 @@ def _row_to_comment(row: sqlite3.Row) -> Comment:
         paired_end_line_number=row["paired_end_line_number"],
         author=row["author"],
         author_kind=row["author_kind"],
+        source_url=row["source_url"],
     )
 
 
@@ -917,10 +935,14 @@ def add_comment(
     review_action: str | None = None,
     anchor: CommentAnchor | None = None,
     author: str = "me",
+    source_url: str | None = None,
+    status: CommentRelocationStatus = CommentRelocationStatus.ACTIVE,
 ) -> str:
     """Add a comment to a PR and return its UUID.
 
-    `author` takes the same values as add_reply's. `anchor` is what
+    `author` takes the same values as add_reply's. `source_url` is where a
+    mirrored comment lives on the hosted PR (see `mirror`); `status` is
+    ORPHANED for one whose line can't be placed on this PR's diff. `anchor` is what
     relocate_comments() searches for after a rebase/amend - see
     capture_anchor.
     """
@@ -942,9 +964,9 @@ def add_comment(
             INSERT INTO comments (
                 uuid, pr_id, file_path, line_number, end_line_number, commit_sha, target_type,
                 line_type, content, resolution_mode, review_action, anchor_content,
-                anchor_context_before, anchor_context_after, author_id
+                anchor_context_before, anchor_context_after, author_id, source_url, status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 comment_uuid,
@@ -962,6 +984,8 @@ def add_comment(
                 anchor.context_before if anchor else None,
                 anchor.context_after if anchor else None,
                 author_id,
+                source_url,
+                status.value,
             ),
         )
 
@@ -1348,6 +1372,7 @@ def _row_to_reply(row: sqlite3.Row) -> CommentReply:
         author_kind=row["author_kind"],
         content=row["content"],
         created_at=row["created_at"],
+        source_url=row["source_url"],
     )
 
 
@@ -1372,6 +1397,7 @@ def add_reply(
     comment_uuid: str,
     content: str,
     author: str = "claude",
+    source_url: str | None = None,
 ) -> str:
     """Add a reply to a comment and return its UUID."""
     reply_uuid = generate_uuid()
@@ -1388,10 +1414,10 @@ def add_reply(
 
         conn.execute(
             """
-            INSERT INTO comment_replies (uuid, comment_id, author_id, content)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO comment_replies (uuid, comment_id, author_id, content, source_url)
+            VALUES (?, ?, ?, ?, ?)
             """,
-            (reply_uuid, comment["id"], author_id, content),
+            (reply_uuid, comment["id"], author_id, content, source_url),
         )
 
         # Update PR timestamp
@@ -1417,7 +1443,8 @@ def get_replies(comment_uuid: str) -> list[CommentReply]:
         rows = conn.execute(
             """
             SELECT cr.id, cr.uuid, cr.comment_id, cr.author_id,
-                   a.name AS author, a.kind AS author_kind, cr.content, cr.created_at
+                   a.name AS author, a.kind AS author_kind, cr.content, cr.source_url,
+                   cr.created_at
             FROM comment_replies cr
             JOIN authors a ON a.id = cr.author_id
             WHERE cr.comment_id = ? ORDER BY cr.created_at
@@ -1426,6 +1453,28 @@ def get_replies(comment_uuid: str) -> list[CommentReply]:
         ).fetchall()
 
         return [_row_to_reply(row) for row in rows]
+
+
+def get_mirrored_source_urls(pr_uuid: str) -> dict[str, str]:
+    """Map each source_url already mirrored into this PR - comments and
+    replies alike - to the local comment UUID it lives in (a reply's maps to
+    its parent's), so `mirror` can skip what it already copied and attach new
+    replies to the right thread."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT c.source_url, c.uuid FROM comments c
+            JOIN pull_requests p ON p.id = c.pr_id
+            WHERE p.uuid = ? AND c.source_url IS NOT NULL
+            UNION ALL
+            SELECT cr.source_url, c.uuid FROM comment_replies cr
+            JOIN comments c ON c.id = cr.comment_id
+            JOIN pull_requests p ON p.id = c.pr_id
+            WHERE p.uuid = ? AND cr.source_url IS NOT NULL
+            """,
+            (pr_uuid, pr_uuid),
+        ).fetchall()
+    return {row[0]: row[1] for row in rows}
 
 
 def get_comment_by_uuid(comment_uuid: str) -> Comment | None:
@@ -1809,6 +1858,12 @@ def get_default_agent_author() -> Author:
     if not author:
         raise ValueError("No default agent author configured")
     return author
+
+
+def ensure_author(kind: str, name: str) -> Author:
+    """Get the author with this name, registering it as `kind` first if it
+    doesn't exist yet - how `mirror` gives each hosted-PR user an identity."""
+    return get_author_by_name(name) or create_author(kind, name)
 
 
 def create_author(kind: str, name: str, email: str | None = None) -> Author:
