@@ -6,6 +6,7 @@ import {
   ChevronRight,
   GitCommit,
   Layers,
+  MessageSquare,
   XCircle,
 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
@@ -61,6 +62,9 @@ export default function ThreadRow({
   // conservative label to fail toward).
   const isReviewSummary = comment.target_type === CommentTargetType.ReviewSummary;
   const isApprovalSummary = isReviewSummary && comment.review_action === ReviewAction.Approve;
+  // A plain PR-level comment - only `claude-reviewer mirror` makes these, from
+  // a GitHub conversation comment or "Comment" review.
+  const isPlainSummary = isReviewSummary && comment.review_action === ReviewAction.Comment;
 
   return (
     <div className={`thread-row ${comment.resolved ? 'resolved' : ''}`}>
@@ -81,10 +85,16 @@ export default function ThreadRow({
           <span className="thread-file">Commit message</span>
         ) : isReviewSummary ? (
           <span
-            className={`thread-file thread-file-review-summary ${isApprovalSummary ? 'approved' : ''}`}
+            className={`thread-file thread-file-review-summary ${isApprovalSummary ? 'approved' : ''} ${isPlainSummary ? 'comment' : ''}`}
           >
-            {isApprovalSummary ? <CheckCircle size={14} /> : <XCircle size={14} />}
-            {isApprovalSummary ? 'Approved' : 'Changes requested'}
+            {isApprovalSummary ? (
+              <CheckCircle size={14} />
+            ) : isPlainSummary ? (
+              <MessageSquare size={14} />
+            ) : (
+              <XCircle size={14} />
+            )}
+            {isApprovalSummary ? 'Approved' : isPlainSummary ? 'Comment' : 'Changes requested'}
           </span>
         ) : (
           <>

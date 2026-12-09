@@ -3,8 +3,9 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
-import AuthorBadge from './AuthorBadge';
+import AuthorBadge, { isMirroredAuthor } from './AuthorBadge';
 import { CodeHighlight } from './CodeBlock';
+import MarkdownContent from './MarkdownContent';
 import { RESOLUTION_MODE_LABELS } from './ResolutionModeSelect';
 import type { Comment, CommentWithReplies, EditingComment } from '@/app/prs/[id]/types';
 import { canSuggestOn, getLanguage, submitOnModEnter } from '@/app/prs/[id]/utils';
@@ -88,7 +89,7 @@ export default function CommentThread({
         </div>
       ) : (
         <>
-          {c.author_kind === AuthorKind.Agent && (
+          {(c.author_kind === AuthorKind.Agent || isMirroredAuthor(c.author)) && (
             <div className="comment-author">
               <AuthorBadge comment={c} />
             </div>
@@ -100,9 +101,9 @@ export default function CommentThread({
           )}
           {segments.map((segment, i) =>
             segment.type === 'prose' ? (
-              <div key={i} className="comment-content">
+              <MarkdownContent key={i} className="comment-content" githubRefs>
                 {segment.text}
-              </div>
+              </MarkdownContent>
             ) : (
               <SuggestionBlock key={i} lines={segment.lines} filePath={c.file_path} />
             ),
@@ -144,14 +145,28 @@ export default function CommentThread({
                   key={r.uuid}
                   className={`comment-reply ${r.author_kind === AuthorKind.Agent ? 'reply-claude' : 'reply-human'}`}
                 >
-                  <span className="reply-author">{r.author}:</span>
+                  {/* A mirrored reply's author links back to it on GitHub,
+                      where answering it actually reaches its author. */}
+                  {r.source_url ? (
+                    <a
+                      className="reply-author"
+                      href={r.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="View on GitHub"
+                    >
+                      {r.author}:
+                    </a>
+                  ) : (
+                    <span className="reply-author">{r.author}:</span>
+                  )}
                   {/* A reply can carry a suggestion too - usually a revised
                       take on one earlier in the thread. */}
                   {parseComment(r.content).map((segment, i) =>
                     segment.type === 'prose' ? (
-                      <span key={i} className="reply-content">
+                      <MarkdownContent key={i} className="reply-content" githubRefs>
                         {segment.text}
-                      </span>
+                      </MarkdownContent>
                     ) : (
                       <SuggestionBlock key={i} lines={segment.lines} filePath={c.file_path} />
                     ),
