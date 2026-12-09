@@ -10,8 +10,10 @@ import {
   useAddCommentMutation,
   useAddReplyMutation,
   useDeleteCommentMutation,
+  useDeleteReplyMutation,
   useDeletePRMutation,
   useEditCommentMutation,
+  useEditReplyMutation,
   useMarkCommitMessageReviewedMutation,
   useMarkCommitReviewedMutation,
   useMarkFileReviewedMutation,
@@ -139,6 +141,8 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const addReplyMutation = useAddReplyMutation(id);
   const resolveCommentMutation = useResolveCommentMutation(id);
   const deleteCommentMutation = useDeleteCommentMutation(id);
+  const editReplyMutation = useEditReplyMutation(id);
+  const deleteReplyMutation = useDeleteReplyMutation(id);
   const submitReviewMutation = useSubmitReviewMutation(id);
   const requestAIReviewMutation = useRequestAIReviewMutation(id);
   const setPRStatusMutation = useSetPRStatusMutation(id);
@@ -531,7 +535,9 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
 
   const editComment = () => {
     if (!editingComment || !editingComment.content.trim() || !data) return;
-    editCommentMutation.mutate({ uuid: editingComment.uuid, content: editingComment.content });
+    const { uuid, content, replyOf } = editingComment;
+    if (replyOf) editReplyMutation.mutate({ commentUuid: replyOf, uuid, content });
+    else editCommentMutation.mutate({ uuid, content });
     setEditingComment(null);
   };
 
@@ -591,6 +597,12 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     if (!(await confirm(message, { danger: true }))) return;
 
     deleteCommentMutation.mutate(commentUuid);
+  };
+
+  const deleteReply = async (commentUuid: string, replyUuid: string) => {
+    if (!data) return;
+    if (!(await confirm('Delete this reply?', { danger: true }))) return;
+    deleteReplyMutation.mutate({ commentUuid, uuid: replyUuid });
   };
 
   const submitReview = (
@@ -979,6 +991,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
                         insertReplySuggestion={insertReplySuggestion}
                         resolveComment={resolveComment}
                         deleteComment={deleteComment}
+                        deleteReply={deleteReply}
                       />
                     ) : null;
                   })()}
@@ -1034,6 +1047,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
                     insertReplySuggestion={insertReplySuggestion}
                     resolveComment={resolveComment}
                     deleteComment={deleteComment}
+                    deleteReply={deleteReply}
                   />
                 ))}
               </>
@@ -1066,6 +1080,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
                 insertReplySuggestion={insertReplySuggestion}
                 resolveComment={resolveComment}
                 deleteComment={deleteComment}
+                deleteReply={deleteReply}
               />
             )}
           </TargetedCommentContext>

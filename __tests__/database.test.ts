@@ -41,6 +41,8 @@ import {
   setDefaultAuthor,
   addReply,
   getReplies,
+  updateReplyContent,
+  deleteReply,
   getCommentsWithReplies,
   createRepoConversation,
   addRepoConversationMessage,
@@ -686,6 +688,30 @@ describe('Database Module', () => {
       const withReplies = getCommentsWithReplies(prUuid);
       const target = withReplies.find((c) => c.comment.uuid === commentUuid);
       expect(target?.replies.every((r) => r.author_kind === AuthorKind.Human)).toBe(true);
+    });
+
+    test('updateReplyContent rewrites the text and stamps edited_at', () => {
+      const replyUuid = addReply(commentUuid, 'first draft');
+      expect(getReplies(commentUuid).find((r) => r.uuid === replyUuid)?.edited_at).toBeNull();
+
+      expect(updateReplyContent(replyUuid, 'second draft')).toBe(true);
+      const reply = getReplies(commentUuid).find((r) => r.uuid === replyUuid);
+      expect(reply?.content).toBe('second draft');
+      expect(reply?.edited_at).toBeTruthy();
+
+      expect(updateReplyContent('no-such-reply', 'x')).toBe(false);
+    });
+
+    test('deleteReply removes only that reply', () => {
+      const keep = addReply(commentUuid, 'keep me');
+      const drop = addReply(commentUuid, 'drop me');
+
+      expect(deleteReply(drop)).toBe(true);
+      const uuids = getReplies(commentUuid).map((r) => r.uuid);
+      expect(uuids).toContain(keep);
+      expect(uuids).not.toContain(drop);
+
+      expect(deleteReply(drop)).toBe(false);
     });
   });
 

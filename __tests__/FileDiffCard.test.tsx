@@ -131,6 +131,7 @@ function renderCard(
       insertReplySuggestion={noop}
       resolveComment={noop}
       deleteComment={noop}
+      deleteReply={noop}
     />,
   );
 }

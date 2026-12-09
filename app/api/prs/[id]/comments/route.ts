@@ -7,7 +7,9 @@ import {
   addComment,
   resolveComment,
   updateCommentContent,
+  updateReplyContent,
   deleteComment,
+  deleteReply,
   addReply,
 } from '@/lib/database';
 import { CommentResolutionMode, CommentTargetType, LineType } from '@/lib/enum';
@@ -212,11 +214,22 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   }
 }
 
-// PATCH /api/prs/[id]/comments - Resolve/unresolve or edit a comment
+// PATCH /api/prs/[id]/comments - Resolve/unresolve or edit a comment, or
+// (with replyUuid) edit a reply
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const { commentUuid, resolved, content } = body;
+    const { commentUuid, replyUuid, resolved, content } = body;
+
+    if (replyUuid) {
+      if (typeof content !== 'string' || !content.trim()) {
+        return NextResponse.json({ error: 'Missing required field: content' }, { status: 400 });
+      }
+      if (!updateReplyContent(replyUuid, content)) {
+        return NextResponse.json({ error: 'Reply not found' }, { status: 404 });
+      }
+      return NextResponse.json({ success: true });
+    }
 
     if (!commentUuid) {
       return NextResponse.json({ error: 'Missing required field: commentUuid' }, { status: 400 });
@@ -245,10 +258,18 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-// DELETE /api/prs/[id]/comments - Delete a comment
+// DELETE /api/prs/[id]/comments - Delete a comment (?uuid=) or a reply
+// (?replyUuid=)
 export async function DELETE(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
+    const replyUuid = searchParams.get('replyUuid');
+    if (replyUuid) {
+      if (!deleteReply(replyUuid)) {
+        return NextResponse.json({ error: 'Reply not found' }, { status: 404 });
+      }
+      return NextResponse.json({ success: true });
+    }
     const commentUuid = searchParams.get('uuid');
 
     if (!commentUuid) {

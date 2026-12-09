@@ -45,6 +45,7 @@ interface CommitMessagePanelProps {
   insertReplySuggestion: (comment: Comment) => void;
   resolveComment: (commentUuid: string, resolved: boolean) => void;
   deleteComment: (commentUuid: string, replyCount: number) => void;
+  deleteReply: (commentUuid: string, replyUuid: string) => void;
   // For a commit in the autosquash preview: the commits folded into it, and
   // whether git would stop to have this message edited (see SquashedCommit).
   absorbed?: AbsorbedCommit[];

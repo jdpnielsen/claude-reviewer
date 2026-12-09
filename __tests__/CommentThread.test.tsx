@@ -45,6 +45,7 @@ function renderThread(uuid: string) {
       editComment={noop}
       resolveComment={noop}
       deleteComment={noop}
+      deleteReply={noop}
       replyingTo={null}
       setReplyingTo={noop}
       replyContent=""
@@ -95,6 +96,7 @@ describe('CommentThread suggestions in replies', () => {
         editComment={noop}
         resolveComment={noop}
         deleteComment={noop}
+        deleteReply={noop}
         replyingTo="c1"
         setReplyingTo={noop}
         replyContent=""
@@ -135,6 +137,7 @@ describe('CommentThread suggestions in replies', () => {
         editComment={noop}
         resolveComment={noop}
         deleteComment={noop}
+        deleteReply={noop}
         replyingTo={null}
         setReplyingTo={noop}
         replyContent=""
@@ -174,6 +177,7 @@ describe('CommentThread edited marks', () => {
         editComment={noop}
         resolveComment={noop}
         deleteComment={noop}
+        deleteReply={noop}
         replyingTo={null}
         setReplyingTo={noop}
         replyContent=""
@@ -187,5 +191,94 @@ describe('CommentThread edited marks', () => {
       'Edited 2026-09-25 00:05:00 UTC',
       'Edited 2026-09-25 00:06:00 UTC',
     ]);
+  });
+});
+
+describe('CommentThread reply actions', () => {
+  const reply = (uuid: string, over: Partial<CommentReply> = {}): CommentReply => ({
+    id: 2,
+    uuid,
+    author: 'You',
+    author_kind: AuthorKind.Human,
+    content: `text of ${uuid}`,
+    source_url: null,
+    edited_at: null,
+    created_at: '2026-09-25T00:01:00Z',
+    ...over,
+  });
+
+  function renderReplies(
+    replies: CommentReply[],
+    props: Partial<Parameters<typeof CommentThread>[0]> = {},
+  ) {
+    const noop = () => {};
+    return render(
+      <CommentThread
+        item={{ comment: comment('c1'), replies }}
+        editingComment={null}
+        setEditingComment={noop}
+        editComment={noop}
+        resolveComment={noop}
+        deleteComment={noop}
+        deleteReply={noop}
+        replyingTo={null}
+        setReplyingTo={noop}
+        replyContent=""
+        setReplyContent={noop}
+        addReply={noop}
+        insertReplySuggestion={noop}
+        {...props}
+      />,
+    );
+  }
+
+  const buttonsOf = (container: HTMLElement, i: number) =>
+    [
+      ...container.querySelectorAll('.comment-reply')[i].querySelectorAll('.reply-buttons button'),
+    ].map((b) => b.textContent);
+
+  it('offers Edit only on your own replies, and Delete on any saved one', () => {
+    const { container } = renderReplies([
+      reply('r1'),
+      reply('r2', { author: 'Claude', author_kind: AuthorKind.Agent }),
+      reply('r3', { author: 'github:octocat', source_url: 'https://github.com/o/r/pull/1#x' }),
+      reply('temp-1'),
+    ]);
+    expect(buttonsOf(container, 0)).toEqual(['Edit', 'Delete']);
+    expect(buttonsOf(container, 1)).toEqual(['Delete']);
+    expect(buttonsOf(container, 2)).toEqual(['Delete']);
+    expect(buttonsOf(container, 3)).toEqual([]);
+  });
+
+  it('starts an edit that includes the parent comment uuid', () => {
+    const setEditingComment: Mock = vi.fn();
+    const { container } = renderReplies([reply('r1')], { setEditingComment });
+    fireEvent.click(container.querySelector('.reply-buttons .edit-btn')!);
+    expect(setEditingComment).toHaveBeenCalledWith({
+      uuid: 'r1',
+      content: 'text of r1',
+      replyOf: 'c1',
+    });
+  });
+
+  it('replaces the reply with an edit box while editing it', () => {
+    const editComment: Mock = vi.fn();
+    const { container } = renderReplies([reply('r1'), reply('r2')], {
+      editingComment: { uuid: 'r1', content: 'new words', replyOf: 'c1' },
+      editComment,
+    });
+    const [first, second] = container.querySelectorAll('.comment-reply');
+    expect(first.querySelector('textarea')?.value).toBe('new words');
+    expect(first.querySelector('.reply-content')).toBeNull();
+    expect(second.querySelector('textarea')).toBeNull();
+    fireEvent.click(screen.getByText('Save'));
+    expect(editComment).toHaveBeenCalled();
+  });
+
+  it('calls deleteReply with the comment uuid and the reply uuid', () => {
+    const deleteReply: Mock = vi.fn();
+    const { container } = renderReplies([reply('r1'), reply('r2')], { deleteReply });
+    fireEvent.click(container.querySelectorAll('.comment-reply')[1].querySelector('.delete-btn')!);
+    expect(deleteReply).toHaveBeenCalledWith('c1', 'r2');
   });
 });

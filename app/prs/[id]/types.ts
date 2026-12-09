@@ -194,8 +194,10 @@ export interface LastClickedLine {
   rowIdx: number;
 }
 
-// In-progress edit of an existing comment's content.
+// In-progress edit of an existing comment's content - or of a reply's, when
+// replyOf names the comment it replies to.
 export interface EditingComment {
   uuid: string;
   content: string;
+  replyOf?: string;
 }
