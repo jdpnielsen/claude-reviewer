@@ -35,11 +35,7 @@ export default function CollapsibleCommentThread({ item, ...rest }: CommentThrea
       id={commentAnchorId(comment.uuid)}
       className={`inline-comment-collapsed ${isTargeted ? 'targeted' : ''}`}
     >
-      <button
-        type="button"
-        className="inline-comment-toggle"
-        onClick={() => setToggled((t) => !t)}
-      >
+      <button type="button" className="inline-comment-toggle" onClick={() => setToggled((t) => !t)}>
         {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         {comment.resolved && <CheckCircle size={12} className="inline-comment-toggle-resolved" />}
         <span className="inline-comment-toggle-preview">{firstLineOf(comment.content)}</span>

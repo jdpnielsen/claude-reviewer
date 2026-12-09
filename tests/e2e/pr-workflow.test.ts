@@ -361,9 +361,7 @@ describe('PR Workflow E2E Tests', () => {
     }
 
     beforeAll(() => {
-      manyFilesRepoDir = fs.mkdtempSync(
-        path.join(os.tmpdir(), 'claude-reviewer-e2e-manyfiles-'),
-      );
+      manyFilesRepoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-reviewer-e2e-manyfiles-'));
       git(['init', '-q'], manyFilesRepoDir);
       git(['config', 'user.email', 'e2e@test.local'], manyFilesRepoDir);
       git(['config', 'user.name', 'E2E Test'], manyFilesRepoDir);
@@ -425,10 +423,9 @@ ${bigDiffBody}`,
 
     test('expands ordinary and commented files, collapses noisy/huge ones without comments', async () => {
       await page.goto(`${global.__BASE_URL__}/prs/${manyFilesPRUuid}`);
-      await page.waitForFunction(
-        () => document.querySelectorAll('.file-diff').length >= 4,
-        { timeout: 15000 },
-      );
+      await page.waitForFunction(() => document.querySelectorAll('.file-diff').length >= 4, {
+        timeout: 15000,
+      });
 
       // Ordinary file: expanded by default.
       expect(await isFileDiffExpanded('normal.ts')).toBe(true);
@@ -445,10 +442,9 @@ ${bigDiffBody}`,
 
     test('keeps a manually collapsed file collapsed even after a new comment arrives', async () => {
       await page.goto(`${global.__BASE_URL__}/prs/${manyFilesPRUuid}`);
-      await page.waitForFunction(
-        () => document.querySelectorAll('.file-diff').length >= 4,
-        { timeout: 15000 },
-      );
+      await page.waitForFunction(() => document.querySelectorAll('.file-diff').length >= 4, {
+        timeout: 15000,
+      });
 
       // normal.ts is auto-expanded by default; collapse it manually.
       expect(await isFileDiffExpanded('normal.ts')).toBe(true);

@@ -184,9 +184,10 @@ describe('findAnchorMatchInDiff', () => {
   ];
 
   it('disambiguates multiple exact-content matches using the captured context', () => {
-    expect(
-      findAnchorMatchInDiff(ambiguousDiffLines, '}', 'doB();', null, LineType.New),
-    ).toEqual({ anchorLine: 7, lineType: LineType.New });
+    expect(findAnchorMatchInDiff(ambiguousDiffLines, '}', 'doB();', null, LineType.New)).toEqual({
+      anchorLine: 7,
+      lineType: LineType.New,
+    });
   });
 
   it('returns null when multiple matches stay ambiguous with no context to narrow them', () => {
@@ -252,7 +253,10 @@ describe('shouldCollapseByDefault', () => {
 
   it('matches lockfiles nested in a subdirectory', () => {
     expect(
-      shouldCollapseByDefault(file({ path: 'packages/web/package-lock.json', additions: 1 }), false),
+      shouldCollapseByDefault(
+        file({ path: 'packages/web/package-lock.json', additions: 1 }),
+        false,
+      ),
     ).toBe(true);
   });
 

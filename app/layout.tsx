@@ -1,9 +1,9 @@
 import { GitPullRequest } from 'lucide-react';
-import { NuqsAdapter } from 'nuqs/adapters/next/app';
+import type { Metadata } from 'next';
 
 import './globals.css';
-import type { Metadata } from 'next';
 import Link from 'next/link';
+import { NuqsAdapter } from 'nuqs/adapters/next/app';
 
 import { ConfirmProvider } from '@/components/ConfirmDialog';
 import { HeaderNav } from '@/components/HeaderNav';
