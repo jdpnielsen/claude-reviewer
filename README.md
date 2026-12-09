@@ -18,9 +18,8 @@ Claude Reviewer bridges the gap between local development and GitHub-style code 
 ## Installation
 
 The CLI and the web UI both run from a clone of this repository. You need git
-and Node.js 22.13+. This repo pins its `pnpm` version via
-[Corepack](https://nodejs.org/api/corepack.html), and the pinned `pnpm` release
-requires Node 22.13+.
+and Node.js 24+. This repo pins its `pnpm` version via
+[Corepack](https://nodejs.org/api/corepack.html).
 
 ```bash
 git clone https://github.com/jdpnielsen/claude-reviewer.git
@@ -103,7 +102,7 @@ claude-reviewer create --title "Add authentication system"
 
 # Output:
 # PR #a1b2c3d4 created successfully
-# Review URL: http://localhost:3000/prs/a1b2c3d4
+# Review URL: http://localhost:41729/prs/a1b2c3d4
 ```
 
 ### 2. Review in the Web UI
@@ -158,7 +157,7 @@ on GitHub works too. The PR page's **Close** menu does the same as
 ```
                     ┌─────────────────┐
                     │   Web Browser   │
-                    │  localhost:3000 │
+                    │ localhost:41729 │
                     └────────┬────────┘
                              │
          ┌───────────────────┼───────────────────┐
@@ -368,8 +367,7 @@ When making significant changes, use the local review system:
 
 ### Prerequisites
 
-- Node.js 22.13+ (with [Corepack](https://nodejs.org/api/corepack.html) enabled — see below;
-  required by the pinned `pnpm` version)
+- Node.js 24+ (with [Corepack](https://nodejs.org/api/corepack.html) enabled — see below)
 
 ### Local Development
 
@@ -386,7 +384,7 @@ pnpm install
 # Run the tests (web app and CLI)
 pnpm test
 
-# Start web UI in development mode
+# Start web UI in development mode (http://localhost:41729)
 pnpm dev
 ```
 
