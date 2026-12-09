@@ -173,7 +173,6 @@ export default function CommentThread({
                   ) : (
                     <span className="reply-author">{r.author}:</span>
                   )}
-                  {r.edited_at && <EditedMark at={r.edited_at} />}
                   {editingComment?.uuid === r.uuid ? (
                     <EditForm
                       editing={editingComment}
@@ -193,15 +192,14 @@ export default function CommentThread({
                           <SuggestionBlock key={i} lines={segment.lines} filePath={c.file_path} />
                         ),
                       )}
-                      {/* An optimistic reply's temporary id means nothing to
-                          the server yet. */}
+                      {/* A footer like the comment's. An optimistic reply's
+                          temporary id means nothing to the server yet. */}
                       {!r.uuid.startsWith('temp-') && (
-                        <div className="reply-buttons">
-                          {/* Only your own words: rewriting an agent's reply
-                              would put words in its mouth, and a mirrored
-                              one is edited on GitHub. Deleting any reply is
-                              fine - it's your review. */}
-                          {r.author_kind === AuthorKind.Human && !r.source_url && (
+                        <div className="comment-buttons reply-buttons">
+                          {/* A mirrored reply is a copy of a GitHub comment,
+                              so it's edited on GitHub; an edit here would no
+                              longer match it. Deleting any reply is fine. */}
+                          {!r.source_url && (
                             <button
                               className="edit-btn"
                               onClick={() =>
@@ -221,6 +219,10 @@ export default function CommentThread({
                           >
                             Delete
                           </button>
+                          {r.edited_at && <EditedMark at={r.edited_at} />}
+                          <CopyableText text={r.uuid} className="comment-id" title="Copy reply ID">
+                            {r.uuid}
+                          </CopyableText>
                         </div>
                       )}
                     </>

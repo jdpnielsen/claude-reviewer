@@ -234,10 +234,12 @@ describe('CommentThread reply actions', () => {
 
   const buttonsOf = (container: HTMLElement, i: number) =>
     [
-      ...container.querySelectorAll('.comment-reply')[i].querySelectorAll('.reply-buttons button'),
+      ...container
+        .querySelectorAll('.comment-reply')
+        [i].querySelectorAll('.reply-buttons :is(.edit-btn, .delete-btn)'),
     ].map((b) => b.textContent);
 
-  it('offers Edit only on your own replies, and Delete on any saved one', () => {
+  it('offers Edit on all but mirrored replies, and Delete on any saved one', () => {
     const { container } = renderReplies([
       reply('r1'),
       reply('r2', { author: 'Claude', author_kind: AuthorKind.Agent }),
@@ -245,9 +247,21 @@ describe('CommentThread reply actions', () => {
       reply('temp-1'),
     ]);
     expect(buttonsOf(container, 0)).toEqual(['Edit', 'Delete']);
-    expect(buttonsOf(container, 1)).toEqual(['Delete']);
+    expect(buttonsOf(container, 1)).toEqual(['Edit', 'Delete']);
     expect(buttonsOf(container, 2)).toEqual(['Delete']);
     expect(buttonsOf(container, 3)).toEqual([]);
+  });
+
+  it("shows each saved reply's edited mark and id in its footer", () => {
+    const { container } = renderReplies([
+      reply('r1', { edited_at: '2026-09-25 00:02:00' }),
+      reply('temp-1'),
+    ]);
+    const [saved, optimistic] = container.querySelectorAll('.comment-reply');
+    const footer = saved.querySelector('.reply-buttons')!;
+    expect(footer.querySelector('.edited-mark')).not.toBeNull();
+    expect(footer.querySelector('.comment-id')?.textContent).toBe('r1');
+    expect(optimistic.querySelector('.reply-buttons')).toBeNull();
   });
 
   it('starts an edit that includes the parent comment uuid', () => {
