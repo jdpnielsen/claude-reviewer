@@ -13,7 +13,7 @@ import { confirm, escape, print, table } from '../output';
 export const SKILLS_DIR = path.join(REPO_ROOT, 'skills');
 
 /** Names of the bundled skills, sorted. */
-function availableSkills(): string[] {
+export function availableSkills(): string[] {
   if (!fs.statSync(SKILLS_DIR, { throwIfNoEntry: false })?.isDirectory()) return [];
   return fs
     .readdirSync(SKILLS_DIR)

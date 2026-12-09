@@ -9,6 +9,7 @@ import { register as registerPR } from './commands/pr';
 import { register as registerServer } from './commands/server';
 import { register as registerSkills } from './commands/skills';
 import { register as registerWatch } from './commands/watch';
+import { printCompletion, register as registerCompletion } from './completion';
 import { CliExit } from './context';
 import { printRaw } from './output';
 
@@ -34,6 +35,7 @@ export function buildProgram(): Command {
   registerSkills(program);
   registerServer(program);
   registerWatch(program);
+  registerCompletion(program);
 
   // Subcommands inherit exitOverride and output settings only when they are
   // set before the subcommand is added, so apply them to every command now.
@@ -52,6 +54,11 @@ export function buildProgram(): Command {
  * the exit code. */
 export async function run(args: string[]): Promise<number> {
   const program = buildProgram();
+  if (args[0] === '__complete') {
+    // Called by the scripts `completion <shell>` prints, on every TAB.
+    printCompletion(program, args[1] === '--' ? args.slice(2) : args.slice(1));
+    return 0;
+  }
   try {
     await program.parseAsync(args, { from: 'user' });
     return 0;
