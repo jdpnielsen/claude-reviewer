@@ -31,6 +31,7 @@ function comment(uuid: string): Comment {
     author: null,
     author_kind: AuthorKind.Human,
     source_url: null,
+    edited_at: null,
   };
 }
 
@@ -80,6 +81,7 @@ describe('CommentThread suggestions in replies', () => {
     author_kind: AuthorKind.Agent,
     content,
     source_url: null,
+    edited_at: null,
     created_at: '2026-09-25T00:01:00Z',
   });
 
@@ -145,5 +147,45 @@ describe('CommentThread suggestions in replies', () => {
     expect(replyEl.querySelector('.reply-content')?.textContent).toBe('How about this?');
     expect(replyEl.querySelector('.suggestion-block')?.textContent).toContain('const total = 2;');
     expect(replyEl.textContent).not.toContain('```');
+  });
+});
+
+describe('CommentThread edited marks', () => {
+  it('marks an edited comment and an edited reply, and nothing else', () => {
+    const noop = () => {};
+    const reply = (uuid: string, edited_at: string | null): CommentReply => ({
+      id: 2,
+      uuid,
+      author: 'Claude',
+      author_kind: AuthorKind.Agent,
+      content: 'done',
+      source_url: null,
+      edited_at,
+      created_at: '2026-09-25T00:01:00Z',
+    });
+    render(
+      <CommentThread
+        item={{
+          comment: { ...comment('c1'), edited_at: '2026-09-25 00:05:00' },
+          replies: [reply('r1', '2026-09-25 00:06:00'), reply('r2', null)],
+        }}
+        editingComment={null}
+        setEditingComment={noop}
+        editComment={noop}
+        resolveComment={noop}
+        deleteComment={noop}
+        replyingTo={null}
+        setReplyingTo={noop}
+        replyContent=""
+        setReplyContent={noop}
+        addReply={noop}
+        insertReplySuggestion={noop}
+      />,
+    );
+    const marks = screen.getAllByText('(edited)');
+    expect(marks.map((m) => m.getAttribute('title'))).toEqual([
+      'Edited 2026-09-25 00:05:00 UTC',
+      'Edited 2026-09-25 00:06:00 UTC',
+    ]);
   });
 });

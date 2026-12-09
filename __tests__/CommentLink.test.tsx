@@ -30,6 +30,7 @@ function comment(overrides: Partial<Comment> = {}): Comment {
     author: null,
     author_kind: AuthorKind.Human,
     source_url: null,
+    edited_at: null,
     ...overrides,
   };
 }

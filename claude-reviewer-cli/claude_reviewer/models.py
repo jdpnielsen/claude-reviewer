@@ -105,6 +105,9 @@ class Comment:
     # from by `claude-reviewer mirror` - None for one written here. Its
     # author is then a "github:<login>" author; see github_mirror.
     source_url: Optional[str] = None
+    # When the text was last changed after posting (`edit`, or the web UI) -
+    # None if never.
+    edited_at: Optional[str] = None
 
 
 @dataclass
@@ -195,6 +198,8 @@ class CommentReply:
     # Where this reply lives on the hosted PR it was mirrored from - None
     # for one written here. See Comment.source_url.
     source_url: Optional[str] = None
+    # When the text was last changed after posting (`edit`) - None if never.
+    edited_at: Optional[str] = None
 
 
 @dataclass

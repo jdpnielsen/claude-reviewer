@@ -82,6 +82,9 @@ export interface Comment {
   // `claude-reviewer mirror` - NULL for one written here. Its author is then
   // a "github:<login>" author (see isMirroredAuthor).
   source_url: string | null;
+  // When the text was last changed after posting (here, or `claude-reviewer
+  // edit`) - NULL if never.
+  edited_at: string | null;
 }
 
 // Every comment read goes through this, so author/author_kind are always
@@ -132,6 +135,8 @@ export interface CommentReply {
   content: string;
   // See Comment.source_url.
   source_url: string | null;
+  // See Comment.edited_at.
+  edited_at: string | null;
   created_at: string;
 }
 
@@ -339,6 +344,7 @@ function initSchema(db: Database.Database): void {
         status TEXT NOT NULL DEFAULT 'active',
         author_id INTEGER REFERENCES authors(id),
         source_url TEXT,
+        edited_at TIMESTAMP,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -396,6 +402,7 @@ function initSchema(db: Database.Database): void {
         author_id INTEGER NOT NULL REFERENCES authors(id),
         content TEXT NOT NULL,
         source_url TEXT,
+        edited_at TIMESTAMP,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -487,6 +494,7 @@ function initSchema(db: Database.Database): void {
   migrateCommentsReviewAction(db);
   migrateCommentsAuthor(db);
   migrateSourceUrl(db);
+  migrateEditedAt(db);
 }
 
 // A database created before the authors table existed has comment_replies/
@@ -663,6 +671,24 @@ function migrateSourceUrl(db: Database.Database): void {
     if (!columns.some((c) => c.name === 'source_url')) {
       try {
         db.exec(`ALTER TABLE ${table} ADD COLUMN source_url TEXT`);
+      } catch (e) {
+        // A concurrent process (the Python CLI, or another reconnect) may have
+        // added the column between the check above and this ALTER.
+        if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
+      }
+    }
+  }
+  checkpoint();
+}
+
+// Adds edited_at to comments and comment_replies for databases created before
+// their text could be changed after posting. NULL - never edited.
+function migrateEditedAt(db: Database.Database): void {
+  for (const table of ['comments', 'comment_replies']) {
+    const columns = db.pragma(`table_info(${table})`) as Array<{ name: string }>;
+    if (!columns.some((c) => c.name === 'edited_at')) {
+      try {
+        db.exec(`ALTER TABLE ${table} ADD COLUMN edited_at TIMESTAMP`);
       } catch (e) {
         // A concurrent process (the Python CLI, or another reconnect) may have
         // added the column between the check above and this ALTER.
@@ -1094,7 +1120,7 @@ export function resolveComment(commentUuid: string, resolved: boolean = true): b
 export function updateCommentContent(commentUuid: string, content: string): boolean {
   const db = getDatabase();
   const result = db
-    .prepare('UPDATE comments SET content = ? WHERE uuid = ?')
+    .prepare('UPDATE comments SET content = ?, edited_at = CURRENT_TIMESTAMP WHERE uuid = ?')
     .run(content, commentUuid);
   checkpoint();
   return result.changes > 0;
@@ -1548,7 +1574,7 @@ export function getReplies(commentUuid: string): CommentReply[] {
 
   return db
     .prepare(`
-    SELECT cr.id, cr.uuid, cr.comment_id, cr.author_id, a.name AS author, a.kind AS author_kind, cr.content, cr.source_url, cr.created_at
+    SELECT cr.id, cr.uuid, cr.comment_id, cr.author_id, a.name AS author, a.kind AS author_kind, cr.content, cr.source_url, cr.edited_at, cr.created_at
     FROM comment_replies cr
     JOIN authors a ON a.id = cr.author_id
     WHERE cr.comment_id = ?

@@ -30,6 +30,8 @@ export interface CommentReply {
   content: string;
   // See Comment.source_url.
   source_url: string | null;
+  // See Comment.edited_at.
+  edited_at: string | null;
   created_at: string;
 }
 
@@ -69,6 +71,8 @@ export interface Comment {
   // The GitHub comment this was mirrored from by `claude-reviewer mirror` -
   // null for one written here.
   source_url: string | null;
+  // When the text was last changed after posting - null if never.
+  edited_at: string | null;
 }
 
 export interface CommentWithReplies {

@@ -78,6 +78,9 @@ claude-reviewer merge a1b2c3d4 --push
 | `move <id> <comment-uuid> -l file:line[-end] [--old] [-c sha]` | Re-anchor a comment `update` couldn't follow to where its code is now |
 | `reply <id> <comment-uuid> "text" [-a author]` | Reply to a comment (defaults to `claude`; use `-a me` for the configured human reviewer) |
 | `mirror <id> [file\|-] [--dry-run]` | Copy a GitHub PR's comments (GitHub REST JSON on stdin) into the review, as `github:<login>` authors; re-runs add only new ones |
+| `edit <id> <uuid> "text" [--force]` | Rewrite a comment or reply an agent wrote (marked edited); another author's text takes `--force` |
+| `retract <id> <uuid> [--force]` | Delete a comment (with its thread) or reply an agent wrote; another author's text, or a thread they replied to, takes `--force` |
+| `resolve <id> <comment-uuid> [--reopen]` | Mark a comment thread resolved or unresolved |
 | `authors list\|add\|edit\|remove\|set-default` | Manage reviewer/agent identities |
 | `update [-t title] [-d description] [-b base] [-h head] [-r repo]` | Update PR diff after making changes, listing threads it couldn't re-anchor; optionally retitle, rewrite the description, retarget the base branch, repoint at a new head branch, or move the PR to another checkout; warns when PRs stacked on it need restacking |
 | `merge` | Merge an approved PR (stacks merge bottom-up); PRs stacked on it are retargeted at its base branch |
