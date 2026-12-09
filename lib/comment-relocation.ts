@@ -16,7 +16,6 @@ import {
   computeCommitCorrespondence,
   computeCommitListCorrespondence,
   getFileAtCommit,
-  resolveRepoPath,
   type AutosquashPreview,
   type CommitCorrespondence,
 } from './git';
@@ -96,7 +95,7 @@ function resolveRenamedPath(
   newRef: string,
   filePath: string,
 ): string | null {
-  const cwd = resolveRepoPath(repoPath);
+  const cwd = repoPath;
   try {
     const output = execFileSync(
       'git',

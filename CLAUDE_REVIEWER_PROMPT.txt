@@ -60,11 +60,11 @@ When working on significant changes, use the local PR review system to get feedb
 | `reply` | Reply to a specific comment |
 | `update` | Update PR diff after making changes |
 | `close` | Close a PR; `--merged` once it was merged on GitHub |
-| `serve` | Start the web UI (http://localhost:3456) |
+| `serve` | Start the web UI (http://localhost:41729) |
 
 ## Browse Conversations
 
-The Browse feature (`localhost:3456/browse`) lets you explore and discuss any file in your repo, independent of PRs:
+The Browse feature (`localhost:41729/browse`) lets you explore and discuss any file in your repo, independent of PRs:
 
 1. **Start a conversation:** Click any line in the Browse view to start a discussion
 2. **Conversations track lines:** Even as code changes, conversations stay anchored to their original context
@@ -76,6 +76,6 @@ The Browse feature (`localhost:3456/browse`) lets you explore and discuss any fi
 ## Tips
 
 - Always create a feature branch before making a PR (can't PR from main to main)
-- The web UI at localhost:3456 shows diffs with inline commenting
+- The web UI at localhost:41729 shows diffs with inline commenting
 - Check `claude-reviewer comments <pr-id> --unresolved` for pending items
 - Use `watch-all` instead of `watch` to monitor both PR comments and browse conversations

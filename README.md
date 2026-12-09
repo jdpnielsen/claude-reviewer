@@ -1,11 +1,7 @@
 # Claude Reviewer
 
-[![PyPI version](https://badge.fury.io/py/claude-reviewer.svg)](https://badge.fury.io/py/claude-reviewer)
-[![Docker Pulls](https://img.shields.io/docker/pulls/bowles/claude-reviewer)](https://hub.docker.com/r/bowles/claude-reviewer)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-
-**Links:** [GitHub Repository](https://github.com/bowlesb/claude-reviewer) | [PyPI Package](https://pypi.org/project/claude-reviewer/) | [Docker Hub Image](https://hub.docker.com/r/bowles/claude-reviewer)
 
 A local PR review system designed for AI-assisted development with Claude Code. Create pull requests, review diffs with inline comments, and manage code reviews—all without leaving your local environment or pushing to GitHub.
 
@@ -22,38 +18,30 @@ Claude Reviewer bridges the gap between local development and GitHub-style code 
 
 ## Installation
 
-### CLI (Required)
+The CLI and the web UI both run from a clone of this repository. You need
+Python 3.9+, git, and Node.js 22.13+. This repo pins its `pnpm` version via
+[Corepack](https://nodejs.org/api/corepack.html), and the pinned `pnpm` release
+requires Node 22.13+.
 
 ```bash
-pip install claude-reviewer
-```
-
-### Web UI (Optional)
-
-The web UI runs via Docker (recommended) or locally with Node.js.
-
-#### Option A: Docker (Easiest)
-```bash
-claude-reviewer serve
-```
-
-#### Option B: Local Node.js (No Docker)
-Requires Node.js 22.13+ and the source code. This repo pins its `pnpm` version via
-[Corepack](https://nodejs.org/api/corepack.html) (bundled with Node.js since 16.9+,
-but the pinned `pnpm` release itself requires Node 22.13+ to run):
-
-```bash
-# Clone the repo if you haven't already
-git clone https://github.com/bowlesb/claude-reviewer.git
+git clone https://github.com/jdpnielsen/claude-reviewer.git
 cd claude-reviewer
+
+# Install the CLI from the clone
+pip install -e claude-reviewer-cli
 
 # Enable Corepack and install the pinned pnpm version (one-time, per machine)
 corepack enable
 corepack install
 
-# Run with local flag
-claude-reviewer serve --local
+# Install dependencies, build and start the web UI
+claude-reviewer serve
 ```
+
+`serve` runs the web app in the clone the CLI is installed from. It installs
+dependencies and builds the app on first run, then serves it on port 41729. After
+pulling changes to the web app, delete `.next` (or run `pnpm build`) so `serve`
+builds it again.
 
 ### Claude Code Skills (Optional)
 
@@ -173,8 +161,7 @@ on GitHub works too. The PR page's **Close** menu does the same as
 | `claude-reviewer update <id> [-t title] [-d description] [-b base] [-h head] [-r repo]` | Update PR diff after making changes, listing threads it couldn't re-anchor; optionally retitle, rewrite the description, retarget the base branch, repoint at a new head branch, or move the PR to another checkout; warns when PRs stacked on it need restacking |
 | `claude-reviewer close <id> [--merged] [--delete-branch [--force]] [-y]` | Close a PR; `--merged` records that its branch was merged elsewhere (e.g. on GitHub). claude-reviewer never merges. PRs stacked on it move to its base branch: with `--merged` they are rebased onto it, otherwise only retargeted. `--delete-branch` then deletes its local branch, unless it has commits the PR doesn't (`--force` overrides) or is checked out; on an already-closed PR it only deletes the branch |
 | `claude-reviewer restack <id>` | Rebase every PR stacked above `<id>` onto its parent's current branch and re-diff them |
-| `claude-reviewer serve` | Start the web UI (Docker) |
-| `claude-reviewer serve --local` | Start the web UI locally (pnpm) |
+| `claude-reviewer serve [--dev]` | Start the web UI from the clone (pnpm); `--dev` runs the Next.js dev server |
 | `claude-reviewer serve --check` | Report whether the web UI is reachable; starts nothing |
 | `claude-reviewer stop` | Stop the web UI |
 | `claude-reviewer open [id]` | Open the dashboard (or a specific PR) in your browser; reports and suggests `serve` if it's not running yet |
@@ -256,17 +243,7 @@ Marking a squashed commit reviewed carries over to the commits folded into it, a
 |----------|-------------|---------|
 | `DATABASE_DIR` | Directory for SQLite database | `~/.claude-reviewer` |
 | `CLAUDE_REVIEWER_HOST` | Host for review URLs | `localhost` |
-| `CLAUDE_REVIEWER_WEB_DIR` | Path to web UI directory | (auto-detected) |
-
-### Docker Volumes
-
-The web UI mounts these volumes:
-
-```yaml
-volumes:
-  - ~/.claude-reviewer:/data:rw     # Database
-  - ~/:/host-home:rw                # Repository access
-```
+| `CLAUDE_REVIEWER_WEB_DIR` | Clone whose web app `serve` runs | the clone the CLI is installed from |
 
 ## Workflow with Claude Code
 
@@ -312,16 +289,15 @@ don't support Claude Code skills.
 - Python 3.9+
 - Node.js 22.13+ (with [Corepack](https://nodejs.org/api/corepack.html) enabled — see below;
   required by the pinned `pnpm` version)
-- Docker (for web UI)
 
 ### Local Development
 
 ```bash
 # Clone the repository
-git clone https://github.com/bowlesb/claude-reviewer.git
+git clone https://github.com/jdpnielsen/claude-reviewer.git
 cd claude-reviewer
 
-# Install CLI in development mode
+# Install the CLI with its dev dependencies
 cd claude-reviewer-cli
 pip install -e ".[dev]"
 
@@ -360,8 +336,7 @@ claude-reviewer/
 │   └── api/                 # API routes
 ├── lib/
 │   └── database.ts          # TypeScript DB layer
-├── Dockerfile
-└── docker-compose.yml
+└── package.json
 ```
 
 ## Troubleshooting
@@ -370,28 +345,25 @@ claude-reviewer/
 
 Run `claude-reviewer` commands from within a git repository.
 
-### Web UI shows "docker-compose.yml not found"
+### `serve` says "No web app found"
+
+`serve` runs the web app in the clone the CLI is installed from. Reinstall the CLI
+from a clone, or point `serve` at one:
 
 ```bash
-# Option 1: Run from the claude-reviewer directory
-cd /path/to/claude-reviewer
-claude-reviewer serve
-
-# Option 2: Specify the path
-claude-reviewer serve --dir /path/to/claude-reviewer
-
-# Option 3: Set environment variable
+pip install -e /path/to/claude-reviewer/claude-reviewer-cli
+# or
 export CLAUDE_REVIEWER_WEB_DIR=/path/to/claude-reviewer
 ```
 
-### Port 3000 already in use
+### Port 41729 already in use
 
 ```bash
 # Check what's using the port
-lsof -i :3000
+lsof -i :41729
 
 # Use a different port
-claude-reviewer serve --port 3001
+claude-reviewer serve --port 41730
 ```
 
 ### Database locked errors
@@ -405,19 +377,6 @@ ps aux | grep claude-reviewer
 # Reset the database (warning: deletes all data)
 rm ~/.claude-reviewer/data.db
 ```
-
-### Docker "authorization failed" or "repository does not exist"
-
-If you see these errors when running `serve`:
-1.  Ensure you have Docker installed and running.
-2.  The image `bowlesb/claude-reviewer` is public, but if you have issues, try logging out:
-    ```bash
-    docker logout
-    ```
-3.  If you are trying to push/build custom images, ensure you are logged in:
-    ```bash
-    docker login
-    ```
 
 ## Contributing
 

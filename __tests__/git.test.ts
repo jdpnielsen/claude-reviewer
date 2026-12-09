@@ -4,7 +4,6 @@ import * as os from 'os';
 import * as path from 'path';
 
 import {
-  resolveRepoPath,
   listCommits,
   getCommitDiff,
   getRefDiff,
@@ -31,28 +30,6 @@ function commitWithDate(cwd: string, message: string, date: string): string {
   });
   return runGit(cwd, ['rev-parse', 'HEAD']);
 }
-
-describe('resolveRepoPath', () => {
-  const originalPrefix = process.env.HOST_PATH_PREFIX;
-
-  afterEach(() => {
-    if (originalPrefix === undefined) {
-      delete process.env.HOST_PATH_PREFIX;
-    } else {
-      process.env.HOST_PATH_PREFIX = originalPrefix;
-    }
-  });
-
-  test('returns the path unchanged when HOST_PATH_PREFIX is not set', () => {
-    delete process.env.HOST_PATH_PREFIX;
-    expect(resolveRepoPath('/Users/alice/project')).toBe('/Users/alice/project');
-  });
-
-  test('translates a /Users/<user>/... path when HOST_PATH_PREFIX is set', () => {
-    process.env.HOST_PATH_PREFIX = '/host-home';
-    expect(resolveRepoPath('/Users/alice/project')).toBe('/host-home/project');
-  });
-});
 
 describe('listCommits', () => {
   let repoDir: string;

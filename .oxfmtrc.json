@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["claude-reviewer-cli/**", "docs/**", "*.md", "**/*.md", "docker-compose.yml"],
+  "ignorePatterns": ["claude-reviewer-cli/**", "docs/**", "*.md", "**/*.md"],
   "singleQuote": true,
   "printWidth": 100,
   "tabWidth": 2,

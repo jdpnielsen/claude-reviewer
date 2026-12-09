@@ -1181,83 +1181,33 @@ def is_port_in_use(port: int) -> bool:
 
 
 def find_web_dir() -> Path | None:
-    """Find the claude-reviewer web app directory for development.
+    """Return the claude-reviewer clone this CLI is installed from
+    (`pip install -e claude-reviewer-cli`), or CLAUDE_REVIEWER_WEB_DIR if set.
 
-    IMPORTANT: Does NOT check current working directory to avoid
-    accidentally using a project's own docker-compose.yml.
-
-    This is only used when --dev flag is passed or CLAUDE_REVIEWER_WEB_DIR is set.
+    Returns None if that directory has no Next.js app in it.
     """
-    # Check environment variable first
-    if env_dir := os.environ.get("CLAUDE_REVIEWER_WEB_DIR"):
-        path = Path(env_dir)
-        if (path / "docker-compose.yml").exists():
-            return path
-
-    # Check relative to source file (for development installs)
-    cli_dir = Path(__file__).parent.parent
-    web_dir = cli_dir.parent
-    if (web_dir / "docker-compose.yml").exists():
-        # Verify it's actually the claude-reviewer compose file
-        compose_content = (web_dir / "docker-compose.yml").read_text()
-        if "claude-reviewer" in compose_content or "claude_reviewer" in compose_content:
-            return web_dir
-
-    # Check common install locations
-    home = Path.home()
-    common_paths = [
-        home / ".claude-reviewer" / "web",
-        home / "claude-reviewer",
-        Path("/opt/claude-reviewer"),
-    ]
-    for path in common_paths:
-        if (path / "docker-compose.yml").exists():
-            return path
-
+    env_dir = os.environ.get("CLAUDE_REVIEWER_WEB_DIR")
+    path = Path(env_dir) if env_dir else Path(__file__).resolve().parent.parent.parent
+    if (path / "package.json").is_file() and (path / "next.config.ts").is_file():
+        return path
     return None
 
 
-# Docker image to use
-DOCKER_IMAGE = "bowles/claude-reviewer:latest"
-# Container name for running the web UI
-CONTAINER_NAME = "claude-reviewer-web"
-# Unique project name to avoid conflicts with other docker-compose projects (for dev mode)
-COMPOSE_PROJECT_NAME = "claude-reviewer"
-
-
-def verify_docker_container(container_name: str) -> bool:
-    """Check if a container is running."""
-    result = subprocess.run(
-        ["docker", "inspect", "-f", "{{.State.Running}}", container_name],
-        capture_output=True,
-        text=True,
-    )
-    return result.returncode == 0 and result.stdout.strip() == "true"
-
-
-def is_docker_running() -> bool:
-    """Check if Docker daemon is running."""
-    result = subprocess.run(["docker", "info"], capture_output=True, text=True)
-    return result.returncode == 0
-
-
 def is_web_ui_running(port: int = 41729) -> bool:
-    """Check if the web UI is running (either via Docker or locally)."""
-    # Check if our Docker container is running
-    if verify_docker_container(CONTAINER_NAME):
-        return True
-    # Check if port is in use (could be local dev server)
+    """Check if something is listening on the web UI's port."""
     return bool(is_port_in_use(port))
 
 
 def get_local_server_pid_file(port: int) -> Path:
-    """Path to the PID file tracking a locally-running (non-Docker) web server."""
+    """Path to the PID file tracking the web server `serve` started."""
     return Path.home() / ".claude-reviewer" / f"local-server-{port}.pid"
 
 
-def run_local_server(port: int, web_dir: Path) -> None:
-    """Run the web server locally using pnpm."""
-    console.print(f"[bold]Starting local web server on port {port}...[/bold]")
+def run_local_server(port: int, web_dir: Path, dev: bool = False) -> None:
+    """Run the web server from `web_dir` with pnpm: a production build
+    (`pnpm run start`, building first if there is no .next yet), or with
+    `dev` the Next.js dev server."""
+    console.print(f"[bold]Starting web server on port {port}...[/bold]")
     console.print(f"[dim]Working directory: {web_dir}[/dim]")
 
     # Check for node_modules
@@ -1266,7 +1216,7 @@ def run_local_server(port: int, web_dir: Path) -> None:
         subprocess.run(["pnpm", "install", "--frozen-lockfile"], cwd=web_dir, check=True)
 
     # Build if needed (simple check for .next)
-    if not (web_dir / ".next").exists():
+    if not dev and not (web_dir / ".next").exists():
         console.print("[yellow]Building application...[/yellow]")
         subprocess.run(["pnpm", "run", "build"], cwd=web_dir, check=True)
 
@@ -1281,7 +1231,7 @@ def run_local_server(port: int, web_dir: Path) -> None:
     # New session so the whole pnpm -> next-server tree shares one process
     # group, letting `stop` kill it as a unit even if this CLI process exits.
     process = subprocess.Popen(
-        ["pnpm", "run", "start"], cwd=web_dir, env=env, start_new_session=True
+        ["pnpm", "run", "dev" if dev else "start"], cwd=web_dir, env=env, start_new_session=True
     )
     pid_file.write_text(str(process.pid))
     try:
@@ -1295,7 +1245,7 @@ def run_local_server(port: int, web_dir: Path) -> None:
 
 
 def stop_local_server(port: int) -> bool:
-    """Stop a locally-running (--local) web server, if any.
+    """Stop the web server `serve` started on `port`, if any.
 
     Falls back to whatever process is listening on the port if the PID
     file is missing or stale, e.g. because the CLI process that started
@@ -1329,21 +1279,23 @@ def stop_local_server(port: int) -> bool:
 
 @main.command()
 @click.option("--port", "-p", default=41729, help="Port for web UI (default: 41729)")
-@click.option("--detach/--no-detach", "-d", default=True, help="Run in background (Docker only)")
-@click.option("--dev", is_flag=True, help="Use local docker-compose for development")
-@click.option("--pull/--no-pull", default=True, help="Pull latest image before starting")
-@click.option("--local", is_flag=True, help="Run locally using pnpm (requires source)")
+@click.option(
+    "--dev", is_flag=True, help="Run the Next.js dev server instead of a production build"
+)
+# The web UI used to run in Docker unless --local was passed; it now always
+# runs from the clone, so --local is accepted and does nothing.
+@click.option("--local", "_local", is_flag=True, hidden=True)
 @click.option(
     "--check",
     is_flag=True,
     help="Only report whether the web UI is reachable; don't start or stop anything",
 )
-def serve(port: int, detach: bool, dev: bool, pull: bool, local: bool, check: bool) -> None:
+def serve(port: int, dev: bool, _local: bool, check: bool) -> None:
     """Start the web UI server.
 
-    By default, pulls and runs the Docker image from Docker Hub.
-    Use --local to run with pnpm start (requires source code).
-    Use --dev for local development with docker-compose.
+    Runs the web app in the clone this CLI is installed from with pnpm,
+    building it first if it hasn't been built. Set CLAUDE_REVIEWER_WEB_DIR to
+    run it from another clone. Use --dev for the Next.js dev server.
     Use --check to see whether it's already reachable, without starting anything —
     exits 0 if it's up, 1 if it's not.
     """
@@ -1360,155 +1312,16 @@ def serve(port: int, detach: bool, dev: bool, pull: bool, local: bool, check: bo
         console.print("[dim]Try a different port: claude-reviewer serve --port 3457[/dim]")
         sys.exit(1)
 
-    # Handle local mode first
-    if local:
-        web_dir = find_web_dir()
-        if not web_dir:
-            console.print("[red]Error: Local mode requires claude-reviewer source[/red]")
-            # Fallback check
-            cwd = Path.cwd()
-            if (cwd / "package.json").exists() and (cwd / "next.config.ts").exists():
-                web_dir = cwd
-            else:
-                sys.exit(1)
-
-        run_local_server(port, web_dir)
-        return
-
-    # Check if docker is available
-    docker_check = subprocess.run(["docker", "info"], capture_output=True, text=True)
-    if docker_check.returncode != 0:
-        console.print("[yellow]Warning: Docker is not running or not installed[/yellow]")
-
-        # Try finding web dir for fallback
-        web_dir = find_web_dir()
-        if web_dir and click.confirm("Do you want to run locally with pnpm instead?"):
-            run_local_server(port, web_dir)
-            return
-
+    web_dir = find_web_dir()
+    if not web_dir:
         console.print(
-            "[red]Error: Docker required. Install Docker or run from source with --local[/red]"
+            "[red]Error: No web app found. Install the CLI from a clone of the "
+            "claude-reviewer repo with `pip install -e claude-reviewer-cli`, or set "
+            "CLAUDE_REVIEWER_WEB_DIR to the clone.[/red]"
         )
         sys.exit(1)
 
-    # Development mode: use docker-compose
-    if dev or os.environ.get("CLAUDE_REVIEWER_WEB_DIR"):
-        web_dir = find_web_dir()
-        if not web_dir:
-            console.print("[red]Error: Development mode requires claude-reviewer source[/red]")
-            console.print("")
-            console.print("[bold]Clone the repository:[/bold]")
-            console.print("  [cyan]git clone https://github.com/bowlesb/claude-reviewer[/cyan]")
-            console.print("  [cyan]cd claude-reviewer[/cyan]")
-            console.print("  [cyan]pip install -e claude-reviewer-cli[/cyan]")
-            sys.exit(1)
-
-        compose_file = web_dir / "docker-compose.yml"
-        console.print(f"[bold]Starting Claude Reviewer (dev mode) on port {port}...[/bold]")
-        console.print(f"[dim]Using: {compose_file}[/dim]")
-
-        cmd = ["docker", "compose", "-f", str(compose_file), "-p", COMPOSE_PROJECT_NAME]
-        up_cmd = cmd + ["up", "--build"] if dev else cmd + ["up"]
-        if detach:
-            up_cmd.append("-d")
-
-        env = os.environ.copy()
-        env["PORT"] = str(port)
-
-        result = subprocess.run(up_cmd, cwd=web_dir, env=env)
-
-        if result.returncode == 0 and detach:
-            console.print(
-                Panel(
-                    f"[green]Web UI started (dev mode)![/green]\n\n"
-                    f"[bold]URL:[/bold] http://localhost:{port}\n\n"
-                    f"[dim]Stop with: claude-reviewer stop[/dim]",
-                    title="Claude Reviewer",
-                )
-            )
-        elif result.returncode != 0:
-            console.print("[red]Failed to start web UI[/red]")
-            sys.exit(1)
-        return
-
-    # Production mode: pull and run from Docker Hub
-    console.print(f"[bold]Starting Claude Reviewer web UI on port {port}...[/bold]")
-
-    # Stop existing container if running
-    subprocess.run(
-        ["docker", "rm", "-f", CONTAINER_NAME],
-        capture_output=True,
-    )
-
-    # Pull latest image
-    if pull:
-        console.print(f"[dim]Pulling {DOCKER_IMAGE}...[/dim]")
-        pull_result = subprocess.run(
-            ["docker", "pull", DOCKER_IMAGE],
-            capture_output=True,
-            text=True,
-        )
-        if pull_result.returncode != 0:
-            console.print("[yellow]Warning: Could not pull latest image[/yellow]")
-            console.print(f"[dim]{pull_result.stderr}[/dim]")
-
-    # Ensure data directory exists
-    data_dir = Path.home() / ".claude-reviewer"
-    data_dir.mkdir(exist_ok=True)
-
-    # Run the container as the host user to ensure proper file permissions
-    # This fixes "attempt to write a readonly database" errors
-    run_cmd = [
-        "docker",
-        "run",
-        "--name",
-        CONTAINER_NAME,
-        "--user",
-        f"{os.getuid()}:{os.getgid()}",
-        "-p",
-        f"{port}:3000",
-        "-v",
-        f"{data_dir}:/data",
-        "-v",
-        f"{Path.home()}:/host-home:ro",
-        "-e",
-        "DATABASE_PATH=/data/data.db",
-        "-e",
-        "DATABASE_DIR=/data",
-    ]
-
-    if detach:
-        run_cmd.append("-d")
-
-    run_cmd.append(DOCKER_IMAGE)
-
-    run_result = subprocess.run(run_cmd, capture_output=True, text=True)
-
-    if run_result.returncode == 0:
-        # Verify it's actually running
-        time.sleep(1)  # Give it a moment to potentially crash
-        if verify_docker_container(CONTAINER_NAME):
-            if detach:
-                console.print(
-                    Panel(
-                        f"[green]Web UI started successfully![/green]\n\n"
-                        f"[bold]URL:[/bold] http://localhost:{port}\n\n"
-                        f"[dim]Stop with: claude-reviewer stop[/dim]",
-                        title="Claude Reviewer",
-                    )
-                )
-        else:
-            # It crashed immediately
-            console.print("[red]Error: Container started but exited immediately[/red]")
-            logs = subprocess.run(
-                ["docker", "logs", CONTAINER_NAME], capture_output=True, text=True
-            )
-            console.print(f"[dim]Logs:\n{logs.stderr}\n{logs.stdout}[/dim]")
-            sys.exit(1)
-    else:
-        console.print("[red]Failed to start web UI[/red]")
-        console.print(f"[dim]{run_result.stderr}[/dim]")
-        sys.exit(1)
+    run_local_server(port, web_dir, dev=dev)
 
 
 @main.command()
@@ -1516,38 +1329,9 @@ def serve(port: int, detach: bool, dev: bool, pull: bool, local: bool, check: bo
     "--port", "-p", default=41729, help="Port the local web server is running on (default: 41729)"
 )
 def stop(port: int) -> None:
-    """Stop the web UI server.
-
-    Stops claude-reviewer Docker containers as well as a locally-running
-    (--local) server on the given port.
-    """
+    """Stop the web UI server started by `serve` on the given port."""
     console.print("[bold]Stopping Claude Reviewer web UI...[/bold]")
-
-    stopped = False
-
-    # Try to stop the standalone container first (production mode)
-    result = subprocess.run(
-        ["docker", "rm", "-f", CONTAINER_NAME],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode == 0:
-        stopped = True
-
-    # Also try to stop docker-compose containers (dev mode)
-    compose_result = subprocess.run(
-        ["docker", "compose", "-p", COMPOSE_PROJECT_NAME, "down"],
-        capture_output=True,
-        text=True,
-    )
-    if compose_result.returncode == 0 and "Removed" in compose_result.stderr:
-        stopped = True
-
-    # Also stop a locally-running (--local) server, if any
     if stop_local_server(port):
-        stopped = True
-
-    if stopped:
         console.print("[green]Stopped[/green]")
     else:
         console.print("[yellow]No claude-reviewer web UI was running[/yellow]")

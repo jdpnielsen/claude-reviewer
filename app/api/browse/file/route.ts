@@ -106,14 +106,8 @@ export async function GET(req: NextRequest) {
 
     try {
       // Try to get file from git
-      const hostPathPrefix = process.env.HOST_PATH_PREFIX;
-      let gitPath = repoPath;
-      if (hostPathPrefix && repoPath.startsWith('/app/repo')) {
-        gitPath = repoPath.replace('/app/repo', hostPathPrefix);
-      }
-
       content = execSync(`git show ${commit}:${filePath}`, {
-        cwd: gitPath,
+        cwd: repoPath,
         encoding: 'utf-8',
         maxBuffer: 10 * 1024 * 1024, // 10MB
       });
