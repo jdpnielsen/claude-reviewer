@@ -429,7 +429,7 @@ class TestPrintComment:
         print_comment(comment, [reply])
 
         output = capsys.readouterr().out
-        assert "↳ Claude:" in output
+        assert "↳ Claude (r1):" in output
         assert "Or clamp it:" in output
         assert output.count("Suggested change:") == 2
         assert "return max(total - 1, 0)" in output
@@ -459,10 +459,13 @@ class TestPrintComment:
 
         assert replies == [
             {
+                "uuid": "r1",
                 "author": "Claude",
+                "author_kind": "agent",
                 "text": "```suggestion\nreturn total - 1\n```",
                 "suggestions": [["return total - 1"]],
                 "source_url": None,
+                "edited_at": None,
             }
         ]
 

@@ -119,6 +119,7 @@ export function useAddCommentMutation(id: string) {
           author: null,
           author_kind: AuthorKind.Human,
           source_url: null,
+          edited_at: null,
         },
         replies: [],
       };
@@ -201,6 +202,7 @@ export function useAddReplyMutation(id: string) {
         author_kind: AuthorKind.Human,
         content: params.content,
         source_url: null,
+        edited_at: null,
         created_at: new Date().toISOString(),
       };
       updateComments(queryClient, id, (comments) =>

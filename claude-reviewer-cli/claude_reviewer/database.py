@@ -127,6 +127,7 @@ CREATE TABLE IF NOT EXISTS comments (
     status TEXT NOT NULL DEFAULT 'active',
     author_id INTEGER REFERENCES authors(id),
     source_url TEXT,
+    edited_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -184,6 +185,7 @@ CREATE TABLE IF NOT EXISTS comment_replies (
     author_id INTEGER NOT NULL REFERENCES authors(id),
     content TEXT NOT NULL,
     source_url TEXT,
+    edited_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -314,6 +316,7 @@ def init_db(db_path: Path | None = None) -> None:
         _migrate_comments_review_action(conn)
         _migrate_comments_author(conn)
         _migrate_source_url(conn)
+        _migrate_edited_at(conn)
 
 
 def _rebuild_reply_tables_if_pre_authors(conn: sqlite3.Connection) -> None:
@@ -528,6 +531,20 @@ def _migrate_source_url(conn: sqlite3.Connection) -> None:
                     raise
 
 
+def _migrate_edited_at(conn: sqlite3.Connection) -> None:
+    """Add edited_at to comments and comment_replies for databases created
+    before their text could be changed after posting (`edit`, or editing a
+    comment in the web UI). NULL - never edited."""
+    for table in ("comments", "comment_replies"):
+        columns = conn.execute(f"PRAGMA table_info({table})").fetchall()
+        if not any(col["name"] == "edited_at" for col in columns):
+            try:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN edited_at TIMESTAMP")
+            except sqlite3.OperationalError as e:
+                if "duplicate column" not in str(e).lower():
+                    raise
+
+
 def _row_to_pr(row: sqlite3.Row) -> PullRequest:
     """Convert a database row to a PullRequest object."""
     return PullRequest(
@@ -572,6 +589,7 @@ def _row_to_comment(row: sqlite3.Row) -> Comment:
         author=row["author"],
         author_kind=row["author_kind"],
         source_url=row["source_url"],
+        edited_at=row["edited_at"],
     )
 
 
@@ -1373,6 +1391,7 @@ def _row_to_reply(row: sqlite3.Row) -> CommentReply:
         content=row["content"],
         created_at=row["created_at"],
         source_url=row["source_url"],
+        edited_at=row["edited_at"],
     )
 
 
@@ -1444,7 +1463,7 @@ def get_replies(comment_uuid: str) -> list[CommentReply]:
             """
             SELECT cr.id, cr.uuid, cr.comment_id, cr.author_id,
                    a.name AS author, a.kind AS author_kind, cr.content, cr.source_url,
-                   cr.created_at
+                   cr.edited_at, cr.created_at
             FROM comment_replies cr
             JOIN authors a ON a.id = cr.author_id
             WHERE cr.comment_id = ? ORDER BY cr.created_at
@@ -1453,6 +1472,99 @@ def get_replies(comment_uuid: str) -> list[CommentReply]:
         ).fetchall()
 
         return [_row_to_reply(row) for row in rows]
+
+
+def get_reply_by_uuid(reply_uuid: str) -> CommentReply | None:
+    """Get a reply by its UUID."""
+    with get_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT cr.id, cr.uuid, cr.comment_id, cr.author_id,
+                   a.name AS author, a.kind AS author_kind, cr.content, cr.source_url,
+                   cr.edited_at, cr.created_at
+            FROM comment_replies cr
+            JOIN authors a ON a.id = cr.author_id
+            WHERE cr.uuid = ?
+            """,
+            (reply_uuid,),
+        ).fetchone()
+    return _row_to_reply(row) if row else None
+
+
+def get_comment_by_id(comment_id: int) -> Comment | None:
+    """Get a comment by its row id - what a reply's comment_id holds."""
+    with get_connection() as conn:
+        row = conn.execute(f"{_COMMENT_SELECT} WHERE c.id = ?", (comment_id,)).fetchone()
+    return _row_to_comment(row) if row else None
+
+
+def _touch_pr_of_comment(conn: sqlite3.Connection, comment_id: int) -> None:
+    conn.execute(
+        """
+        UPDATE pull_requests SET updated_at = CURRENT_TIMESTAMP
+        WHERE id = (SELECT pr_id FROM comments WHERE id = ?)
+        """,
+        (comment_id,),
+    )
+
+
+def update_comment_content(comment_uuid: str, content: str) -> bool:
+    """Replace a comment's text, stamping edited_at."""
+    with get_connection() as conn:
+        row = conn.execute("SELECT id FROM comments WHERE uuid = ?", (comment_uuid,)).fetchone()
+        if not row:
+            return False
+        conn.execute(
+            "UPDATE comments SET content = ?, edited_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (content, row["id"]),
+        )
+        _touch_pr_of_comment(conn, row["id"])
+    return True
+
+
+def update_reply_content(reply_uuid: str, content: str) -> bool:
+    """Replace a reply's text, stamping edited_at."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT id, comment_id FROM comment_replies WHERE uuid = ?", (reply_uuid,)
+        ).fetchone()
+        if not row:
+            return False
+        conn.execute(
+            "UPDATE comment_replies SET content = ?, edited_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (content, row["id"]),
+        )
+        _touch_pr_of_comment(conn, row["comment_id"])
+    return True
+
+
+def delete_comment(comment_uuid: str) -> bool:
+    """Delete a comment and, by cascade, its replies."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT id, pr_id FROM comments WHERE uuid = ?", (comment_uuid,)
+        ).fetchone()
+        if not row:
+            return False
+        conn.execute("DELETE FROM comments WHERE id = ?", (row["id"],))
+        conn.execute(
+            "UPDATE pull_requests SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (row["pr_id"],),
+        )
+    return True
+
+
+def delete_reply(reply_uuid: str) -> bool:
+    """Delete one reply."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT id, comment_id FROM comment_replies WHERE uuid = ?", (reply_uuid,)
+        ).fetchone()
+        if not row:
+            return False
+        conn.execute("DELETE FROM comment_replies WHERE id = ?", (row["id"],))
+        _touch_pr_of_comment(conn, row["comment_id"])
+    return True
 
 
 def get_mirrored_source_urls(pr_uuid: str) -> dict[str, str]:

@@ -106,9 +106,10 @@ def print_comment(
             else str(c.line_number)
         )
         location = f"[cyan]{c.file_path}:{line_ref}[/cyan]"
+    edited_note = " [dim]\\[edited][/dim]" if c.edited_at else ""
     console.print(
-        f"{indent}{location}{side_note}{commit_note}{author_note}{mode_note}{orphaned_note}{resolved_note}  "
-        f"[dim]· {c.uuid}[/dim]",
+        f"{indent}{location}{side_note}{commit_note}{author_note}{mode_note}{orphaned_note}"
+        f"{resolved_note}{edited_note}  [dim]· {c.uuid}[/dim]",
         highlight=False,
     )
     if c.source_url:
@@ -116,7 +117,12 @@ def print_comment(
     _print_content(c.content, c.file_path, f"{indent}  ")
     for reply in replies or []:
         author_color = "green" if reply.author_kind == "agent" else "blue"
-        label = f"{indent}  [{author_color}]↳ {reply.author}:[/{author_color}]"
+        # The reply's ID, so `edit`/`retract` can name it.
+        reply_edited = " edited" if reply.edited_at else ""
+        label = (
+            f"{indent}  [{author_color}]↳ {reply.author}[/{author_color}]"
+            f" [dim]({reply.uuid}{reply_edited})[/dim][{author_color}]:[/{author_color}]"
+        )
         # A reply can carry a suggestion of its own - usually a revised take
         # on one earlier in the thread - so it gets the same rendering.
         if _suggestions_in(reply.content):
@@ -186,12 +192,16 @@ def _comment_json(
         "author": c.author,
         "author_kind": c.author_kind,
         "source_url": c.source_url,
+        "edited_at": c.edited_at,
         "replies": [
             {
+                "uuid": r.uuid,
                 "author": r.author,
+                "author_kind": r.author_kind,
                 "text": r.content,
                 "suggestions": _suggestions_in(r.content),
                 "source_url": r.source_url,
+                "edited_at": r.edited_at,
             }
             for r in replies
         ],
@@ -1488,6 +1498,166 @@ def reply(pr_id: str, comment_uuid: str, message: str, author: str) -> None:
     except ValueError as e:
         console.print(f"[red]Error: {e}[/red]")
         sys.exit(1)
+
+
+class _ThreadItem(NamedTuple):
+    """A comment, or one of its replies, named by UUID on a PR."""
+
+    comment: Comment
+    reply: CommentReply | None
+
+    @property
+    def uuid(self) -> str:
+        return self.reply.uuid if self.reply else self.comment.uuid
+
+    @property
+    def what(self) -> str:
+        return "reply" if self.reply else "comment"
+
+    @property
+    def author(self) -> str | None:
+        return self.reply.author if self.reply else self.comment.author
+
+    @property
+    def author_kind(self) -> str:
+        return self.reply.author_kind if self.reply else self.comment.author_kind
+
+    @property
+    def source_url(self) -> str | None:
+        return self.reply.source_url if self.reply else self.comment.source_url
+
+
+def _find_thread_item(pr_id: str, item_uuid: str) -> _ThreadItem:
+    """Look up a comment or reply UUID on a PR, exiting with an error if
+    there's no such thing on it."""
+    pr = db.get_pr_by_uuid(pr_id)
+    if not pr:
+        console.print(f"[red]Error: PR '{pr_id}' not found[/red]")
+        sys.exit(1)
+    reply = None
+    comment = db.get_comment_by_uuid(item_uuid)
+    if comment is None:
+        reply = db.get_reply_by_uuid(item_uuid)
+        comment = db.get_comment_by_id(reply.comment_id) if reply else None
+    if comment is None or comment.pr_id != pr.id:
+        console.print(f"[red]Error: No comment or reply '{item_uuid}' on PR {pr_id}[/red]")
+        sys.exit(1)
+    return _ThreadItem(comment, reply)
+
+
+def _refuse_unless_agents_own(item: _ThreadItem, verb: str, force: bool) -> None:
+    """Changing what someone else wrote takes --force: an agent may tidy up
+    its own comments and replies, but the reviewer's words (or a GitHub
+    user's, mirrored) are theirs."""
+    if force:
+        return
+    if item.source_url:
+        console.print(
+            f"[red]Error: This {item.what} was mirrored from GitHub "
+            f"({item.source_url}) - it's {item.author}'s, not yours to {verb}.[/red]"
+        )
+        sys.exit(1)
+    if item.author_kind != "agent":
+        console.print(
+            f"[red]Error: This {item.what} was written by {item.author or 'the reviewer'}, "
+            f"not an agent. Only {verb} it if they asked you to (--force).[/red]"
+        )
+        sys.exit(1)
+
+
+@main.command()
+@click.argument("pr_id")
+@click.argument("item_uuid")
+@click.argument("message")
+@click.option(
+    "--force",
+    is_flag=True,
+    help="Edit text a human or a GitHub user wrote - only when they asked you to",
+)
+def edit(pr_id: str, item_uuid: str, message: str, force: bool) -> None:
+    """Rewrite a comment or reply you wrote.
+
+    ITEM_UUID is a comment's or a reply's ID, as `comments` prints them. The
+    web UI marks it edited, so the reviewer can tell it changed after they
+    may have read it. Text a human or a GitHub user wrote is refused without
+    --force.
+    """
+    item = _find_thread_item(pr_id, item_uuid)
+    if item.source_url:
+        # Even with --force: a re-run of `mirror` won't put GitHub's text
+        # back (it's matched by URL), so the two would silently disagree.
+        console.print(
+            f"[red]Error: This {item.what} was mirrored from GitHub - edit it there "
+            f"({item.source_url}), or `retract --force` it and re-run `mirror`.[/red]"
+        )
+        sys.exit(1)
+    _refuse_unless_agents_own(item, "edit", force)
+    if not message.strip():
+        console.print("[red]Error: The new text is empty - use `retract` to remove it[/red]")
+        sys.exit(1)
+    if item.reply:
+        db.update_reply_content(item.reply.uuid, message)
+    else:
+        db.update_comment_content(item.comment.uuid, message)
+    console.print(f"[green]Edited {item.what} {item.uuid}[/green]")
+
+
+@main.command()
+@click.argument("pr_id")
+@click.argument("item_uuid")
+@click.option(
+    "--force",
+    is_flag=True,
+    help="Remove what a human or a GitHub user wrote, or a thread they replied to - only when they asked you to",
+)
+def retract(pr_id: str, item_uuid: str, force: bool) -> None:
+    """Delete a comment or reply you wrote.
+
+    Retracting a comment removes its whole thread, so one that anyone but an
+    agent replied to is refused without --force - as is text a human or a
+    GitHub user wrote. A retracted mirrored item comes back on the next
+    `mirror` run.
+    """
+    item = _find_thread_item(pr_id, item_uuid)
+    _refuse_unless_agents_own(item, "retract", force)
+    if item.reply:
+        db.delete_reply(item.reply.uuid)
+        console.print(f"[green]Retracted reply {item.uuid}[/green]")
+        return
+    others = [
+        r for r in db.get_replies(item.comment.uuid) if r.author_kind != "agent" or r.source_url
+    ]
+    if others and not force:
+        who = ", ".join(sorted({r.author for r in others}))
+        console.print(
+            f"[red]Error: {who} replied to this comment - retracting it would delete "
+            "their replies too. Reply instead, or --force if they asked you to.[/red]"
+        )
+        sys.exit(1)
+    db.delete_comment(item.comment.uuid)
+    console.print(f"[green]Retracted comment {item.uuid} and its thread[/green]")
+
+
+@main.command()
+@click.argument("pr_id")
+@click.argument("comment_uuid")
+@click.option("--reopen", is_flag=True, help="Mark it unresolved again")
+def resolve(pr_id: str, comment_uuid: str, reopen: bool) -> None:
+    """Mark a comment thread resolved (or, with --reopen, unresolved).
+
+    Resolving is normally the reviewer's call, once they've read your reply:
+    do it yourself only when they've asked you to.
+    """
+    item = _find_thread_item(pr_id, comment_uuid)
+    if item.reply:
+        console.print(
+            f"[red]Error: '{comment_uuid}' is a reply - resolve its comment "
+            f"{item.comment.uuid}[/red]"
+        )
+        sys.exit(1)
+    db.resolve_comment(item.comment.uuid, resolved=not reopen)
+    state = "unresolved" if reopen else "resolved"
+    console.print(f"[green]Marked comment {item.comment.uuid} {state}[/green]")
 
 
 _LOCATION_RE = re.compile(r"^(?P<path>.+):(?P<start>\d+)(?:-(?P<end>\d+))?$")

@@ -1,6 +1,6 @@
 ---
 name: claude-reviewer
-description: Run a local, offline PR review cycle with the claude-reviewer CLI instead of pushing straight to a GitHub PR. Use this whenever the user asks to "open/create a claude-reviewer PR," "get this reviewed locally," "check the review status/comments," "address the review feedback," "update the PR," or "merge the PR" — or whenever you've just finished a feature branch and need a human review checkpoint before it goes further. Covers create/watch/comments/comment/reply/update/merge plus the web UI (serve/stop) and multi-agent usage. Requires the `claude-reviewer` CLI (pip install claude-reviewer) and a git repo on a feature branch (not main).
+description: Run a local, offline PR review cycle with the claude-reviewer CLI instead of pushing straight to a GitHub PR. Use this whenever the user asks to "open/create a claude-reviewer PR," "get this reviewed locally," "check the review status/comments," "address the review feedback," "update the PR," or "merge the PR" — or whenever you've just finished a feature branch and need a human review checkpoint before it goes further. Covers create/watch/comments/comment/reply/edit/update/merge plus the web UI (serve/stop) and multi-agent usage. Requires the `claude-reviewer` CLI (pip install claude-reviewer) and a git repo on a feature branch (not main).
 ---
 
 # claude-reviewer: local PR review cycle
@@ -79,6 +79,10 @@ git add -A && git commit -m "Address review feedback"
 
 # 6. Tell the reviewer what you changed, per comment
 claude-reviewer reply a1b2c3d4 <comment-uuid> "Fixed by validating the token before use"
+
+# 6b. Got a reply wrong (wrong SHA, stale claim)? Fix it in place, using the
+#     reply ID `comments` prints next to its author; the UI marks it edited
+claude-reviewer edit a1b2c3d4 <reply-uuid> "Fixed in 1f9cde2 by validating the token before use"
 
 # 7. Push the new diff into the same PR (this resets status to pending)
 claude-reviewer update a1b2c3d4
@@ -210,6 +214,9 @@ it uses `--dangerously-skip-permissions` under the hood.
 | `move <id> <comment-uuid> -l file:line[-end] [--old] [-c sha]` | Re-anchor a line comment where its code is now, for a thread `update` reported it couldn't follow. Validated like `comment`'s `-l`. |
 | `reply <id> <comment-uuid> "text" [-a author]` | Explain what you did about a comment. `-a` defaults to `claude`; use `-a me` to reply as the configured human reviewer instead, or `-a <name>` for any other registered author. |
 | `mirror <id> [file\|-] [--mode m] [--dry-run] [-f json]` | Copy a GitHub PR's comments into this review from GitHub REST JSON on stdin (see Mirroring a GitHub PR below). Re-runnable: only comments not yet mirrored are added. |
+| `edit <id> <uuid> "text" [--force]` | Rewrite a comment or reply you wrote - `<uuid>` is either kind's ID, as `comments` prints them (a reply's is in parentheses after its author). Marked edited in the web UI and `comments`. Prefer it to a second reply that corrects the first. Refuses text a human wrote unless `--force` (use only when they asked), and mirrored GitHub text always. |
+| `retract <id> <uuid> [--force]` | Delete a comment or reply you wrote, e.g. a reply posted on the wrong thread. A comment takes its thread with it, so one anyone but an agent replied to needs `--force`, as does anything a human or GitHub user wrote. |
+| `resolve <id> <comment-uuid> [--reopen]` | Mark a thread resolved, or unresolved again. Resolving is the reviewer's call once they've read your reply - only do it when they've asked you to. |
 | `authors list` / `add <name> --kind human\|agent` / `edit <name>` / `remove <name>` / `set-default <name>` | Manage the roster of reviewer/agent identities replies get attributed to. |
 | `update <id> [-t title] [-d description] [-b base] [-h head] [-r repo]` | Re-diff after new commits; resets status to pending. Relocates comments and the web UI's "reviewed" marks onto rewritten SHAs, so a rebase/amend doesn't reset them, and lists any open thread it couldn't re-anchor (see below). `-t` retitles the PR and `-d` replaces its description (markdown, rendered in the web UI - omit to keep the current one, `-d ""` to clear it). `-b` retargets it at a new base branch, `-h` repoints it at a new head branch; either re-diffs and relocates. Warns when PRs stacked on this one are left on its old commits (run `restack`). `-r` moves the PR to another checkout of its repo (saved as its `repo_path`), e.g. after its worktree was removed. Refs are validated first (both of them, in the new checkout, when `-r` moves it), and base can't equal head. |
 | `watch <id> [--until ...]` | Block until feedback arrives. Default `--until feedback_given`. |

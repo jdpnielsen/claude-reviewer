@@ -131,6 +131,7 @@ export default function CommentThread({
             {/* The id `claude-reviewer comments` prints, so the reviewer can
                 point Claude at this thread without quoting it. An optimistic
                 comment's temporary id means nothing to the CLI yet. */}
+            {c.edited_at && <EditedMark at={c.edited_at} />}
             {!c.uuid.startsWith('temp-') && (
               <CopyableText text={c.uuid} className="comment-id" title="Copy comment ID">
                 {c.uuid}
@@ -160,6 +161,7 @@ export default function CommentThread({
                   ) : (
                     <span className="reply-author">{r.author}:</span>
                   )}
+                  {r.edited_at && <EditedMark at={r.edited_at} />}
                   {/* A reply can carry a suggestion too - usually a revised
                       take on one earlier in the thread. */}
                   {parseComment(r.content).map((segment, i) =>
@@ -215,5 +217,16 @@ export default function CommentThread({
         </>
       )}
     </div>
+  );
+}
+
+// Marks text changed after it was posted - in the web UI, or by an agent's
+// `claude-reviewer edit` - so a reviewer who already read it can tell.
+// SQLite's CURRENT_TIMESTAMP is UTC without a zone.
+function EditedMark({ at }: { at: string }) {
+  return (
+    <span className="edited-mark" title={`Edited ${at} UTC`}>
+      (edited)
+    </span>
   );
 }
