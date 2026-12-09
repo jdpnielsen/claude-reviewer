@@ -1,6 +1,6 @@
 ---
 name: claude-reviewer
-description: Run a local, offline PR review cycle with the claude-reviewer CLI instead of pushing straight to a GitHub PR. Use this whenever the user asks to "open/create a claude-reviewer PR," "get this reviewed locally," "check the review status/comments," "address the review feedback," "update the PR," or "merge the PR" — or whenever you've just finished a feature branch and need a human review checkpoint before it goes further. Covers create/watch/comments/comment/reply/edit/update/merge plus the web UI (serve/stop) and multi-agent usage. Requires the `claude-reviewer` CLI (pip install claude-reviewer) and a git repo on a feature branch (not main).
+description: Run a local, offline PR review cycle with the claude-reviewer CLI instead of pushing straight to a GitHub PR. Use this whenever the user asks to "open/create a claude-reviewer PR," "get this reviewed locally," "check the review status/comments," "address the review feedback," "update the PR," or "close the PR" — or whenever you've just finished a feature branch and need a human review checkpoint before it goes further. Covers create/watch/comments/comment/reply/edit/update/close plus the web UI (serve/stop) and multi-agent usage. Requires the `claude-reviewer` CLI (pip install claude-reviewer) and a git repo on a feature branch (not main).
 ---
 
 # claude-reviewer: local PR review cycle
@@ -8,7 +8,7 @@ description: Run a local, offline PR review cycle with the claude-reviewer CLI i
 `claude-reviewer` is GitHub-style PR review that never leaves the machine: a local
 SQLite-backed web UI at `localhost:41729` where a human leaves inline comments on a
 diff, and you (Claude) read and address them from the terminal. Nothing is pushed
-anywhere until the human approves and you merge.
+anywhere until the human approves, and claude-reviewer itself never merges.
 
 The point isn't ceremony — it's a checkpoint between "AI generated this" and "this is
 now in the codebase." Treat your own diff the way you'd want a junior engineer's diff
@@ -90,8 +90,9 @@ claude-reviewer update a1b2c3d4
 # 8. Loop back to step 3 until status is "approved"
 claude-reviewer status a1b2c3d4
 
-# 9. Merge — only works once approved
-claude-reviewer merge a1b2c3d4 --delete-branch
+# 9. Once approved, push the branch and the human merges it on GitHub.
+#    After it has landed, record that here:
+claude-reviewer close a1b2c3d4 --merged --delete-branch --yes
 ```
 
 Reply to *every* unresolved comment before calling `update`, even ones you disagree
@@ -221,9 +222,9 @@ it uses `--dangerously-skip-permissions` under the hood.
 | `update <id> [-t title] [-d description] [-b base] [-h head] [-r repo]` | Re-diff after new commits; resets status to pending. Relocates comments and the web UI's "reviewed" marks onto rewritten SHAs, so a rebase/amend doesn't reset them, and lists any open thread it couldn't re-anchor (see below). `-t` retitles the PR and `-d` replaces its description (markdown, rendered in the web UI - omit to keep the current one, `-d ""` to clear it). `-b` retargets it at a new base branch, `-h` repoints it at a new head branch; either re-diffs and relocates. Warns when PRs stacked on this one are left on its old commits (run `restack`). `-r` moves the PR to another checkout of its repo (saved as its `repo_path`), e.g. after its worktree was removed. Refs are validated first (both of them, in the new checkout, when `-r` moves it), and base can't equal head. |
 | `watch <id> [--until ...]` | Block until feedback arrives. Default `--until feedback_given`. |
 | `watch-all [--fix] [--once]` | Auto-respond to every unanswered PR comment + Browse conversation. |
-| `merge <id> [--delete-branch] [--no-push]` | Merge once approved. Refuses a PR stacked on another open PR (merge bottom-up), or one whose stacked PRs need restacking. PRs stacked directly on it are retargeted at its base branch and re-diffed, keeping their review status when the diff is unchanged. |
 | `restack <id> [-r repo]` | Rebase every PR stacked above `<id>` onto its parent's current branch (top-down, `git rebase --onto` from each PR's recorded fork point), re-diff them and relocate their comments. `<id>` itself doesn't move. Needs a clean working tree; stops and leaves the branch untouched on a conflict. A restacked PR keeps its review status if its diff is unchanged. |
-| `close <id>` / `delete <id>` | Abandon a PR without merging / wipe it entirely. |
+| `close <id> [--merged] [--delete-branch [--force]] [-y]` | Close a PR. `--merged` records that its branch was merged elsewhere (claude-reviewer never merges); without it the PR is abandoned. PRs stacked directly on it move to its base branch: with `--merged` they are rebased onto it (cutting at this PR's tip, so a squash merge works), re-diffed, and the PRs above them restacked; without it they are only retargeted, keeping this PR's commits. `--merged` with stacked PRs needs a clean working tree; on a conflict it leaves the PR open and prints the commands to finish by hand. `--delete-branch` then deletes the PR's local branch (`git branch -D`), but keeps it, printing why, when it has commits past the PR's last `update` (`--force` overrides) or is checked out in a worktree; on an already-closed PR it only deletes the branch. Remove a worktree on the branch before closing, or the branch is kept. `-y` skips the confirmation prompt. |
+| `delete <id>` | Wipe a PR entirely. |
 | `serve [--local\|--dev] [-p port]` | Start the web UI (default port 41729). Only ever suggest this to the human, don't run it yourself. |
 | `serve --check [-p port]` | Report whether the web UI is reachable; exits 0/1, starts nothing. Safe to run yourself. |
 | `open [id] [-p port]` | Open the dashboard (or PR `id`) in a browser if the web UI is already running; otherwise reports that and suggests `serve` — never starts anything itself. Popping open a browser tab is still visible on the human's screen, so only run this when they've explicitly asked you to open/show the review UI. |
@@ -279,16 +280,19 @@ what `gh` returns, and re-run the same pipe later to pick up new comments.
   -b <base>` / `-h <head>` / `-t "New title"` fixes any of them in place, keeping
   the review thread. `-h` is the one to reach for when the work was redone on a
   fresh branch and you want the existing review to follow it.
-- **Merge refuses**: only `approved` PRs merge. If status is still `pending`, nobody
-  has reviewed it yet; if `changes_requested`, address the comments and `update` first.
-  A stacked PR also can't merge before the PR it's stacked on, and a PR can't merge
-  while PRs stacked on it still need a `restack`.
+- **Don't push for a GitHub merge before `approved`**: if status is still `pending`,
+  nobody has reviewed it yet; if `changes_requested`, address the comments and
+  `update` first.
+- **`close --merged` stops on a conflict**: rebasing a stacked PR onto the base
+  branch conflicted. The closed PR stays open and nothing moved for that PR; run the
+  printed `git rebase --onto ...` and `update <child> --base <base>` (or `restack`),
+  then run `close --merged` again.
 - **Comments reference a deleted line**: old-side comments anchor to the diff's
   "before" tree, which may no longer exist in the working tree — `comments` still
   shows the right `file:line`, trust that over grepping the current file.
 - **PR's repository/worktree was deleted under it**: a PR created inside a throwaway
   worktree keeps pointing at that path, so once it's removed nothing git-backed works
-  — no `update`, no `merge`, and the web UI shows the PR read-only with a banner
+  — no `update`, no `restack`, and the web UI shows the PR read-only with a banner
   saying so. If the branch still exists in another checkout (the main clone, or a
   fresh worktree), `update <id> -r <that checkout>` moves the PR there and keeps its
   whole review thread. Only if the work is gone for good is the fix `delete <id>`
@@ -314,8 +318,10 @@ claude-reviewer watch <api-pr-id>
 If this session is one of several concurrent agents on the same checkout, prefer a
 git worktree per branch so `create`/`update` don't race on uncommitted changes in a
 shared working tree. Remember that the PR outlives the worktree, and its recorded
-repo path can't be moved afterwards: merge or `delete` each PR before tearing its
-worktree down.
+repo path can't be moved afterwards: close or `delete` each PR before tearing its
+worktree down. With `close --delete-branch`, remove the worktree first (the branch
+is kept while it's checked out), then run the close from the main checkout with
+`-r <main checkout>`.
 
 ## Stacked PRs
 
@@ -334,7 +340,8 @@ claude-reviewer create -t "API"              # auto-detected: stacks on feat/sch
   `restack <that pr>` to rebase everything above it onto the new commits. `update`
   and `show` both flag PRs that need it. Don't rebase the upper branches by hand onto
   the new tip - `git rebase <parent>` replays the parent's old commits too.
-- **Merging**: bottom-up only. Merging the bottom PR retargets the next one at the
-  base branch automatically, so it's then mergeable in turn.
+- **Merging**: bottom-up, on GitHub. Once the bottom PR has landed, `close <id>
+  --merged` rebases the next one onto the base branch and restacks the rest, so it
+  can be pushed and merged in turn.
 - **Opting out**: pass `-b main` to `create` to target the default branch even though
   your branch sits on another PR's.

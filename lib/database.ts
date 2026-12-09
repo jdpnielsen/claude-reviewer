@@ -889,7 +889,7 @@ export function listOpenPRs(repoPath: string): PullRequest[] {
 }
 
 // Point a PR at a new base branch - used when the PR it was stacked on is
-// merged. Doesn't touch the diff; re-diff it afterwards (lib/pr-sync.ts).
+// closed (lib/close-pr.ts). Doesn't touch the diff; re-diff it afterwards (lib/pr-sync.ts).
 export function updatePRBaseRef(uuid: string, baseRef: string): boolean {
   const db = getDatabase();
   const result = db

@@ -28,9 +28,9 @@ export function rediffPR(pr: PullRequest): RediffResult {
 }
 
 // Re-diff `pr` and keep its review status only if the diff came out
-// unchanged - after a retarget onto the branch its parent merged into, a
-// --no-ff merge normally leaves it identical. Returns whether it was reset
-// to pending. Mirrors the CLI's `_rediff_keeping_review`.
+// unchanged - after its parent was closed as merged and it was rebased onto
+// the base branch, its own commits usually produce the same diff. Returns
+// whether it was reset to pending. Mirrors the CLI's `_rediff_keeping_review`.
 export function rediffKeepingReview(pr: PullRequest): boolean {
   const before = getLatestDiff(pr.uuid) ?? '';
   rediffPR(pr);

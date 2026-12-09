@@ -67,7 +67,7 @@ Keep it to one line, at the natural end of the turn — not a wall of justificat
 > for local review before we go further?"
 
 If yes, hand off to the **`claude-reviewer`** skill for the actual mechanics
-(create → watch → comments → reply → update → merge). Don't duplicate that command
+(create → watch → comments → reply → update → close). Don't duplicate that command
 reference here.
 
 If no, proceed with whatever the user asked for next (commit as-is, push, open the
@@ -79,9 +79,8 @@ If the eventual destination is a GitHub PR, treat claude-reviewer as the pre-fli
 gate, not a replacement: iterate locally first, let the human catch the "wrong
 approach, try again" round trips in private, then push the *polished* result as the
 GitHub PR. Collaborators see the reviewed diff, not the seventeen attempts it took to
-get there. This is also why `--delete-branch` on `claude-reviewer merge` matters less
-than getting the *content* right before it's public — clean up the local PR trail
-without worrying about preserving it as history.
+get there. Once the GitHub PR is merged, `claude-reviewer close <id> --merged
+--delete-branch` records that locally and deletes the local branch; claude-reviewer itself never merges.
 
 ## Failure mode to avoid
 

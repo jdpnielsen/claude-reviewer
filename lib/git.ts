@@ -163,6 +163,119 @@ export function isAncestor(repoPath: string, ancestor: string, descendant: strin
   }
 }
 
+// Whether the checkout has uncommitted changes (untracked files included, as
+// `git status` lists them).
+export function hasUncommittedChanges(repoPath: string): boolean {
+  const cwd = resolveRepoPath(repoPath);
+  return execFileSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf-8' }).trim() !== '';
+}
+
+// The branch checked out, or the commit for a detached HEAD - what to check
+// out again after rebasing other branches.
+export function currentRef(repoPath: string): string {
+  const cwd = resolveRepoPath(repoPath);
+  const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+    cwd,
+    encoding: 'utf-8',
+  }).trim();
+  return branch === 'HEAD' ? resolveRefSha(repoPath, 'HEAD') : branch;
+}
+
+export function checkoutRef(repoPath: string, ref: string): void {
+  execFileSync('git', ['checkout', '-q', ref], {
+    cwd: resolveRepoPath(repoPath),
+    stdio: 'ignore',
+  });
+}
+
+// Where `branch` forked from `upstream`, consulting upstream's reflog so it
+// still finds the old tip after upstream was amended or rebased. Null when
+// the reflog no longer has it. Mirrors the CLI's GitOps.fork_point.
+export function forkPoint(repoPath: string, upstream: string, branch: string): string | null {
+  try {
+    const sha = execFileSync('git', ['merge-base', '--fork-point', upstream, branch], {
+      cwd: resolveRepoPath(repoPath),
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return sha || null;
+  } catch {
+    return null;
+  }
+}
+
+// Replay the commits on `branch` after `upstream` onto `newBase` (`git rebase
+// --onto`), leaving `branch` checked out. Aborts on a conflict, so a failure
+// leaves the branch where it was. Mirrors the CLI's GitOps.rebase_onto.
+export function rebaseOnto(
+  repoPath: string,
+  newBase: string,
+  upstream: string,
+  branch: string,
+): GitResult {
+  const cwd = resolveRepoPath(repoPath);
+  try {
+    execFileSync('git', ['rebase', '--onto', newBase, upstream, branch], {
+      cwd,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return { success: true, message: `Rebased ${branch} onto ${newBase}` };
+  } catch (error: unknown) {
+    try {
+      execFileSync('git', ['rebase', '--abort'], { cwd, stdio: 'ignore' });
+    } catch {
+      // Nothing to abort - the rebase never started.
+    }
+    const stderr = (error as { stderr?: string }).stderr;
+    return {
+      success: false,
+      message: stderr?.trim() || (error instanceof Error ? error.message : 'Unknown error'),
+    };
+  }
+}
+
+// Delete a local branch with `git branch -D`, merged or not - a branch
+// squash-merged elsewhere never counts as merged here. Mirrors the CLI's
+// GitOps.delete_branch.
+export function deleteBranch(repoPath: string, branch: string): GitResult {
+  try {
+    execFileSync('git', ['branch', '-D', branch], {
+      cwd: resolveRepoPath(repoPath),
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return { success: true, message: `Deleted branch ${branch}` };
+  } catch (error: unknown) {
+    const stderr = (error as { stderr?: string }).stderr;
+    return {
+      success: false,
+      message: stderr?.trim() || (error instanceof Error ? error.message : 'Unknown error'),
+    };
+  }
+}
+
+// The worktree `branch` is checked out in, and whether it's the main
+// worktree; null when no worktree has it checked out. Mirrors the CLI's
+// GitOps.worktree_for_branch.
+export function worktreeForBranch(
+  repoPath: string,
+  branch: string,
+): { path: string; isMain: boolean } | null {
+  const output = execFileSync('git', ['worktree', 'list', '--porcelain'], {
+    cwd: resolveRepoPath(repoPath),
+    encoding: 'utf-8',
+  });
+  const entries = output.trim().split('\n\n');
+  for (const [index, entry] of entries.entries()) {
+    const lines = entry.split('\n');
+    if (lines.includes(`branch refs/heads/${branch}`)) {
+      return { path: lines[0].replace(/^worktree /, ''), isMain: index === 0 };
+    }
+  }
+  return null;
+}
+
 const FULL_SHA_PATTERN = /^[0-9a-f]{40}/;
 
 export function blameCommit(
@@ -905,73 +1018,6 @@ export class GitManager {
 
   async getFileDiff(base: string, head: string, filePath: string): Promise<string> {
     return await this.git.diff([`${base}...${head}`, '--', filePath]);
-  }
-
-  async isDirty(): Promise<boolean> {
-    const status = await this.git.status();
-    return !status.isClean();
-  }
-
-  async merge(headBranch: string, baseBranch: string = 'main'): Promise<GitResult> {
-    try {
-      // Checkout base branch
-      await this.git.checkout(baseBranch);
-
-      // Merge with no-ff
-      const message = `Merge branch '${headBranch}' into ${baseBranch}`;
-      await this.git.merge([headBranch, '--no-ff', '-m', message]);
-
-      return {
-        success: true,
-        message: `Merged ${headBranch} into ${baseBranch}`,
-      };
-    } catch (error: unknown) {
-      // Try to abort merge if it failed
-      try {
-        await this.git.merge(['--abort']);
-      } catch {
-        // Ignore abort errors
-      }
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      return {
-        success: false,
-        message: errorMessage,
-      };
-    }
-  }
-
-  async push(remote: string = 'origin', branch?: string): Promise<GitResult> {
-    try {
-      const targetBranch = branch || (await this.getCurrentBranch());
-      await this.git.push(remote, targetBranch);
-      return {
-        success: true,
-        message: `Pushed ${targetBranch} to ${remote}`,
-      };
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      return {
-        success: false,
-        message: errorMessage,
-      };
-    }
-  }
-
-  async deleteBranch(branch: string, force: boolean = false): Promise<GitResult> {
-    try {
-      const flag = force ? '-D' : '-d';
-      await this.git.branch([flag, branch]);
-      return {
-        success: true,
-        message: `Deleted branch ${branch}`,
-      };
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      return {
-        success: false,
-        message: errorMessage,
-      };
-    }
   }
 
   async applyPatch(patch: string): Promise<{ success: boolean; error?: string }> {

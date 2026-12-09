@@ -419,15 +419,26 @@ export function useRequestAIReviewMutation(id: string) {
   });
 }
 
-// Open/close a PR from the web UI (close -> 'closed', reopen -> 'pending').
+// Open/close a PR from the web UI (close -> 'closed' or 'merged', reopen ->
+// 'pending'). Closing moves the PRs stacked on it, so their queries are
+// refreshed too. `deleteBranch` deletes the PR's local branch after closing;
+// when the server keeps it (see lib/close-pr.ts), the reason is shown.
 // Invalidates the polled query since that's the source of `pr.status` in the
 // merged page data (see usePRCommentsPollQuery and page.tsx's `data`).
 export function useSetPRStatusMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (status: PullRequestStatus) => apiClient.patch(`/api/prs/${id}`, { status }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
-    onError: () => alert('Error updating PR status'),
+    mutationFn: (vars: { status: PullRequestStatus; deleteBranch?: boolean }) =>
+      apiClient.patch<{ branchKept?: string | null }>(`/api/prs/${id}`, vars),
+    onSuccess: (response) => {
+      if (response?.branchKept) alert(response.branchKept);
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
+        queryClient.invalidateQueries({ queryKey: ['pr'] }),
+        queryClient.invalidateQueries({ queryKey: ['prs'] }),
+      ]);
+    },
+    onError: (error) => alert(`Error updating PR status: ${error.message}`),
   });
 }
 
@@ -451,7 +462,7 @@ export function useUpdatePRDescriptionMutation(id: string) {
 // Permanently remove the PR and all its review data (web-UI equivalent of the
 // CLI's `delete`). Runs no git server-side, so this works even when the PR's
 // checkout is gone - which is the case it mainly exists for, since such a PR
-// can no longer be synced or merged and would otherwise be stuck in the list
+// can no longer be synced or closed with its stack moved and would otherwise be stuck in the list
 // forever. The caller navigates away on success; the PR's own queries are left
 // alone deliberately (refetching a deleted PR would just 404).
 export function useDeletePRMutation(id: string) {

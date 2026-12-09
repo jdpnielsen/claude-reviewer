@@ -43,10 +43,11 @@ When working on significant changes, use the local PR review system to get feedb
    claude-reviewer update <pr-id>
    ```
 
-7. **Merge when approved:**
+7. **When approved, merge on GitHub and close:**
    ```bash
    claude-reviewer status <pr-id>  # Should show "approved"
-   claude-reviewer merge <pr-id> --delete-branch
+   # push the branch and merge it on GitHub, then:
+   claude-reviewer close <pr-id> --merged --delete-branch
    ```
 
 ## Key Commands
@@ -58,7 +59,7 @@ When working on significant changes, use the local PR review system to get feedb
 | `comments` | Get inline comments with file:line references |
 | `reply` | Reply to a specific comment |
 | `update` | Update PR diff after making changes |
-| `merge` | Merge an approved PR |
+| `close` | Close a PR; `--merged` once it was merged on GitHub |
 | `serve` | Start the web UI (http://localhost:3456) |
 
 ## Browse Conversations
@@ -76,6 +77,5 @@ The Browse feature (`localhost:3456/browse`) lets you explore and discuss any fi
 
 - Always create a feature branch before making a PR (can't PR from main to main)
 - The web UI at localhost:3456 shows diffs with inline commenting
-- Use `--delete-branch` with merge to clean up feature branches
 - Check `claude-reviewer comments <pr-id> --unresolved` for pending items
 - Use `watch-all` instead of `watch` to monitor both PR comments and browse conversations

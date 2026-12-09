@@ -532,6 +532,75 @@ textarea {
   z-index: 50;
 }
 
+.close-menu {
+  position: relative;
+}
+
+.close-menu-panel {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  width: 280px;
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
+  padding: 0.25rem;
+  z-index: 50;
+}
+
+.close-menu-panel button {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: #e6edf3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.close-menu-panel button:hover {
+  background: #21262d;
+}
+
+.close-menu-panel button svg {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+}
+
+.close-menu-panel strong {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.close-menu-panel small {
+  display: block;
+  color: #8b949e;
+  font-size: 0.75rem;
+}
+
+.close-menu-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.625rem 0.375rem;
+  border-top: 1px solid #30363d;
+  color: #8b949e;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.close-menu-option code {
+  color: #e6edf3;
+  font-size: 0.75rem;
+}
+
 .commit-message-panel {
   border: 1px solid #30363d;
   border-radius: 8px;

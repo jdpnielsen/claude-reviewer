@@ -1,6 +1,6 @@
 # Claude Reviewer
 
-A local PR review system for Claude Code. Create pull requests, review diffs with inline comments, and merge changes—all without leaving your terminal.
+A local PR review system for Claude Code. Create pull requests, review diffs with inline comments, and approve changes before they reach GitHub, all without leaving your terminal.
 
 [![PyPI version](https://badge.fury.io/py/claude-reviewer.svg)](https://badge.fury.io/py/claude-reviewer)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
@@ -47,7 +47,7 @@ claude-reviewer create --title "Add new feature"
 claude-reviewer serve
 ```
 
-### 3. Review & Merge
+### 3. Review, Then Close
 
 ```bash
 # Check status
@@ -61,8 +61,8 @@ claude-reviewer comments a1b2c3d4
 # After addressing feedback, update the PR
 claude-reviewer update a1b2c3d4
 
-# Once approved, merge
-claude-reviewer merge a1b2c3d4 --push
+# Once approved, push the branch and merge it on GitHub, then record that here
+claude-reviewer close a1b2c3d4 --merged --delete-branch
 ```
 
 ## Commands
@@ -83,7 +83,7 @@ claude-reviewer merge a1b2c3d4 --push
 | `resolve <id> <comment-uuid> [--reopen]` | Mark a comment thread resolved or unresolved |
 | `authors list\|add\|edit\|remove\|set-default` | Manage reviewer/agent identities |
 | `update [-t title] [-d description] [-b base] [-h head] [-r repo]` | Update PR diff after making changes, listing threads it couldn't re-anchor; optionally retitle, rewrite the description, retarget the base branch, repoint at a new head branch, or move the PR to another checkout; warns when PRs stacked on it need restacking |
-| `merge` | Merge an approved PR (stacks merge bottom-up); PRs stacked on it are retargeted at its base branch |
+| `close <id> [--merged] [--delete-branch [--force]] [-y]` | Close a PR; `--merged` records that its branch was merged elsewhere (e.g. on GitHub). claude-reviewer never merges. PRs stacked on it move to its base branch: with `--merged` they are rebased onto it, otherwise only retargeted. `--delete-branch` then deletes its local branch, unless it has commits the PR doesn't (`--force` overrides) or is checked out; on an already-closed PR it only deletes the branch |
 | `restack <id>` | Rebase every PR stacked above `<id>` onto its parent's current branch and re-diff them |
 | `serve` | Start the web UI |
 | `serve --check` | Report whether the web UI is reachable; starts nothing |
@@ -208,18 +208,34 @@ content hash from when it was made, so anything the rewrite genuinely changed
 (a file's contents, a reworded message) goes back to unreviewed while
 everything it only re-SHA'd stays marked.
 
-### Merge
+### Close
+
+claude-reviewer never merges a branch. Merge it on GitHub (or wherever the
+project merges), then close the PR here:
 
 ```bash
-# Merge locally
-claude-reviewer merge a1b2c3d4
+# Record that the branch was merged elsewhere
+claude-reviewer close a1b2c3d4 --merged
 
-# Merge and push to remote
-claude-reviewer merge a1b2c3d4 --push
+# Abandon a PR
+claude-reviewer close a1b2c3d4
 
-# Merge and delete source branch
-claude-reviewer merge a1b2c3d4 --delete-branch
+# Skip the confirmation prompt
+claude-reviewer close a1b2c3d4 --merged --yes
+
+# Also delete the local branch (`git branch -D`, so squash merges work)
+claude-reviewer close a1b2c3d4 --merged --delete-branch
+
+# Delete the branch of a PR that's already closed
+claude-reviewer close a1b2c3d4 --delete-branch
 ```
+
+`--delete-branch` runs after the stacked PRs have moved. It keeps the branch,
+printing why, when the branch has commits past the PR's last `update` (pass
+`--force` to delete it anyway) or is checked out in a worktree (it prints the
+`git worktree remove` command). The PR is closed either way. Remote branches
+are left alone; GitHub can delete those on merge. The web UI's Close menu has a
+**Delete branch** checkbox that does the same, without `--force`.
 
 ### Stacked PRs
 
@@ -252,11 +268,14 @@ It needs a clean working tree, puts you back on the branch you started on, and o
 a conflict aborts that rebase, leaving the branch untouched, and stops. A restacked
 PR keeps its review status when its diff comes out unchanged.
 
-**Merging.** Stacks merge bottom-up: `merge` refuses a PR whose parent is still
-open, and one whose stacked PRs still need restacking. After a merge, the PRs
-stacked directly on it are retargeted at its base branch (before `--delete-branch`
-removes the old one) and re-diffed; since merges are `--no-ff`, their diffs - and
-review status - normally carry over unchanged.
+**Closing.** Closing a PR moves the PRs stacked directly on it to its base
+branch. `close --merged` rebases each of them onto that branch, cutting at the
+closed PR's tip so only their own commits are replayed (a squash merge on GitHub
+works too), re-diffs them and restacks the PRs above them. A PR whose diff comes
+out unchanged keeps its review status. Like `restack`, it needs a clean working
+tree and puts you back where you started; on a conflict it aborts that rebase,
+leaves the closed PR open and prints the commands to finish by hand. `close`
+without `--merged` only retargets them, so they keep the closed PR's commits.
 
 ### Mirror a GitHub PR's comments
 
@@ -371,7 +390,7 @@ instructions into every project's `CLAUDE.md` by hand:
 
 | Skill | What it does |
 |---|---|
-| `claude-reviewer` | The review-cycle mechanics: create/watch/comments/reply/update/merge. Triggers when you (or Claude) explicitly invoke the review flow. |
+| `claude-reviewer` | The review-cycle mechanics: create/watch/comments/reply/update/close. Triggers when you (or Claude) explicitly invoke the review flow. |
 | `claude-reviewer-always` | A standing habit: before Claude calls a non-trivial change "done," pushes, or opens a GitHub PR, it asks whether to open a local claude-reviewer PR first. |
 
 Install them with:
@@ -424,9 +443,9 @@ When making significant changes, use the local review system:
    claude-reviewer update <pr-id>
    ```
 
-5. Merge when approved:
+5. Once approved, push the branch and merge it on GitHub, then close the PR:
    ```bash
-   claude-reviewer merge <pr-id>
+   claude-reviewer close <pr-id> --merged --delete-branch
    ```
 ```
 
@@ -494,8 +513,8 @@ claude-reviewer update abc123
 
 # User approves
 
-# Claude merges
-claude-reviewer merge abc123 --push
+# The branch is pushed and merged on GitHub, then the PR is closed
+claude-reviewer close abc123 --merged
 ```
 
 ## Development
