@@ -213,6 +213,7 @@ claude-reviewer comments a1b2c3d4 -f json           # machine-readable, for scri
 | `serve --check [-p port]` | Report whether the web UI is reachable; exits 0/1, starts nothing. Safe to run yourself. |
 | `open [id] [-p port]` | Open the dashboard (or PR `id`) in a browser if the web UI is already running; otherwise reports that and suggests `serve` — never starts anything itself. Popping open a browser tab is still visible on the human's screen, so only run this when they've explicitly asked you to open/show the review UI. |
 | `stop` | Stop the web UI. |
+| `completion zsh\|bash` | Print a shell completion script for the human's shell. Not needed by agents. |
 
 Full flag list: `claude-reviewer <command> --help`.
 

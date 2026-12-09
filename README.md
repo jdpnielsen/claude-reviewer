@@ -63,6 +63,23 @@ rm -rf .next           # if the web app changed; serve rebuilds it
 claude-reviewer skills install   # if the bundled skills changed
 ```
 
+### Shell Completion
+
+`claude-reviewer completion` prints a script that completes commands, options and
+their values on TAB, including PR IDs, comment IDs, authors and branches. Load it
+from your shell's startup file:
+
+```bash
+# zsh: in ~/.zshrc, after compinit
+source <(claude-reviewer completion zsh)
+
+# bash: in ~/.bashrc
+source <(claude-reviewer completion bash)
+```
+
+PR IDs come from the open PRs of the repository you're in, or from every
+repository's when it has none.
+
 ### Claude Code Skills (Optional)
 
 Teach Claude the review workflow directly, instead of pasting CLI instructions into
@@ -187,6 +204,7 @@ on GitHub works too. The PR page's **Close** menu does the same as
 | `claude-reviewer open [id]` | Open the dashboard (or a specific PR) in your browser; reports and suggests `serve` if it's not running yet |
 | `claude-reviewer skills install` | Install the bundled Claude Code skills (see below) |
 | `claude-reviewer skills list` | List the bundled Claude Code skills |
+| `claude-reviewer completion zsh\|bash` | Print a shell completion script (see [Shell Completion](#shell-completion)) |
 
 ### Common Options
 
