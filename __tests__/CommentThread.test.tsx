@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
 import type { Comment, CommentReply } from '../app/prs/[id]/types';
-import CommentThread from '../components/pr/CommentThread';
+import CommentThread, { type CommentThreadProps } from '../components/pr/CommentThread';
 import { AuthorKind, CommentResolutionMode, CommentTargetType, LineType } from '../lib/enum';
 
 type WriteText = (text: string) => Promise<void>;
@@ -265,7 +265,8 @@ describe('CommentThread reply actions', () => {
   });
 
   it('starts an edit that includes the parent comment uuid', () => {
-    const setEditingComment: Mock = vi.fn();
+    const setEditingComment: Mock<CommentThreadProps['setEditingComment']> =
+      vi.fn<CommentThreadProps['setEditingComment']>();
     const { container } = renderReplies([reply('r1')], { setEditingComment });
     fireEvent.click(container.querySelector('.reply-buttons .edit-btn')!);
     expect(setEditingComment).toHaveBeenCalledWith({
@@ -276,7 +277,8 @@ describe('CommentThread reply actions', () => {
   });
 
   it('replaces the reply with an edit box while editing it', () => {
-    const editComment: Mock = vi.fn();
+    const editComment: Mock<CommentThreadProps['editComment']> =
+      vi.fn<CommentThreadProps['editComment']>();
     const { container } = renderReplies([reply('r1'), reply('r2')], {
       editingComment: { uuid: 'r1', content: 'new words', replyOf: 'c1' },
       editComment,
@@ -290,7 +292,8 @@ describe('CommentThread reply actions', () => {
   });
 
   it('calls deleteReply with the comment uuid and the reply uuid', () => {
-    const deleteReply: Mock = vi.fn();
+    const deleteReply: Mock<CommentThreadProps['deleteReply']> =
+      vi.fn<CommentThreadProps['deleteReply']>();
     const { container } = renderReplies([reply('r1'), reply('r2')], { deleteReply });
     fireEvent.click(container.querySelectorAll('.comment-reply')[1].querySelector('.delete-btn')!);
     expect(deleteReply).toHaveBeenCalledWith('c1', 'r2');
