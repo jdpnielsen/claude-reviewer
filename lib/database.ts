@@ -1,7 +1,7 @@
 import fs from 'fs';
+import { DatabaseSync } from 'node:sqlite';
 import os from 'os';
 import path from 'path';
-import Database from 'better-sqlite3';
 
 import {
   AuthorKind,
@@ -224,7 +224,7 @@ export interface RepoConversationWithMessages {
   message_count: number;
 }
 
-// Database path - shared with Python CLI.
+// Database path - shared by the CLI and the web app.
 // Resolved lazily (not as a module-level const) because ESM import hoisting
 // means any code that sets process.env.DATABASE_DIR/DATABASE_PATH before an
 // `import ... from './database'` statement runs AFTER this module's top-level
@@ -239,21 +239,21 @@ function getDbPath(): string {
 }
 
 // Database instance with modification tracking
-let db: Database.Database | null = null;
+let db: DatabaseSync | null = null;
 let dbMtime: number = 0;
 
 /**
  * Get database connection, automatically reconnecting if the file was modified
- * by an external process (e.g., the Python CLI).
+ * by an external process (e.g., the CLI).
  */
-export function getDatabase(): Database.Database {
+export function getDatabase(): DatabaseSync {
   // Ensure directory exists
-  fs.mkdirSync(getDbDir(), { recursive: true });
+  fs.mkdirSync(/*turbopackIgnore: true*/ getDbDir(), { recursive: true });
 
   // Check if database file was modified externally
   let currentMtime = 0;
   try {
-    const stats = fs.statSync(getDbPath());
+    const stats = fs.statSync(/*turbopackIgnore: true*/ getDbPath());
     currentMtime = stats.mtimeMs;
   } catch {
     // File doesn't exist yet, will be created
@@ -269,10 +269,10 @@ export function getDatabase(): Database.Database {
       }
     }
 
-    db = new Database(getDbPath());
-    db.pragma('journal_mode = WAL');
-    db.pragma('foreign_keys = ON');
-    db.pragma('busy_timeout = 5000');
+    db = new DatabaseSync(getDbPath());
+    db.exec('PRAGMA journal_mode = WAL');
+    db.exec('PRAGMA foreign_keys = ON');
+    db.exec('PRAGMA busy_timeout = 5000');
 
     // Initialize schema if needed
     initSchema(db);
@@ -285,15 +285,33 @@ export function getDatabase(): Database.Database {
 
 /**
  * Checkpoint WAL to ensure data is written to main db file.
- * This prevents corruption when Python CLI reads the database.
+ * This prevents corruption when the CLI reads the database.
  */
 function checkpoint(): void {
   if (db) {
-    db.pragma('wal_checkpoint(TRUNCATE)');
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   }
 }
 
-function initSchema(db: Database.Database): void {
+/**
+ * Run `fn` in a transaction: commit if it returns, roll back if it throws.
+ * Inside another transaction it uses a savepoint, so a rollback undoes only
+ * `fn`'s changes.
+ */
+function runTransaction<T>(db: DatabaseSync, fn: () => T): T {
+  const nested = db.isTransaction;
+  db.exec(nested ? 'SAVEPOINT nested' : 'BEGIN');
+  try {
+    const result = fn();
+    db.exec(nested ? 'RELEASE nested' : 'COMMIT');
+    return result;
+  } catch (error) {
+    db.exec(nested ? 'ROLLBACK TO nested; RELEASE nested' : 'ROLLBACK');
+    throw error;
+  }
+}
+
+function initSchema(db: DatabaseSync): void {
   rebuildReplyTablesIfPreAuthors(db);
 
   db.exec(`
@@ -509,7 +527,7 @@ function initSchema(db: Database.Database): void {
 // backfill (existing reply data is not preserved - see the design spec),
 // drop and let the CREATE TABLE IF NOT EXISTS block below recreate both
 // tables in the new author_id-based shape.
-function rebuildReplyTablesIfPreAuthors(db: Database.Database): void {
+function rebuildReplyTablesIfPreAuthors(db: DatabaseSync): void {
   const authorsExists = db
     .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'authors'`)
     .get();
@@ -523,7 +541,7 @@ function rebuildReplyTablesIfPreAuthors(db: Database.Database): void {
 // config, if available) rows, plus the settings pointers to them. Guarded so
 // it only inserts rows/pointers that don't exist yet - safe to call on every
 // getDatabase() reconnect.
-function seedAuthors(db: Database.Database): void {
+function seedAuthors(db: DatabaseSync): void {
   let agent = db.prepare(`SELECT id FROM authors WHERE kind = 'agent'`).get() as
     | { id: number }
     | undefined;
@@ -565,13 +583,13 @@ function seedAuthors(db: Database.Database): void {
 // Backfills end_line_number for databases created before multi-line comments
 // existed. Runs on every getDatabase() reconnect, so it must stay cheap and
 // idempotent, not just run-once-guarded.
-function migrateCommentsEndLine(db: Database.Database): void {
-  const columns = db.pragma('table_info(comments)') as Array<{ name: string }>;
+function migrateCommentsEndLine(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>;
   if (!columns.some((c) => c.name === 'end_line_number')) {
     try {
       db.exec('ALTER TABLE comments ADD COLUMN end_line_number INTEGER');
     } catch (e) {
-      // A concurrent process (the Python CLI, or another reconnect) may have
+      // A concurrent process (the CLI, or another reconnect) may have
       // added the column between the check above and this ALTER.
       if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
     }
@@ -583,13 +601,13 @@ function migrateCommentsEndLine(db: Database.Database): void {
 // Adds commit_sha for databases created before commit-by-commit review existed.
 // NULL means "scoped to the cumulative view" - correct for every pre-existing
 // comment, so unlike migrateCommentsEndLine, no backfill is needed.
-function migrateCommentsCommitSha(db: Database.Database): void {
-  const columns = db.pragma('table_info(comments)') as Array<{ name: string }>;
+function migrateCommentsCommitSha(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>;
   if (!columns.some((c) => c.name === 'commit_sha')) {
     try {
       db.exec('ALTER TABLE comments ADD COLUMN commit_sha TEXT');
     } catch (e) {
-      // A concurrent process (the Python CLI, or another reconnect) may have
+      // A concurrent process (the CLI, or another reconnect) may have
       // added the column between the check above and this ALTER.
       if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
     }
@@ -600,13 +618,13 @@ function migrateCommentsCommitSha(db: Database.Database): void {
 // Adds target_type for databases created before commit-message review existed.
 // DEFAULT 'line' backfills every existing row correctly - every pre-existing
 // comment is, in fact, a line comment.
-function migrateCommentsTargetType(db: Database.Database): void {
-  const columns = db.pragma('table_info(comments)') as Array<{ name: string }>;
+function migrateCommentsTargetType(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>;
   if (!columns.some((c) => c.name === 'target_type')) {
     try {
       db.exec("ALTER TABLE comments ADD COLUMN target_type TEXT NOT NULL DEFAULT 'line'");
     } catch (e) {
-      // A concurrent process (the Python CLI, or another reconnect) may have
+      // A concurrent process (the CLI, or another reconnect) may have
       // added the column between the check above and this ALTER.
       if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
     }
@@ -618,14 +636,14 @@ function migrateCommentsTargetType(db: Database.Database): void {
 // relocation existed. NULL on every pre-existing row - relocateComments()
 // treats a NULL anchor as "can't content-relocate this one" and falls back to
 // commit_sha-only relocation for it.
-function migrateCommentsAnchor(db: Database.Database): void {
-  const columns = db.pragma('table_info(comments)') as Array<{ name: string }>;
+function migrateCommentsAnchor(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>;
   for (const column of ['anchor_content', 'anchor_context_before', 'anchor_context_after']) {
     if (!columns.some((c) => c.name === column)) {
       try {
         db.exec(`ALTER TABLE comments ADD COLUMN ${column} TEXT`);
       } catch (e) {
-        // A concurrent process (the Python CLI, or another reconnect) may have
+        // A concurrent process (the CLI, or another reconnect) may have
         // added the column between the check above and this ALTER.
         if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
       }
@@ -638,13 +656,13 @@ function migrateCommentsAnchor(db: Database.Database): void {
 // summary was mirrored into a comment too. NULL is correct for every
 // pre-existing row - a NULL review_action just means "not a review-summary
 // comment," true of everything created before this column existed.
-function migrateCommentsReviewAction(db: Database.Database): void {
-  const columns = db.pragma('table_info(comments)') as Array<{ name: string }>;
+function migrateCommentsReviewAction(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>;
   if (!columns.some((c) => c.name === 'review_action')) {
     try {
       db.exec('ALTER TABLE comments ADD COLUMN review_action TEXT');
     } catch (e) {
-      // A concurrent process (the Python CLI, or another reconnect) may have
+      // A concurrent process (the CLI, or another reconnect) may have
       // added the column between the check above and this ALTER.
       if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
     }
@@ -655,13 +673,13 @@ function migrateCommentsReviewAction(db: Database.Database): void {
 // Adds author_id for databases created before a comment could be written by
 // an agent. Left NULL on every pre-existing row rather than backfilled, which
 // reads as the human (see Comment.author_id) - true of nearly all of them.
-function migrateCommentsAuthor(db: Database.Database): void {
-  const columns = db.pragma('table_info(comments)') as Array<{ name: string }>;
+function migrateCommentsAuthor(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>;
   if (!columns.some((c) => c.name === 'author_id')) {
     try {
       db.exec('ALTER TABLE comments ADD COLUMN author_id INTEGER REFERENCES authors(id)');
     } catch (e) {
-      // A concurrent process (the Python CLI, or another reconnect) may have
+      // A concurrent process (the CLI, or another reconnect) may have
       // added the column between the check above and this ALTER.
       if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
     }
@@ -672,14 +690,14 @@ function migrateCommentsAuthor(db: Database.Database): void {
 // Adds source_url to comments and comment_replies for databases created before
 // comments could be mirrored from a GitHub PR (`claude-reviewer mirror`). NULL
 // - a comment written here has no source elsewhere.
-function migrateSourceUrl(db: Database.Database): void {
+function migrateSourceUrl(db: DatabaseSync): void {
   for (const table of ['comments', 'comment_replies']) {
-    const columns = db.pragma(`table_info(${table})`) as Array<{ name: string }>;
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
     if (!columns.some((c) => c.name === 'source_url')) {
       try {
         db.exec(`ALTER TABLE ${table} ADD COLUMN source_url TEXT`);
       } catch (e) {
-        // A concurrent process (the Python CLI, or another reconnect) may have
+        // A concurrent process (the CLI, or another reconnect) may have
         // added the column between the check above and this ALTER.
         if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
       }
@@ -690,14 +708,14 @@ function migrateSourceUrl(db: Database.Database): void {
 
 // Adds edited_at to comments and comment_replies for databases created before
 // their text could be changed after posting. NULL - never edited.
-function migrateEditedAt(db: Database.Database): void {
+function migrateEditedAt(db: DatabaseSync): void {
   for (const table of ['comments', 'comment_replies']) {
-    const columns = db.pragma(`table_info(${table})`) as Array<{ name: string }>;
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
     if (!columns.some((c) => c.name === 'edited_at')) {
       try {
         db.exec(`ALTER TABLE ${table} ADD COLUMN edited_at TIMESTAMP`);
       } catch (e) {
-        // A concurrent process (the Python CLI, or another reconnect) may have
+        // A concurrent process (the CLI, or another reconnect) may have
         // added the column between the check above and this ALTER.
         if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
       }
@@ -708,13 +726,13 @@ function migrateEditedAt(db: Database.Database): void {
 
 // Adds status for databases created before comment relocation existed.
 // DEFAULT 'active' is correct for every pre-existing row.
-function migrateCommentsStatus(db: Database.Database): void {
-  const columns = db.pragma('table_info(comments)') as Array<{ name: string }>;
+function migrateCommentsStatus(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>;
   if (!columns.some((c) => c.name === 'status')) {
     try {
       db.exec("ALTER TABLE comments ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
     } catch (e) {
-      // A concurrent process (the Python CLI, or another reconnect) may have
+      // A concurrent process (the CLI, or another reconnect) may have
       // added the column between the check above and this ALTER.
       if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
     }
@@ -725,15 +743,15 @@ function migrateCommentsStatus(db: Database.Database): void {
 // Adds the opposite-side range for databases created before cross-side
 // (deleted+added adjacent pair) comments existed. NULL on every pre-existing
 // row - every pre-existing comment is, in fact, single-sided.
-function migrateCommentsPairedRange(db: Database.Database): void {
-  const columns = db.pragma('table_info(comments)') as Array<{ name: string }>;
+function migrateCommentsPairedRange(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>;
   const existing = new Set(columns.map((c) => c.name));
   for (const column of ['paired_line_number', 'paired_end_line_number']) {
     if (!existing.has(column)) {
       try {
         db.exec(`ALTER TABLE comments ADD COLUMN ${column} INTEGER`);
       } catch (e) {
-        // A concurrent process (the Python CLI, or another reconnect) may have
+        // A concurrent process (the CLI, or another reconnect) may have
         // added the column between the check above and this ALTER.
         if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
       }
@@ -745,13 +763,13 @@ function migrateCommentsPairedRange(db: Database.Database): void {
 // Adds resolution_mode for databases created before per-comment resolution
 // mode existed. DEFAULT 'fix' matches the implicit behavior every
 // pre-existing comment already got: Claude just implemented it.
-function migrateCommentsResolutionMode(db: Database.Database): void {
-  const columns = db.pragma('table_info(comments)') as Array<{ name: string }>;
+function migrateCommentsResolutionMode(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>;
   if (!columns.some((c) => c.name === 'resolution_mode')) {
     try {
       db.exec("ALTER TABLE comments ADD COLUMN resolution_mode TEXT NOT NULL DEFAULT 'fix'");
     } catch (e) {
-      // A concurrent process (the Python CLI, or another reconnect) may have
+      // A concurrent process (the CLI, or another reconnect) may have
       // added the column between the check above and this ALTER.
       if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
     }
@@ -792,7 +810,7 @@ export function createPR(
     VALUES (?, 1, ?, ?)
   `);
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     const result = insertPR.run(
       uuid,
       repoPath,
@@ -805,8 +823,6 @@ export function createPR(
     );
     insertDiff.run(result.lastInsertRowid, diff, headCommit);
   });
-
-  transaction();
   checkpoint();
   return uuid;
 }
@@ -856,7 +872,7 @@ export function listPRs(
   query += ' ORDER BY updated_at DESC LIMIT ?';
   params.push(limit);
 
-  return db.prepare(query).all(...params) as PullRequest[];
+  return db.prepare(query).all(...params) as unknown as PullRequest[];
 }
 
 // Unresolved comment count per PR id, for the list page - one query for the
@@ -892,7 +908,7 @@ export function listOpenPRs(repoPath: string): PullRequest[] {
       PullRequestStatus.Pending,
       PullRequestStatus.Approved,
       PullRequestStatus.ChangesRequested,
-    ) as PullRequest[];
+    ) as unknown as PullRequest[];
 }
 
 // Point a PR at a new base branch - used when the PR it was stacked on is
@@ -945,7 +961,7 @@ export function updatePRMetadata(uuid: string, update: PRMetadataUpdate): boolea
     SET ${columns.map((column) => `${column} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP
     WHERE uuid = ?
   `)
-    .run(...columns.map((column) => update[column]), uuid);
+    .run(...columns.map((column) => update[column] ?? null), uuid);
   checkpoint();
   return result.changes > 0;
 }
@@ -1025,7 +1041,7 @@ export function updatePRDiff(
 
   const newRevision = (maxRev?.max_rev || 0) + 1;
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     db.prepare(`
       INSERT INTO diff_snapshots (pr_id, revision, diff_content, head_commit)
       VALUES (?, ?, ?, ?)
@@ -1037,8 +1053,6 @@ export function updatePRDiff(
       WHERE id = ?
     `).run(headCommit, baseCommit, pr.id);
   });
-
-  transaction();
   checkpoint();
   return { revision: newRevision, oldBaseCommit: pr.base_commit, oldHeadCommit: pr.head_commit };
 }
@@ -1091,7 +1105,7 @@ export function addComment(
     | undefined;
   if (!pr) throw new Error(`PR ${prUuid} not found`);
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     db.prepare(`
       INSERT INTO comments (
         uuid, pr_id, file_path, line_number, end_line_number, commit_sha, target_type, line_type,
@@ -1124,8 +1138,6 @@ export function addComment(
 
     db.prepare('UPDATE pull_requests SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(pr.id);
   });
-
-  transaction();
   checkpoint();
   return commentUuid;
 }
@@ -1156,7 +1168,7 @@ export function getComments(
 
   query += ' ORDER BY c.file_path, c.line_number';
 
-  return db.prepare(query).all(...params) as Comment[];
+  return db.prepare(query).all(...params) as unknown as Comment[];
 }
 
 export function resolveComment(commentUuid: string, resolved: boolean = true): boolean {
@@ -1203,7 +1215,7 @@ export function applyCommentRelocations(relocations: CommentRelocationUpdate[]):
   if (relocations.length === 0) return;
   const db = getDatabase();
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     for (const r of relocations) {
       db.prepare(`
         UPDATE comments
@@ -1222,8 +1234,6 @@ export function applyCommentRelocations(relocations: CommentRelocationUpdate[]):
       );
     }
   });
-
-  transaction();
   checkpoint();
 }
 
@@ -1240,7 +1250,7 @@ export function upsertCommitRelocation(prUuid: string, oldSha: string, newSha: s
     | undefined;
   if (!pr) throw new Error(`PR ${prUuid} not found`);
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     db.prepare(`
       UPDATE commit_relocations SET new_sha = ? WHERE pr_id = ? AND new_sha = ?
     `).run(newSha, pr.id, oldSha);
@@ -1251,8 +1261,6 @@ export function upsertCommitRelocation(prUuid: string, oldSha: string, newSha: s
       ON CONFLICT(pr_id, old_sha) DO UPDATE SET new_sha = excluded.new_sha
     `).run(pr.id, oldSha, newSha);
   });
-
-  transaction();
   checkpoint();
 }
 
@@ -1296,7 +1304,7 @@ export function submitReview(
       ? PullRequestStatus.Approved
       : PullRequestStatus.ChangesRequested;
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     db.prepare(`
       INSERT INTO reviews (pr_id, action, summary)
       VALUES (?, ?, ?)
@@ -1308,8 +1316,6 @@ export function submitReview(
       WHERE id = ?
     `).run(newStatus, pr.id);
   });
-
-  transaction();
   checkpoint();
   return true;
 }
@@ -1326,7 +1332,7 @@ export function getReviews(prUuid: string): Review[] {
     .prepare(`
     SELECT * FROM reviews WHERE pr_id = ? ORDER BY created_at DESC
   `)
-    .all(pr.id) as Review[];
+    .all(pr.id) as unknown as Review[];
 }
 
 // =============================================================================
@@ -1350,7 +1356,7 @@ export function setReviewedFile(
     | undefined;
   if (!pr) throw new Error(`PR ${prUuid} not found`);
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     db.prepare(
       'DELETE FROM reviewed_files WHERE pr_id = ? AND file_path = ? AND commit_sha IS ?',
     ).run(pr.id, filePath, commitSha);
@@ -1358,8 +1364,6 @@ export function setReviewedFile(
       'INSERT INTO reviewed_files (pr_id, file_path, commit_sha, content_hash) VALUES (?, ?, ?, ?)',
     ).run(pr.id, filePath, commitSha, contentHash);
   });
-
-  transaction();
   checkpoint();
 }
 
@@ -1395,7 +1399,7 @@ export function unsetReviewedFilesForCommit(prUuid: string, commitSha: string): 
     .prepare('DELETE FROM reviewed_files WHERE pr_id = ? AND commit_sha = ?')
     .run(pr.id, commitSha);
   checkpoint();
-  return result.changes;
+  return Number(result.changes);
 }
 
 export function getReviewedFiles(prUuid: string): ReviewedFile[] {
@@ -1405,7 +1409,9 @@ export function getReviewedFiles(prUuid: string): ReviewedFile[] {
     | undefined;
   if (!pr) return [];
 
-  return db.prepare('SELECT * FROM reviewed_files WHERE pr_id = ?').all(pr.id) as ReviewedFile[];
+  return db
+    .prepare('SELECT * FROM reviewed_files WHERE pr_id = ?')
+    .all(pr.id) as unknown as ReviewedFile[];
 }
 
 // Re-points every per-commit mark at the SHA its commit was rewritten to by
@@ -1451,7 +1457,7 @@ export function relocateReviewedFiles(prUuid: string, matched: Map<string, strin
   >[];
   if (rows.length === 0) return 0;
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     const del = db.prepare(
       'DELETE FROM reviewed_files WHERE pr_id = ? AND file_path = ? AND commit_sha = ?',
     );
@@ -1468,14 +1474,12 @@ export function relocateReviewedFiles(prUuid: string, matched: Map<string, strin
       ins.run(
         pr.id,
         row.file_path,
-        newShaByOldSha.get(row.commit_sha as string),
+        newShaByOldSha.get(row.commit_sha as string)!,
         row.content_hash,
         row.marked_at,
       );
     }
   });
-
-  transaction();
   checkpoint();
   return rows.length;
 }
@@ -1530,7 +1534,7 @@ export function getReviewedCommitMessages(prUuid: string): ReviewedCommitMessage
 
   return db
     .prepare('SELECT * FROM reviewed_commit_messages WHERE pr_id = ?')
-    .all(pr.id) as ReviewedCommitMessage[];
+    .all(pr.id) as unknown as ReviewedCommitMessage[];
 }
 
 // The reviewed_commit_messages counterpart of relocateReviewedFiles - same
@@ -1564,7 +1568,7 @@ export function relocateReviewedCommitMessages(
   >[];
   if (rows.length === 0) return 0;
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     const del = db.prepare(
       'DELETE FROM reviewed_commit_messages WHERE pr_id = ? AND commit_sha = ?',
     );
@@ -1576,11 +1580,9 @@ export function relocateReviewedCommitMessages(
        VALUES (?, ?, ?, ?)`,
     );
     for (const row of rows) {
-      ins.run(pr.id, newShaByOldSha.get(row.commit_sha), row.content_hash, row.marked_at);
+      ins.run(pr.id, newShaByOldSha.get(row.commit_sha)!, row.content_hash, row.marked_at);
     }
   });
-
-  transaction();
   checkpoint();
   return rows.length;
 }
@@ -1610,7 +1612,7 @@ export function addReply(
     | undefined;
   if (!comment) throw new Error(`Comment ${commentUuid} not found`);
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     db.prepare(`
       INSERT INTO comment_replies (uuid, comment_id, author_id, content, source_url)
       VALUES (?, ?, ?, ?, ?)
@@ -1620,8 +1622,6 @@ export function addReply(
       comment.pr_id,
     );
   });
-
-  transaction();
   checkpoint();
   return replyUuid;
 }
@@ -1652,7 +1652,7 @@ export function getReplies(commentUuid: string): CommentReply[] {
 
   return db
     .prepare(`${REPLY_SELECT} WHERE cr.comment_id = ? ORDER BY cr.created_at`)
-    .all(comment.id) as CommentReply[];
+    .all(comment.id) as unknown as CommentReply[];
 }
 
 export function getReplyByUuid(replyUuid: string): CommentReply | null {
@@ -1778,7 +1778,7 @@ export function createRepoConversation(
   ).id;
   const db = getDatabase();
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     // Create conversation
     db.prepare(`
       INSERT INTO repo_conversations
@@ -1807,8 +1807,6 @@ export function createRepoConversation(
       VALUES (?, ?, ?, ?)
     `).run(messageUuid, conv.id, authorId, content);
   });
-
-  transaction();
   checkpoint();
   return conversationUuid;
 }
@@ -1846,7 +1844,7 @@ export function listRepoConversations(
   query += ' ORDER BY updated_at DESC LIMIT ?';
   params.push(limit);
 
-  const conversations = db.prepare(query).all(...params) as RepoConversation[];
+  const conversations = db.prepare(query).all(...params) as unknown as RepoConversation[];
 
   return conversations.map((conv) => {
     const messages = db
@@ -1857,7 +1855,7 @@ export function listRepoConversations(
       WHERE rcm.conversation_id = ?
       ORDER BY rcm.created_at ASC
     `)
-      .all(conv.id) as RepoConversationMessage[];
+      .all(conv.id) as unknown as RepoConversationMessage[];
 
     return {
       conversation: conv,
@@ -1882,7 +1880,7 @@ export function getRepoConversationWithMessages(uuid: string): RepoConversationW
     WHERE rcm.conversation_id = ?
     ORDER BY rcm.created_at ASC
   `)
-    .all(conv.id) as RepoConversationMessage[];
+    .all(conv.id) as unknown as RepoConversationMessage[];
 
   return {
     conversation: conv,
@@ -1909,7 +1907,7 @@ export function addRepoConversationMessage(
     .get(conversationUuid) as { id: number } | undefined;
   if (!conv) throw new Error(`Conversation ${conversationUuid} not found`);
 
-  const transaction = db.transaction(() => {
+  runTransaction(db, () => {
     db.prepare(`
       INSERT INTO repo_conversation_messages (uuid, conversation_id, author_id, content)
       VALUES (?, ?, ?, ?)
@@ -1919,8 +1917,6 @@ export function addRepoConversationMessage(
       UPDATE repo_conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?
     `).run(conv.id);
   });
-
-  transaction();
   checkpoint();
   return messageUuid;
 }
@@ -2003,7 +1999,7 @@ export function setSetting(key: string, value: string): void {
 
 export function listAuthors(): Author[] {
   const db = getDatabase();
-  return db.prepare('SELECT * FROM authors ORDER BY kind, name').all() as Author[];
+  return db.prepare('SELECT * FROM authors ORDER BY kind, name').all() as unknown as Author[];
 }
 
 export function getAuthorById(id: number): Author | null {
