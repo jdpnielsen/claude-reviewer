@@ -1587,7 +1587,13 @@ textarea {
 
 .comment-content {
   margin-bottom: 0.5rem;
-  white-space: pre-wrap;
+}
+
+/* Comment prose is markdown now (MarkdownContent), so a paragraph break is
+   a margin, not a preserved newline - tighter than a document's. */
+.comment-content p,
+.reply-content p {
+  margin-bottom: 0.5rem;
 }
 
 .suggestion-block {
@@ -1679,7 +1685,25 @@ textarea {
   color: #c9d1d9;
   word-wrap: break-word;
   overflow-wrap: break-word;
-  white-space: pre-wrap;
+}
+
+/* Keep a reply's first paragraph on the author's line ("claude: Agreed...")
+   as it was before replies rendered markdown. */
+.reply-content,
+.reply-content > p:first-child {
+  display: inline;
+}
+
+.reply-content > p:first-child + * {
+  margin-top: 0.5rem;
+}
+
+a.reply-author {
+  text-decoration: none;
+}
+
+a.reply-author:hover {
+  text-decoration: underline;
 }
 
 .inline-comment-toggle {
@@ -1780,6 +1804,10 @@ textarea {
   color: #3fb950;
 }
 
+.thread-file-review-summary.comment {
+  color: #8b949e;
+}
+
 .thread-resolved-badge {
   display: flex;
   align-items: center;
@@ -1825,6 +1853,18 @@ textarea {
 
 .comment-author {
   margin-bottom: 0.5rem;
+}
+
+/* A comment mirrored from GitHub (`claude-reviewer mirror`) - neutral, not
+   the agent green, and a link to the original. */
+.author-badge-github {
+  background: rgba(139, 148, 158, 0.15);
+  color: #c9d1d9;
+  text-decoration: none;
+}
+
+a.author-badge-github:hover {
+  background: rgba(139, 148, 158, 0.3);
 }
 
 div.resolution-mode-badge {
