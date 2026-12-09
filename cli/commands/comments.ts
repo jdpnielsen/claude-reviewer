@@ -232,10 +232,25 @@ function refuseUnlessAgentsOwn(item: ThreadItem, verb: string, force: boolean): 
   }
 }
 
-function comments(prId: string, options: { format: string; unresolved?: boolean }): void {
+interface CommentsOptions {
+  format: string;
+  unresolved?: boolean;
+  awaitingAgent?: boolean;
+  awaitingHuman?: boolean;
+}
+
+/** Whether an agent wrote the thread's last message: its last reply, or the comment itself. */
+function lastMessageByAgent({ comment, replies }: { comment: Comment; replies: CommentReply[] }) {
+  return (replies.at(-1) ?? comment).author_kind === AuthorKind.Agent;
+}
+
+function comments(prId: string, options: CommentsOptions): void {
   const pr = requirePR(prId);
   const reviews = getReviews(prId);
-  const threads = getCommentsWithReplies(prId, Boolean(options.unresolved));
+  const awaiting = options.awaitingAgent || options.awaitingHuman;
+  const threads = getCommentsWithReplies(prId, Boolean(options.unresolved || awaiting)).filter(
+    (thread) => !awaiting || lastMessageByAgent(thread) === Boolean(options.awaitingHuman),
+  );
   // Without the repo, comments are listed without autosquash preview labels.
   const commits = prCommitsOrNull(pr);
 
@@ -481,9 +496,14 @@ export function register(program: Command): void {
     .argument('<pr_id>')
     .addOption(new Option('-f, --format <format>').choices(['text', 'json']).default('text'))
     .option('-u, --unresolved', 'Show only unresolved comments')
-    .action((prId: string, options: { format: string; unresolved?: boolean }) =>
-      comments(prId, options),
-    );
+    .addOption(
+      new Option(
+        '--awaiting-agent',
+        'Show only unresolved threads whose last message is not by an agent',
+      ).conflicts('awaitingHuman'),
+    )
+    .option('--awaiting-human', 'Show only unresolved threads whose last message is by an agent')
+    .action((prId: string, options: CommentsOptions) => comments(prId, options));
 
   program
     .command('reply')

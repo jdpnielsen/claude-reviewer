@@ -485,3 +485,42 @@ describe('orphaned threads', () => {
     expect(unresolved).not.toContain('Settled already');
   });
 });
+
+describe('comments --awaiting-agent and --awaiting-human', () => {
+  /** A PR with one unresolved thread in each state, and one resolved thread. */
+  function seedThreads(): string {
+    const pr = nowherePR();
+    seedComment(pr, { author: 'me', content: 'Human comment, no reply' });
+    seedReply(seedComment(pr, { author: 'me', content: 'Agent replied' }), 'done', 'claude');
+    const answered = seedComment(pr, { author: 'me', content: 'Human answered agent' });
+    seedReply(answered, 'done', 'claude');
+    seedReply(answered, 'not quite', 'me');
+    seedComment(pr, { author: 'claude', content: 'Agent comment, no reply' });
+    resolveComment(seedComment(pr, { author: 'me', content: 'Resolved human comment' }));
+    return pr;
+  }
+
+  test('--awaiting-agent lists unresolved threads whose last message is not by an agent', async () => {
+    const result = await runCli(['comments', seedThreads(), '--awaiting-agent']);
+
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('Human comment, no reply');
+    expect(result.output).toContain('Human answered agent');
+    expect(result.output).not.toContain('Agent replied');
+    expect(result.output).not.toContain('Agent comment, no reply');
+    expect(result.output).not.toContain('Resolved human comment');
+  });
+
+  test('--awaiting-human lists unresolved threads whose last message is by an agent', async () => {
+    const result = await runCli(['comments', seedThreads(), '--awaiting-human', '-f', 'json']);
+
+    const contents = JSON.parse(result.output).comments.map((c: { text: string }) => c.text);
+    expect(contents.sort()).toEqual(['Agent comment, no reply', 'Agent replied']);
+  });
+
+  test('rejects --awaiting-agent with --awaiting-human', async () => {
+    const result = await runCli(['comments', nowherePR(), '--awaiting-agent', '--awaiting-human']);
+
+    expect(result.code).not.toBe(0);
+  });
+});
