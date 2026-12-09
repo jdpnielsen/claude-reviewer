@@ -1564,6 +1564,22 @@ export function addReply(commentUuid: string, content: string): string {
   return replyUuid;
 }
 
+export function updateReplyContent(replyUuid: string, content: string): boolean {
+  const db = getDatabase();
+  const result = db
+    .prepare('UPDATE comment_replies SET content = ?, edited_at = CURRENT_TIMESTAMP WHERE uuid = ?')
+    .run(content, replyUuid);
+  checkpoint();
+  return result.changes > 0;
+}
+
+export function deleteReply(replyUuid: string): boolean {
+  const db = getDatabase();
+  const result = db.prepare('DELETE FROM comment_replies WHERE uuid = ?').run(replyUuid);
+  checkpoint();
+  return result.changes > 0;
+}
+
 export function getReplies(commentUuid: string): CommentReply[] {
   const db = getDatabase();
 

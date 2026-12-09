@@ -109,6 +109,7 @@ interface FileDiffCardProps {
   insertReplySuggestion: (comment: Comment) => void;
   resolveComment: (commentUuid: string, resolved: boolean) => void;
   deleteComment: (commentUuid: string, replyCount: number) => void;
+  deleteReply: (commentUuid: string, replyUuid: string) => void;
 }
 
 export default function FileDiffCard({
@@ -157,6 +158,7 @@ export default function FileDiffCard({
   insertReplySuggestion,
   resolveComment,
   deleteComment,
+  deleteReply,
 }: FileDiffCardProps) {
   const diffLines = parseFileDiff(diff, file.path);
   const diffMeta = parseFileDiffMeta(diff, file.path);
@@ -294,6 +296,7 @@ export default function FileDiffCard({
                   editComment={editComment}
                   resolveComment={resolveComment}
                   deleteComment={deleteComment}
+                  deleteReply={deleteReply}
                   replyingTo={replyingTo}
                   setReplyingTo={setReplyingTo}
                   replyContent={replyContent}
@@ -694,6 +697,7 @@ export default function FileDiffCard({
                           editComment={editComment}
                           resolveComment={resolveComment}
                           deleteComment={deleteComment}
+                          deleteReply={deleteReply}
                           replyingTo={replyingTo}
                           setReplyingTo={setReplyingTo}
                           replyContent={replyContent}
@@ -737,6 +741,7 @@ export default function FileDiffCard({
                               editComment={editComment}
                               resolveComment={resolveComment}
                               deleteComment={deleteComment}
+                              deleteReply={deleteReply}
                               replyingTo={replyingTo}
                               setReplyingTo={setReplyingTo}
                               replyContent={replyContent}

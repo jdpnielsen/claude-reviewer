@@ -30,6 +30,7 @@ interface ThreadRowProps {
   editComment: () => void;
   resolveComment: (commentUuid: string, resolved: boolean) => void;
   deleteComment: (commentUuid: string, replyCount: number) => void;
+  deleteReply: (commentUuid: string, replyUuid: string) => void;
   replyingTo: string | null;
   setReplyingTo: Dispatch<SetStateAction<string | null>>;
   replyContent: string;

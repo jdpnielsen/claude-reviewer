@@ -20,6 +20,7 @@ export interface CommentThreadProps {
   editComment: () => void;
   resolveComment: (commentUuid: string, resolved: boolean) => void;
   deleteComment: (commentUuid: string, replyCount: number) => void;
+  deleteReply: (commentUuid: string, replyUuid: string) => void;
   replyingTo: string | null;
   setReplyingTo: Dispatch<SetStateAction<string | null>>;
   replyContent: string;
@@ -37,6 +38,35 @@ function SuggestionBlock({ lines, filePath }: { lines: string[]; filePath: strin
   );
 }
 
+// Edits a comment's or a reply's text in place.
+function EditForm({
+  editing,
+  setEditing,
+  save,
+}: {
+  editing: EditingComment;
+  setEditing: Dispatch<SetStateAction<EditingComment | null>>;
+  save: () => void;
+}) {
+  return (
+    <div className="edit-comment-form">
+      <textarea
+        ref={(el) => el?.focus()}
+        value={editing.content}
+        onChange={(e) => setEditing({ ...editing, content: e.target.value })}
+        onKeyDown={submitOnModEnter(save)}
+        rows={3}
+      />
+      <div className="comment-actions">
+        <button onClick={save}>Save</button>
+        <button className="cancel" onClick={() => setEditing(null)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function CommentThread({
   item: { comment: c, replies },
   editingComment,
@@ -44,6 +74,7 @@ export default function CommentThread({
   editComment,
   resolveComment,
   deleteComment,
+  deleteReply,
   replyingTo,
   setReplyingTo,
   replyContent,
@@ -67,26 +98,7 @@ export default function CommentThread({
   return (
     <div className={`inline-comment ${c.resolved ? 'resolved' : ''}`}>
       {editingComment?.uuid === c.uuid ? (
-        <div className="edit-comment-form">
-          <textarea
-            ref={(el) => el?.focus()}
-            value={editingComment.content}
-            onChange={(e) =>
-              setEditingComment({
-                ...editingComment,
-                content: e.target.value,
-              })
-            }
-            onKeyDown={submitOnModEnter(editComment)}
-            rows={3}
-          />
-          <div className="comment-actions">
-            <button onClick={editComment}>Save</button>
-            <button className="cancel" onClick={() => setEditingComment(null)}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        <EditForm editing={editingComment} setEditing={setEditingComment} save={editComment} />
       ) : (
         <>
           {(c.author_kind === AuthorKind.Agent || isMirroredAuthor(c.author)) && (
@@ -162,16 +174,56 @@ export default function CommentThread({
                     <span className="reply-author">{r.author}:</span>
                   )}
                   {r.edited_at && <EditedMark at={r.edited_at} />}
-                  {/* A reply can carry a suggestion too - usually a revised
-                      take on one earlier in the thread. */}
-                  {parseComment(r.content).map((segment, i) =>
-                    segment.type === 'prose' ? (
-                      <MarkdownContent key={i} className="reply-content" githubRefs>
-                        {segment.text}
-                      </MarkdownContent>
-                    ) : (
-                      <SuggestionBlock key={i} lines={segment.lines} filePath={c.file_path} />
-                    ),
+                  {editingComment?.uuid === r.uuid ? (
+                    <EditForm
+                      editing={editingComment}
+                      setEditing={setEditingComment}
+                      save={editComment}
+                    />
+                  ) : (
+                    <>
+                      {/* A reply can carry a suggestion too - usually a
+                          revised take on one earlier in the thread. */}
+                      {parseComment(r.content).map((segment, i) =>
+                        segment.type === 'prose' ? (
+                          <MarkdownContent key={i} className="reply-content" githubRefs>
+                            {segment.text}
+                          </MarkdownContent>
+                        ) : (
+                          <SuggestionBlock key={i} lines={segment.lines} filePath={c.file_path} />
+                        ),
+                      )}
+                      {/* An optimistic reply's temporary id means nothing to
+                          the server yet. */}
+                      {!r.uuid.startsWith('temp-') && (
+                        <div className="reply-buttons">
+                          {/* Only your own words: rewriting an agent's reply
+                              would put words in its mouth, and a mirrored
+                              one is edited on GitHub. Deleting any reply is
+                              fine - it's your review. */}
+                          {r.author_kind === AuthorKind.Human && !r.source_url && (
+                            <button
+                              className="edit-btn"
+                              onClick={() =>
+                                setEditingComment({
+                                  uuid: r.uuid,
+                                  content: r.content,
+                                  replyOf: c.uuid,
+                                })
+                              }
+                            >
+                              Edit
+                            </button>
+                          )}
+                          <button
+                            className="delete-btn"
+                            onClick={() => deleteReply(c.uuid, r.uuid)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               ))}

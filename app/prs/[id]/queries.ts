@@ -180,6 +180,98 @@ export function useEditCommentMutation(id: string) {
   });
 }
 
+// Rewrite one comment's replies in the cached comments.
+function updateReplies(
+  queryClient: QueryClient,
+  id: string,
+  commentUuid: string,
+  updater: (replies: CommentReply[]) => CommentReply[],
+) {
+  updateComments(queryClient, id, (comments) =>
+    comments.map((c) =>
+      c.comment.uuid === commentUuid ? { ...c, replies: updater(c.replies) } : c,
+    ),
+  );
+}
+
+interface EditReplyParams {
+  commentUuid: string;
+  uuid: string;
+  content: string;
+}
+
+export function useEditReplyMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: EditReplyParams) =>
+      apiClient.patch(`/api/prs/${id}/comments`, {
+        replyUuid: params.uuid,
+        content: params.content,
+      }),
+    onMutate: async (params) => {
+      // An in-flight poll would land the old text over the edit.
+      await queryClient.cancelQueries({ queryKey: prCommentsQueryKey(id) });
+      let original: CommentReply | undefined;
+      updateReplies(queryClient, id, params.commentUuid, (replies) =>
+        replies.map((r) => {
+          if (r.uuid !== params.uuid) return r;
+          original = r;
+          return { ...r, content: params.content };
+        }),
+      );
+      return { original };
+    },
+    onError: (_err, params, context) => {
+      alert('Error updating reply');
+      const original = context?.original;
+      if (original) {
+        updateReplies(queryClient, id, params.commentUuid, (replies) =>
+          replies.map((r) => (r.uuid === params.uuid ? original : r)),
+        );
+      }
+    },
+    // Refetch for edited_at, which only the server stamps.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
+  });
+}
+
+interface DeleteReplyParams {
+  commentUuid: string;
+  uuid: string;
+}
+
+export function useDeleteReplyMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: DeleteReplyParams) =>
+      apiClient.delete(`/api/prs/${id}/comments${buildQuery({ replyUuid: params.uuid })}`),
+    onMutate: async (params) => {
+      // See useDeleteCommentMutation: an in-flight poll would bring it back.
+      await queryClient.cancelQueries({ queryKey: prCommentsQueryKey(id) });
+      let original: { reply: CommentReply; index: number } | undefined;
+      updateReplies(queryClient, id, params.commentUuid, (replies) => {
+        const index = replies.findIndex((r) => r.uuid === params.uuid);
+        if (index === -1) return replies;
+        original = { reply: replies[index], index };
+        return replies.filter((_, i) => i !== index);
+      });
+      return { original };
+    },
+    onError: (_err, params, context) => {
+      alert('Error deleting reply');
+      const original = context?.original;
+      if (original) {
+        updateReplies(queryClient, id, params.commentUuid, (replies) => [
+          ...replies.slice(0, original.index),
+          original.reply,
+          ...replies.slice(original.index),
+        ]);
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
+  });
+}
+
 interface AddReplyParams {
   commentUuid: string;
   content: string;

@@ -1658,6 +1658,24 @@ textarea {
   font-size: 0.9rem;
 }
 
+/* A reply's Edit/Delete - shown on hover or keyboard focus, so a long thread
+   isn't a column of buttons. */
+.reply-buttons {
+  display: none;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+.comment-reply:hover .reply-buttons,
+.comment-reply:focus-within .reply-buttons {
+  display: flex;
+}
+
+.reply-buttons .delete-btn {
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+}
+
 .reply-claude {
   background: rgba(35, 134, 54, 0.15);
   border-left: 3px solid #3fb950;

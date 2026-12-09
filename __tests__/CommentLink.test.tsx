@@ -81,6 +81,7 @@ describe('CollapsibleCommentThread as a link target', () => {
           editComment={noop}
           resolveComment={noop}
           deleteComment={noop}
+          deleteReply={noop}
           replyingTo={null}
           setReplyingTo={noop}
           replyContent=""
