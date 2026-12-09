@@ -184,7 +184,7 @@ on GitHub works too. The PR page's **Close** menu does the same as
 | `claude-reviewer create -t "Title"` | Create a new PR for the current branch; stacks it on an open PR when the branch was cut from that PR's branch |
 | `claude-reviewer list` | List all PRs, nesting stacked PRs under their parent |
 | `claude-reviewer status <id>` | Check PR status (pending/approved/changes_requested) |
-| `claude-reviewer comments <id>` | Get inline comments with file:line references; renders/reports a suggested change if present; tags non-default resolution modes, orphaned threads, and comments made in the web UI's autosquash preview; a review summary appears here too, as an "approved" or "changes requested" comment |
+| `claude-reviewer comments <id> [--unresolved \| --awaiting-agent \| --awaiting-human]` | Get inline comments with file:line references; `--awaiting-agent` lists only unresolved threads whose last message is not by an agent, `--awaiting-human` those whose last message is; renders/reports a suggested change if present; tags non-default resolution modes, orphaned threads, and comments made in the web UI's autosquash preview; a review summary appears here too, as an "approved" or "changes requested" comment |
 | `claude-reviewer show <id>` | Show detailed PR information, including its stack and any PR that needs restacking |
 | `claude-reviewer comment <id> "text" (-l file:line[-end] [--old] [-c sha] \| --commit-message sha)` | Leave a review comment on a diff line/range or a commit message, marked in the web UI as an AI review |
 | `claude-reviewer move <id> <comment-uuid> -l file:line[-end] [--old] [-c sha]` | Re-anchor a comment `update` couldn't follow to where its code is now |

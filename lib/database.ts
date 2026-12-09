@@ -1651,7 +1651,7 @@ export function getReplies(commentUuid: string): CommentReply[] {
   if (!comment) return [];
 
   return db
-    .prepare(`${REPLY_SELECT} WHERE cr.comment_id = ? ORDER BY cr.created_at`)
+    .prepare(`${REPLY_SELECT} WHERE cr.comment_id = ? ORDER BY cr.created_at, cr.id`)
     .all(comment.id) as unknown as CommentReply[];
 }
 

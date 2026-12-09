@@ -73,6 +73,8 @@ claude-reviewer watch a1b2c3d4
 # 4. Read every comment, including ones `watch` already printed
 claude-reviewer comments a1b2c3d4 --unresolved
 # a comment may include a suggested change - see below
+# on later rounds, --awaiting-agent skips the threads where your reply is
+# the last message and the reviewer hasn't answered yet
 
 # 5. Make the fixes, run the fast checks, commit them
 git add -A && git commit -m "Address review feedback"
@@ -195,7 +197,7 @@ claude-reviewer comments a1b2c3d4 -f json           # machine-readable, for scri
 | `list [-s status] [--all]` | List PRs (current repo only unless `--all`), with stacked PRs nested under their parent. |
 | `status <id>` | `pending` / `approved` / `changes_requested` / `merged` / `closed`. |
 | `show <id>` | Full PR detail + diff preview, plus the PR's stack if it's in one - flagging any PR that `needs restack`. |
-| `comments <id> [--unresolved] [-f json]` | Inline comments as `file:line` + text; renders/reports a suggested change if present; tags non-default resolution modes (`[discuss]`/`[fix-if-agreed]`) agent-written comments (`[by claude]`), ones `update` couldn't re-anchor (`[orphaned]`), and ones made in the web UI's autosquash preview (`[sha, autosquash preview]`). A review's summary appears here too, tagged "changes requested" or "approved" - `reply` to it like any other comment. |
+| `comments <id> [--unresolved \| --awaiting-agent \| --awaiting-human] [-f json]` | `--awaiting-agent`/`--awaiting-human` list only unresolved threads whose last message (the comment, or its last reply) is not / is by an agent. Inline comments as `file:line` + text; renders/reports a suggested change if present; tags non-default resolution modes (`[discuss]`/`[fix-if-agreed]`) agent-written comments (`[by claude]`), ones `update` couldn't re-anchor (`[orphaned]`), and ones made in the web UI's autosquash preview (`[sha, autosquash preview]`). A review's summary appears here too, tagged "changes requested" or "approved" - `reply` to it like any other comment. |
 | `comment <id> "text" (-l file:line[-end] [--old] [-c sha] \| --commit-message sha) [--mode m] [-a author]` | Leave a review comment on a diff line/range or a commit message, marked in the web UI as an AI review. Anchored like a web UI comment, so `update` relocates it. `--mode` is `fix` (default), `discuss` or `fix-if-agreed`; `-a` defaults to `claude`. |
 | `move <id> <comment-uuid> -l file:line[-end] [--old] [-c sha]` | Re-anchor a line comment where its code is now, for a thread `update` reported it couldn't follow. Validated like `comment`'s `-l`. |
 | `reply <id> <comment-uuid> "text" [-a author]` | Explain what you did about a comment. `-a` defaults to `claude`; use `-a me` to reply as the configured human reviewer instead, or `-a <name>` for any other registered author. |
