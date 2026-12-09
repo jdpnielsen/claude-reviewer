@@ -19,6 +19,9 @@ export function captureAnchor(
   if (fileContent === null) return null;
 
   const lines = fileContent.split('\n');
+  // A file that ends in a newline splits into a final empty string, which is
+  // not a line of the file.
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
   const lineIdx = lineNumber - 1;
   if (lineIdx < 0 || lineIdx >= lines.length) return null;
 

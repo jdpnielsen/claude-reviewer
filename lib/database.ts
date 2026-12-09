@@ -89,6 +89,13 @@ export interface Comment {
 
 // Every comment read goes through this, so author/author_kind are always
 // filled in. LEFT JOIN, not JOIN: author_id is nullable - see Comment.
+const REPLY_SELECT = `
+  SELECT cr.id, cr.uuid, cr.comment_id, cr.author_id, a.name AS author, a.kind AS author_kind,
+         cr.content, cr.source_url, cr.edited_at, cr.created_at
+  FROM comment_replies cr
+  JOIN authors a ON a.id = cr.author_id
+`;
+
 const COMMENT_SELECT = `
   SELECT c.*, a.name AS author, COALESCE(a.kind, '${AuthorKind.Human}') AS author_kind
   FROM comments c
@@ -807,13 +814,13 @@ export function createPR(
 export function getPRByUuid(uuid: string): PullRequest | null {
   const db = getDatabase();
   const row = db.prepare('SELECT * FROM pull_requests WHERE uuid = ?').get(uuid);
-  return row as PullRequest | null;
+  return (row as PullRequest | undefined) ?? null;
 }
 
 export function getPRById(id: number): PullRequest | null {
   const db = getDatabase();
   const row = db.prepare('SELECT * FROM pull_requests WHERE id = ?').get(id);
-  return row as PullRequest | null;
+  return (row as PullRequest | undefined) ?? null;
 }
 
 export function listPRs(
@@ -908,6 +915,37 @@ export function updatePRDescription(uuid: string, description: string): boolean 
       'UPDATE pull_requests SET description = ?, updated_at = CURRENT_TIMESTAMP WHERE uuid = ?',
     )
     .run(description, uuid);
+  checkpoint();
+  return result.changes > 0;
+}
+
+export interface PRMetadataUpdate {
+  title?: string;
+  description?: string;
+  base_ref?: string;
+  head_ref?: string;
+  repo_path?: string;
+}
+
+/**
+ * Update the fields of `update` that are set, leaving the others unchanged.
+ * An empty string is a value: `description: ''` clears the description.
+ * Changes only the pull_requests row; after changing base_ref, head_ref or
+ * repo_path, call updatePRDiff() to re-diff the PR.
+ */
+export function updatePRMetadata(uuid: string, update: PRMetadataUpdate): boolean {
+  const columns = (['title', 'description', 'base_ref', 'head_ref', 'repo_path'] as const).filter(
+    (column) => update[column] !== undefined,
+  );
+  if (columns.length === 0) return false;
+  const db = getDatabase();
+  const result = db
+    .prepare(`
+    UPDATE pull_requests
+    SET ${columns.map((column) => `${column} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP
+    WHERE uuid = ?
+  `)
+    .run(...columns.map((column) => update[column]), uuid);
   checkpoint();
   return result.changes > 0;
 }
@@ -1015,6 +1053,15 @@ export interface CommentAnchor {
   contextAfter: string;
 }
 
+export interface AddCommentOptions {
+  /** Overrides authorKind's default author. */
+  authorId?: number;
+  /** See Comment.source_url. */
+  sourceUrl?: string | null;
+  /** Orphaned for a mirrored comment whose line is not in this PR's diff. */
+  status?: CommentRelocationStatus;
+}
+
 export function addComment(
   prUuid: string,
   filePath: string,
@@ -1030,11 +1077,12 @@ export function addComment(
   resolutionMode: CommentResolutionMode = CommentResolutionMode.Fix,
   reviewAction: ReviewAction | null = null,
   authorKind: AuthorKind = AuthorKind.Human,
+  options: AddCommentOptions = {},
 ): string {
   // Resolved before getDatabase() - see createRepoConversation for why.
-  const authorId = (
-    authorKind === AuthorKind.Agent ? getDefaultAgentAuthor() : getDefaultHumanAuthor()
-  ).id;
+  const authorId =
+    options.authorId ??
+    (authorKind === AuthorKind.Agent ? getDefaultAgentAuthor() : getDefaultHumanAuthor()).id;
   const db = getDatabase();
   const commentUuid = generateUuid();
 
@@ -1048,9 +1096,10 @@ export function addComment(
       INSERT INTO comments (
         uuid, pr_id, file_path, line_number, end_line_number, commit_sha, target_type, line_type,
         content, anchor_content, anchor_context_before, anchor_context_after,
-        paired_line_number, paired_end_line_number, resolution_mode, review_action, author_id
+        paired_line_number, paired_end_line_number, resolution_mode, review_action, author_id,
+        source_url, status
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       commentUuid,
       pr.id,
@@ -1069,6 +1118,8 @@ export function addComment(
       resolutionMode,
       reviewAction,
       authorId,
+      options.sourceUrl ?? null,
+      options.status ?? CommentRelocationStatus.Active,
     );
 
     db.prepare('UPDATE pull_requests SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(pr.id);
@@ -1538,10 +1589,21 @@ export function relocateReviewedCommitMessages(
 // Comment Reply Operations
 // =============================================================================
 
-export function addReply(commentUuid: string, content: string): string {
+export interface AddReplyOptions {
+  /** Defaults to the default human author. */
+  authorId?: number;
+  /** See Comment.source_url. */
+  sourceUrl?: string | null;
+}
+
+export function addReply(
+  commentUuid: string,
+  content: string,
+  options: AddReplyOptions = {},
+): string {
+  const authorId = options.authorId ?? getDefaultHumanAuthor().id;
   const db = getDatabase();
   const replyUuid = generateUuid();
-  const authorId = getDefaultHumanAuthor().id;
 
   const comment = db.prepare('SELECT id, pr_id FROM comments WHERE uuid = ?').get(commentUuid) as
     | { id: number; pr_id: number }
@@ -1550,9 +1612,9 @@ export function addReply(commentUuid: string, content: string): string {
 
   const transaction = db.transaction(() => {
     db.prepare(`
-      INSERT INTO comment_replies (uuid, comment_id, author_id, content)
-      VALUES (?, ?, ?, ?)
-    `).run(replyUuid, comment.id, authorId, content);
+      INSERT INTO comment_replies (uuid, comment_id, author_id, content, source_url)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(replyUuid, comment.id, authorId, content, options.sourceUrl ?? null);
 
     db.prepare('UPDATE pull_requests SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
       comment.pr_id,
@@ -1589,20 +1651,91 @@ export function getReplies(commentUuid: string): CommentReply[] {
   if (!comment) return [];
 
   return db
-    .prepare(`
-    SELECT cr.id, cr.uuid, cr.comment_id, cr.author_id, a.name AS author, a.kind AS author_kind, cr.content, cr.source_url, cr.edited_at, cr.created_at
-    FROM comment_replies cr
-    JOIN authors a ON a.id = cr.author_id
-    WHERE cr.comment_id = ?
-    ORDER BY cr.created_at
-  `)
+    .prepare(`${REPLY_SELECT} WHERE cr.comment_id = ? ORDER BY cr.created_at`)
     .all(comment.id) as CommentReply[];
+}
+
+export function getReplyByUuid(replyUuid: string): CommentReply | null {
+  const db = getDatabase();
+  const row = db.prepare(`${REPLY_SELECT} WHERE cr.uuid = ?`).get(replyUuid);
+  return (row as CommentReply | undefined) ?? null;
 }
 
 export function getCommentByUuid(commentUuid: string): Comment | null {
   const db = getDatabase();
   const row = db.prepare(`${COMMENT_SELECT} WHERE c.uuid = ?`).get(commentUuid);
-  return row as Comment | null;
+  return (row as Comment | undefined) ?? null;
+}
+
+/** Get a comment by its row id, which is what a reply's comment_id holds. */
+export function getCommentById(commentId: number): Comment | null {
+  const db = getDatabase();
+  const row = db.prepare(`${COMMENT_SELECT} WHERE c.id = ?`).get(commentId);
+  return (row as Comment | undefined) ?? null;
+}
+
+/**
+ * Map each source_url already mirrored into this PR, from comments and replies,
+ * to the UUID of the local comment it belongs to (for a reply, its parent's).
+ * `mirror` uses it to skip what it already copied and to add new replies to
+ * the right thread.
+ */
+export function getMirroredSourceUrls(prUuid: string): Map<string, string> {
+  const db = getDatabase();
+  const rows = db
+    .prepare(`
+    SELECT c.source_url, c.uuid FROM comments c
+    JOIN pull_requests p ON p.id = c.pr_id
+    WHERE p.uuid = ? AND c.source_url IS NOT NULL
+    UNION ALL
+    SELECT cr.source_url, c.uuid FROM comment_replies cr
+    JOIN comments c ON c.id = cr.comment_id
+    JOIN pull_requests p ON p.id = c.pr_id
+    WHERE p.uuid = ? AND cr.source_url IS NOT NULL
+  `)
+    .all(prUuid, prUuid) as Array<{ source_url: string; uuid: string }>;
+  return new Map(rows.map((row) => [row.source_url, row.uuid]));
+}
+
+/**
+ * Re-anchor a line comment by hand, for one relocateComments() could not
+ * follow. Stores a new anchor so later syncs track the new location, and sets
+ * the comment active again. Any old-side pairing is cleared, since it
+ * referred to the old location.
+ */
+export function moveComment(
+  commentUuid: string,
+  filePath: string,
+  lineNumber: number,
+  endLineNumber: number,
+  lineType: LineType,
+  commitSha: string | null,
+  anchor: CommentAnchor,
+): void {
+  const db = getDatabase();
+  const result = db
+    .prepare(`
+    UPDATE comments
+    SET file_path = ?, line_number = ?, end_line_number = ?, line_type = ?,
+        commit_sha = ?, anchor_content = ?, anchor_context_before = ?,
+        anchor_context_after = ?, status = ?, paired_line_number = NULL,
+        paired_end_line_number = NULL
+    WHERE uuid = ?
+  `)
+    .run(
+      filePath,
+      lineNumber,
+      endLineNumber,
+      lineType,
+      commitSha,
+      anchor.content,
+      anchor.contextBefore,
+      anchor.contextAfter,
+      CommentRelocationStatus.Active,
+      commentUuid,
+    );
+  checkpoint();
+  if (result.changes === 0) throw new Error(`Comment ${commentUuid} not found`);
 }
 
 export function getCommentsWithReplies(
@@ -1683,7 +1816,7 @@ export function createRepoConversation(
 export function getRepoConversation(uuid: string): RepoConversation | null {
   const db = getDatabase();
   const row = db.prepare('SELECT * FROM repo_conversations WHERE uuid = ?').get(uuid);
-  return row as RepoConversation | null;
+  return (row as RepoConversation | undefined) ?? null;
 }
 
 export function listRepoConversations(
@@ -1876,13 +2009,13 @@ export function listAuthors(): Author[] {
 export function getAuthorById(id: number): Author | null {
   const db = getDatabase();
   const row = db.prepare('SELECT * FROM authors WHERE id = ?').get(id);
-  return row as Author | null;
+  return (row as Author | undefined) ?? null;
 }
 
 export function getAuthorByName(name: string): Author | null {
   const db = getDatabase();
   const row = db.prepare('SELECT * FROM authors WHERE name = ? COLLATE NOCASE').get(name);
-  return row as Author | null;
+  return (row as Author | undefined) ?? null;
 }
 
 export function getDefaultHumanAuthor(): Author {
@@ -1913,6 +2046,29 @@ export function createAuthor(kind: AuthorKind, name: string, email: string | nul
     }
     throw e;
   }
+}
+
+/**
+ * Resolve a CLI --author value to an author id: "me" is the default human
+ * author, "claude" the default agent author, and anything else must be a
+ * registered author's name (case-insensitive).
+ */
+export function resolveAuthorId(author: string): number {
+  if (author === 'me') return getDefaultHumanAuthor().id;
+  if (author === 'claude') return getDefaultAgentAuthor().id;
+  const found = getAuthorByName(author);
+  if (!found) {
+    throw new Error(
+      `Unknown author '${author}'. Run 'claude-reviewer authors list' to see ` +
+        "registered authors, or 'claude-reviewer authors add' to register a new one.",
+    );
+  }
+  return found.id;
+}
+
+/** Get the author with this name, creating it as `kind` if it does not exist. */
+export function ensureAuthor(kind: AuthorKind, name: string): Author {
+  return getAuthorByName(name) ?? createAuthor(kind, name);
 }
 
 export function updateAuthor(

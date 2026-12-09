@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
-import AuthorBadge, { isMirroredAuthor } from './AuthorBadge';
+import AuthorBadge from './AuthorBadge';
 import { CodeHighlight } from './CodeBlock';
 import MarkdownContent from './MarkdownContent';
 import { RESOLUTION_MODE_LABELS } from './ResolutionModeSelect';
@@ -11,6 +11,7 @@ import type { Comment, CommentWithReplies, EditingComment } from '@/app/prs/[id]
 import { canSuggestOn, getLanguage, submitOnModEnter } from '@/app/prs/[id]/utils';
 import CopyableText from '@/components/CopyableText';
 import { AuthorKind, CommentResolutionMode } from '@/lib/enum';
+import { isMirroredAuthor } from '@/lib/mirrored-author';
 import { parseComment } from '@/lib/suggestions';
 
 export interface CommentThreadProps {
