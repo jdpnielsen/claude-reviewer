@@ -48,6 +48,14 @@ import {
   addRepoConversationMessage,
   listRepoConversations,
   getRepoConversationWithMessages,
+  getCommentByUuid,
+  getCommentById,
+  getReplyByUuid,
+  getMirroredSourceUrls,
+  moveComment,
+  updatePRMetadata,
+  resolveAuthorId,
+  ensureAuthor,
 } from '../lib/database';
 import {
   AuthorKind,
@@ -100,9 +108,9 @@ describe('Database Module', () => {
       expect(pr?.description).toBe('Test description');
     });
 
-    test('getPRByUuid returns undefined for non-existent UUID', () => {
+    test('getPRByUuid returns null for non-existent UUID', () => {
       const pr = getPRByUuid('nonexistent');
-      expect(pr).toBeUndefined();
+      expect(pr).toBeNull();
     });
 
     test('getPRById retrieves PR by ID', () => {
@@ -645,7 +653,7 @@ describe('Database Module', () => {
     test('deleteAuthor succeeds for an unreferenced, non-default author', () => {
       const author = createAuthor(AuthorKind.Human, 'Eve');
       deleteAuthor(author.id);
-      expect(getAuthorById(author.id)).toBeUndefined();
+      expect(getAuthorById(author.id)).toBeNull();
     });
 
     test("setDefaultAuthor repoints the default for that author's kind", () => {
@@ -664,7 +672,7 @@ describe('Database Module', () => {
       commentUuid = addComment(prUuid, 'file.py', 1, 'a comment');
     });
 
-    test('addReply always attributes to the default human author', () => {
+    test('addReply defaults to the default human author', () => {
       const replyUuid = addReply(commentUuid, 'a reply');
       expect(replyUuid).toBeDefined();
 
@@ -749,6 +757,137 @@ describe('Database Module', () => {
       createRepoConversation('/repo/conv-list', 'file.py', 1, 'a message');
       const list = listRepoConversations({ repoPath: '/repo/conv-list' });
       expect(list[0].messages[0].author_kind).toBe(AuthorKind.Human);
+    });
+  });
+
+  describe('CLI helpers', () => {
+    let prUuid: string;
+
+    beforeAll(() => {
+      prUuid = createPR('/repo/cli', 'CLI PR', 'main', 'feature', 'a', 'b', 'diff');
+    });
+
+    test('updatePRMetadata changes only the fields given', () => {
+      expect(updatePRMetadata(prUuid, { title: 'New title', description: '' })).toBe(true);
+      const pr = getPRByUuid(prUuid)!;
+      expect(pr.title).toBe('New title');
+      expect(pr.description).toBe('');
+      expect(pr.base_ref).toBe('main');
+      expect(pr.head_ref).toBe('feature');
+    });
+
+    test('updatePRMetadata returns false with no fields or an unknown PR', () => {
+      expect(updatePRMetadata(prUuid, {})).toBe(false);
+      expect(updatePRMetadata('no-such-pr', { title: 'x' })).toBe(false);
+    });
+
+    test('addComment and addReply store the author, source_url and status options', () => {
+      const author = createAuthor(AuthorKind.Human, 'github:octocat');
+      const commentUuid = addComment(
+        prUuid,
+        'a.py',
+        3,
+        'mirrored',
+        LineType.New,
+        3,
+        null,
+        CommentTargetType.Line,
+        null,
+        null,
+        null,
+        CommentResolutionMode.Fix,
+        null,
+        AuthorKind.Human,
+        {
+          authorId: author.id,
+          sourceUrl: 'https://example.com/c/1',
+          status: CommentRelocationStatus.Orphaned,
+        },
+      );
+      const comment = getCommentByUuid(commentUuid)!;
+      expect(comment.author).toBe('github:octocat');
+      expect(comment.source_url).toBe('https://example.com/c/1');
+      expect(comment.status).toBe(CommentRelocationStatus.Orphaned);
+
+      const replyUuid = addReply(commentUuid, 'reply', {
+        authorId: getDefaultAgentAuthor().id,
+        sourceUrl: 'https://example.com/c/2',
+      });
+      const reply = getReplyByUuid(replyUuid)!;
+      expect(reply.author_kind).toBe(AuthorKind.Agent);
+      expect(reply.source_url).toBe('https://example.com/c/2');
+      expect(getCommentById(reply.comment_id)?.uuid).toBe(commentUuid);
+
+      expect(getMirroredSourceUrls(prUuid)).toEqual(
+        new Map([
+          ['https://example.com/c/1', commentUuid],
+          ['https://example.com/c/2', commentUuid],
+        ]),
+      );
+    });
+
+    test('lookups return null for unknown ids', () => {
+      expect(getReplyByUuid('no-such-reply')).toBeNull();
+      expect(getCommentByUuid('no-such-comment')).toBeNull();
+      expect(getCommentById(-1)).toBeNull();
+    });
+
+    test('moveComment re-anchors the comment and sets it active', () => {
+      const commentUuid = addComment(prUuid, 'a.py', 1, 'move me');
+      applyCommentRelocations([
+        {
+          commentId: getCommentByUuid(commentUuid)!.id,
+          commitSha: null,
+          filePath: 'a.py',
+          lineNumber: 1,
+          endLineNumber: 1,
+          status: CommentRelocationStatus.Orphaned,
+          pairedLineNumber: 2,
+          pairedEndLineNumber: 2,
+        },
+      ]);
+
+      moveComment(commentUuid, 'b.py', 5, 6, LineType.Old, 'abc', {
+        content: 'x',
+        contextBefore: 'w',
+        contextAfter: 'y',
+      });
+
+      const moved = getCommentByUuid(commentUuid)!;
+      expect(moved).toMatchObject({
+        file_path: 'b.py',
+        line_number: 5,
+        end_line_number: 6,
+        line_type: LineType.Old,
+        commit_sha: 'abc',
+        anchor_content: 'x',
+        anchor_context_before: 'w',
+        anchor_context_after: 'y',
+        status: CommentRelocationStatus.Active,
+        paired_line_number: null,
+        paired_end_line_number: null,
+      });
+      expect(() =>
+        moveComment('no-such-comment', 'b.py', 1, 1, LineType.New, null, {
+          content: '',
+          contextBefore: '',
+          contextAfter: '',
+        }),
+      ).toThrow('Comment no-such-comment not found');
+    });
+
+    test('resolveAuthorId resolves me, claude and registered names', () => {
+      expect(resolveAuthorId('me')).toBe(getDefaultHumanAuthor().id);
+      expect(resolveAuthorId('claude')).toBe(getDefaultAgentAuthor().id);
+      const author = createAuthor(AuthorKind.Agent, 'Reviewer Bot');
+      expect(resolveAuthorId('reviewer bot')).toBe(author.id);
+      expect(() => resolveAuthorId('nobody')).toThrow("Unknown author 'nobody'");
+    });
+
+    test('ensureAuthor returns an existing author or creates one', () => {
+      const created = ensureAuthor(AuthorKind.Human, 'github:hubot');
+      expect(created.kind).toBe(AuthorKind.Human);
+      expect(ensureAuthor(AuthorKind.Human, 'github:hubot').id).toBe(created.id);
     });
   });
 });

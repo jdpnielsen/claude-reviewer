@@ -1,6 +1,5 @@
 # Claude Reviewer
 
-[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 A local PR review system designed for AI-assisted development with Claude Code. Create pull requests, review diffs with inline comments, and manage code reviews—all without leaving your local environment or pushing to GitHub.
@@ -18,8 +17,8 @@ Claude Reviewer bridges the gap between local development and GitHub-style code 
 
 ## Installation
 
-The CLI and the web UI both run from a clone of this repository. You need
-Python 3.9+, git, and Node.js 22.13+. This repo pins its `pnpm` version via
+The CLI and the web UI both run from a clone of this repository. You need git
+and Node.js 22.13+. This repo pins its `pnpm` version via
 [Corepack](https://nodejs.org/api/corepack.html), and the pinned `pnpm` release
 requires Node 22.13+.
 
@@ -27,21 +26,42 @@ requires Node 22.13+.
 git clone https://github.com/jdpnielsen/claude-reviewer.git
 cd claude-reviewer
 
-# Install the CLI from the clone
-pip install -e claude-reviewer-cli
-
 # Enable Corepack and install the pinned pnpm version (one-time, per machine)
 corepack enable
 corepack install
 
-# Install dependencies, build and start the web UI
+# Install dependencies
+pnpm install
+
+# Put pnpm's global bin directory on your PATH (one-time, per machine;
+# restart your shell afterwards)
+pnpm setup
+
+# Install the claude-reviewer command, linked to this clone
+pnpm add -g link:.
+
+# Build and start the web UI
 claude-reviewer serve
 ```
 
-`serve` runs the web app in the clone the CLI is installed from. It installs
-dependencies and builds the app on first run, then serves it on port 41729. After
-pulling changes to the web app, delete `.next` (or run `pnpm build`) so `serve`
-builds it again.
+`pnpm add -g link:.` links the global `claude-reviewer` command to this clone,
+so it runs whatever code the clone has checked out. To uninstall it, run
+`pnpm remove -g claude-reviewer`. If an older `claude-reviewer` (such as a `pipx`
+install) comes first on your PATH, uninstall that one first.
+
+`serve` runs the web app in the clone the CLI runs from. It builds the app on
+first run, then serves it on port 41729.
+
+### Updating
+
+The command runs this clone's code directly, so there's nothing to reinstall:
+
+```bash
+git pull
+pnpm install           # if dependencies changed
+rm -rf .next           # if the web app changed; serve rebuilds it
+claude-reviewer skills install   # if the bundled skills changed
+```
 
 ### Claude Code Skills (Optional)
 
@@ -243,7 +263,7 @@ Marking a squashed commit reviewed carries over to the commits folded into it, a
 |----------|-------------|---------|
 | `DATABASE_DIR` | Directory for SQLite database | `~/.claude-reviewer` |
 | `CLAUDE_REVIEWER_HOST` | Host for review URLs | `localhost` |
-| `CLAUDE_REVIEWER_WEB_DIR` | Clone whose web app `serve` runs | the clone the CLI is installed from |
+| `CLAUDE_REVIEWER_WEB_DIR` | Clone whose web app `serve` runs | the clone the CLI runs from |
 
 ## Workflow with Claude Code
 
@@ -264,10 +284,17 @@ This keeps you in control while leveraging Claude's capabilities.
 ### Teaching Claude the workflow with Skills
 
 Rather than pasting CLI instructions into every project's `CLAUDE.md`, install the
-bundled [Claude Code skills](claude-reviewer-cli/claude_reviewer/skills/):
+bundled [Claude Code skills](skills/):
 
 ```bash
-claude-reviewer skills install   # installs both, at ~/.claude/skills
+# Both skills, for every project (~/.claude/skills)
+claude-reviewer skills install
+
+# Just the on-demand one, for this project only (<repo>/.claude/skills)
+claude-reviewer skills install claude-reviewer --scope project
+
+# See what's bundled
+claude-reviewer skills list
 ```
 
 - **`claude-reviewer`** — the on-demand skill covering create/watch/comments/reply/
@@ -278,15 +305,51 @@ claude-reviewer skills install   # installs both, at ~/.claude/skills
   across every repo, not just ones that spell out the workflow in their own
   `CLAUDE.md`.
 
-See [claude-reviewer-cli/README.md](claude-reviewer-cli/README.md#claude-code-skills)
-for details, including the manual `CLAUDE.md`-snippet alternative for agents that
-don't support Claude Code skills.
+Restart Claude Code (or start a new session) after installing so it picks up the
+new skills.
+
+#### CLAUDE.md integration (manual alternative)
+
+If you'd rather not install the skill — e.g. you're scripting another agent that
+doesn't support Claude Code skills — paste the same instructions into the project's
+`CLAUDE.md` directly:
+
+```markdown
+## Code Review Workflow
+
+When making significant changes, use the local review system:
+
+1. Create a PR for review:
+   ```bash
+   claude-reviewer create --title "Description of changes"
+   ```
+
+2. Wait for review:
+   ```bash
+   claude-reviewer watch <pr-id> --until changes_requested
+   ```
+
+3. Address feedback by replying to comments:
+   ```bash
+   claude-reviewer comments <pr-id>
+   claude-reviewer reply <pr-id> <comment-uuid> "Fixed by doing X"
+   ```
+
+4. Update the PR after fixes:
+   ```bash
+   claude-reviewer update <pr-id>
+   ```
+
+5. Once approved, push the branch and merge it on GitHub, then close the PR:
+   ```bash
+   claude-reviewer close <pr-id> --merged --delete-branch
+   ```
+```
 
 ## Development
 
 ### Prerequisites
 
-- Python 3.9+
 - Node.js 22.13+ (with [Corepack](https://nodejs.org/api/corepack.html) enabled — see below;
   required by the pinned `pnpm` version)
 
@@ -297,22 +360,21 @@ don't support Claude Code skills.
 git clone https://github.com/jdpnielsen/claude-reviewer.git
 cd claude-reviewer
 
-# Install the CLI with its dev dependencies
-cd claude-reviewer-cli
-pip install -e ".[dev]"
-
-# Run CLI tests
-make test
-
-# Enable pnpm via Corepack (one-time, per machine) and install web dependencies
-cd ..
+# Enable pnpm via Corepack (one-time, per machine) and install dependencies
 corepack enable
 corepack install
 pnpm install
 
+# Run the tests (web app and CLI)
+pnpm test
+
 # Start web UI in development mode
 pnpm dev
 ```
+
+The CLI is TypeScript, run by [tsx](https://tsx.is) without a build step:
+`bin/claude-reviewer.mjs` loads `cli/index.ts`, and changes take effect on the
+next run.
 
 This repo pins an exact `pnpm` version in `package.json`'s `packageManager` field;
 `corepack install` reads that field and downloads the matching `pnpm` release, so
@@ -322,20 +384,15 @@ everyone on the team builds with the same package manager version.
 
 ```
 claude-reviewer/
-├── claude-reviewer-cli/      # Python CLI package
-│   ├── claude_reviewer/
-│   │   ├── cli.py           # CLI commands (Click)
-│   │   ├── database.py      # SQLite operations
-│   │   ├── git_ops.py       # Git operations (GitPython)
-│   │   ├── models.py        # Data models
-│   │   └── skills/          # Bundled Claude Code skills
-│   └── pyproject.toml
+├── bin/claude-reviewer.mjs   # CLI entry point
+├── cli/                      # CLI commands (Commander)
+├── skills/                   # Bundled Claude Code skills
 ├── app/                      # Next.js app router
 │   ├── page.tsx             # PR list dashboard
 │   ├── prs/[id]/page.tsx    # PR review page
 │   └── api/                 # API routes
 ├── lib/
-│   └── database.ts          # TypeScript DB layer
+│   └── database.ts          # SQLite operations, shared by the CLI and web app
 └── package.json
 ```
 
@@ -347,12 +404,10 @@ Run `claude-reviewer` commands from within a git repository.
 
 ### `serve` says "No web app found"
 
-`serve` runs the web app in the clone the CLI is installed from. Reinstall the CLI
-from a clone, or point `serve` at one:
+`serve` runs the web app in the clone the CLI runs from. Point `serve` at another
+clone with:
 
 ```bash
-pip install -e /path/to/claude-reviewer/claude-reviewer-cli
-# or
 export CLAUDE_REVIEWER_WEB_DIR=/path/to/claude-reviewer
 ```
 

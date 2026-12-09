@@ -1,6 +1,6 @@
 ---
 name: claude-reviewer
-description: Run a local, offline PR review cycle with the claude-reviewer CLI instead of pushing straight to a GitHub PR. Use this whenever the user asks to "open/create a claude-reviewer PR," "get this reviewed locally," "check the review status/comments," "address the review feedback," "update the PR," or "close the PR" — or whenever you've just finished a feature branch and need a human review checkpoint before it goes further. Covers create/watch/comments/comment/reply/edit/update/close plus the web UI (serve/stop) and multi-agent usage. Requires the `claude-reviewer` CLI (installed from a clone of its repo with `pip install -e claude-reviewer-cli`) and a git repo on a feature branch (not main).
+description: Run a local, offline PR review cycle with the claude-reviewer CLI instead of pushing straight to a GitHub PR. Use this whenever the user asks to "open/create a claude-reviewer PR," "get this reviewed locally," "check the review status/comments," "address the review feedback," "update the PR," or "close the PR" — or whenever you've just finished a feature branch and need a human review checkpoint before it goes further. Covers create/watch/comments/comment/reply/edit/update/close plus the web UI (serve/stop) and multi-agent usage. Requires the `claude-reviewer` CLI (run from a clone of its repo) and a git repo on a feature branch (not main).
 ---
 
 # claude-reviewer: local PR review cycle
@@ -187,21 +187,6 @@ claude-reviewer status a1b2c3d4                    # pending | approved | change
 claude-reviewer comments a1b2c3d4 -f json           # machine-readable, for scripting
 ```
 
-### Async / fire-and-forget mode
-
-If the human said they'll leave comments whenever and you should just handle them as
-they come in, use `watch-all --fix` instead of the manual reply/update loop — it polls
-every PR and every Browse conversation in the repo, drafts a response with `claude -p`,
-edits files to address feedback, commits, and updates the PR diff automatically:
-
-```bash
-claude-reviewer watch-all --fix          # keeps polling
-claude-reviewer watch-all --fix --once   # one pass, for a script/cron
-```
-
-Only reach for this when the human has explicitly signed off on autonomous edits —
-it uses `--dangerously-skip-permissions` under the hood.
-
 ## Command reference
 
 | Command | What it does |
@@ -221,11 +206,10 @@ it uses `--dangerously-skip-permissions` under the hood.
 | `authors list` / `add <name> --kind human\|agent` / `edit <name>` / `remove <name>` / `set-default <name>` | Manage the roster of reviewer/agent identities replies get attributed to. |
 | `update <id> [-t title] [-d description] [-b base] [-h head] [-r repo]` | Re-diff after new commits; resets status to pending. Relocates comments and the web UI's "reviewed" marks onto rewritten SHAs, so a rebase/amend doesn't reset them, and lists any open thread it couldn't re-anchor (see below). `-t` retitles the PR and `-d` replaces its description (markdown, rendered in the web UI - omit to keep the current one, `-d ""` to clear it). `-b` retargets it at a new base branch, `-h` repoints it at a new head branch; either re-diffs and relocates. Warns when PRs stacked on this one are left on its old commits (run `restack`). `-r` moves the PR to another checkout of its repo (saved as its `repo_path`), e.g. after its worktree was removed. Refs are validated first (both of them, in the new checkout, when `-r` moves it), and base can't equal head. |
 | `watch <id> [--until ...]` | Block until feedback arrives. Default `--until feedback_given`. |
-| `watch-all [--fix] [--once]` | Auto-respond to every unanswered PR comment + Browse conversation. |
 | `restack <id> [-r repo]` | Rebase every PR stacked above `<id>` onto its parent's current branch (top-down, `git rebase --onto` from each PR's recorded fork point), re-diff them and relocate their comments. `<id>` itself doesn't move. Needs a clean working tree; stops and leaves the branch untouched on a conflict. A restacked PR keeps its review status if its diff is unchanged. |
 | `close <id> [--merged] [--delete-branch [--force]] [-y]` | Close a PR. `--merged` records that its branch was merged elsewhere (claude-reviewer never merges); without it the PR is abandoned. PRs stacked directly on it move to its base branch: with `--merged` they are rebased onto it (cutting at this PR's tip, so a squash merge works), re-diffed, and the PRs above them restacked; without it they are only retargeted, keeping this PR's commits. `--merged` with stacked PRs needs a clean working tree; on a conflict it leaves the PR open and prints the commands to finish by hand. `--delete-branch` then deletes the PR's local branch (`git branch -D`), but keeps it, printing why, when it has commits past the PR's last `update` (`--force` overrides) or is checked out in a worktree; on an already-closed PR it only deletes the branch. Remove a worktree on the branch before closing, or the branch is kept. `-y` skips the confirmation prompt. |
 | `delete <id>` | Wipe a PR entirely. |
-| `serve [--dev] [-p port]` | Start the web UI from the clone the CLI is installed from (default port 41729); `--dev` runs the Next.js dev server. Only ever suggest this to the human, don't run it yourself. |
+| `serve [--dev] [-p port]` | Start the web UI from the clone the CLI runs from (default port 41729); `--dev` runs the Next.js dev server. Only ever suggest this to the human, don't run it yourself. |
 | `serve --check [-p port]` | Report whether the web UI is reachable; exits 0/1, starts nothing. Safe to run yourself. |
 | `open [id] [-p port]` | Open the dashboard (or PR `id`) in a browser if the web UI is already running; otherwise reports that and suggests `serve` — never starts anything itself. Popping open a browser tab is still visible on the human's screen, so only run this when they've explicitly asked you to open/show the review UI. |
 | `stop` | Stop the web UI. |

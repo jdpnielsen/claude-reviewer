@@ -1,7 +1,10 @@
 {
-  "name": "claude_reviewer",
+  "name": "claude-reviewer",
   "version": "0.1.0",
   "private": true,
+  "bin": {
+    "claude-reviewer": "bin/claude-reviewer.mjs"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -20,6 +23,7 @@
     "@mantine/hooks": "^9.4.1",
     "@tanstack/react-query": "^5.101.2",
     "better-sqlite3": "^12.11.1",
+    "commander": "^14.0.3",
     "lucide-react": "^1.24.0",
     "next": "16.2.10",
     "nuqs": "^2.9.0",
@@ -30,7 +34,8 @@
     "react-markdown": "^10.1.0",
     "react-window": "^2.2.7",
     "remark-gfm": "^4.0.1",
-    "simple-git": "^3.36.0"
+    "simple-git": "^3.36.0",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.1",

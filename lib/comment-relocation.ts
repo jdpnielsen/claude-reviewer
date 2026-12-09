@@ -81,7 +81,12 @@ function relocateLine(
 // to a single commit); everything else (line_type 'new', or the legacy
 // 'context' value - see FileDiffCard, which only ever writes 'old'/'new')
 // is the "new" side.
-function blobRef(commitSha: string | null, base: string, head: string, lineType: LineType): string {
+export function blobRef(
+  commitSha: string | null,
+  base: string,
+  head: string,
+  lineType: LineType,
+): string {
   if (commitSha) return lineType === LineType.Old ? `${commitSha}^` : commitSha;
   return lineType === LineType.Old ? base : head;
 }

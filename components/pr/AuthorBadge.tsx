@@ -2,15 +2,7 @@ import { Bot, GitPullRequest } from 'lucide-react';
 
 import type { Comment } from '@/app/prs/[id]/types';
 import { AuthorKind } from '@/lib/enum';
-
-// `claude-reviewer mirror` registers every GitHub user it copies a comment
-// from as "github:<login>" - the one marker both the CLI and this UI read to
-// tell a mirrored comment from one written here.
-export const GITHUB_AUTHOR_PREFIX = 'github:';
-
-export function isMirroredAuthor(author: string | null | undefined): boolean {
-  return Boolean(author?.toLowerCase().startsWith(GITHUB_AUTHOR_PREFIX));
-}
+import { GITHUB_AUTHOR_PREFIX, isMirroredAuthor } from '@/lib/mirrored-author';
 
 // Marks a comment that isn't the reviewer's own: one an agent wrote (an AI
 // review, or `claude-reviewer comment`), or one mirrored from a GitHub PR -

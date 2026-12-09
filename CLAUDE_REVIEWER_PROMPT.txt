@@ -68,14 +68,9 @@ The Browse feature (`localhost:41729/browse`) lets you explore and discuss any f
 
 1. **Start a conversation:** Click any line in the Browse view to start a discussion
 2. **Conversations track lines:** Even as code changes, conversations stay anchored to their original context
-3. **Watch for responses:** Use `watch-all` to monitor and respond to all conversations:
-   ```bash
-   claude-reviewer watch-all --fix  # Responds to both PR comments AND browse conversations
-   ```
 
 ## Tips
 
 - Always create a feature branch before making a PR (can't PR from main to main)
 - The web UI at localhost:41729 shows diffs with inline commenting
 - Check `claude-reviewer comments <pr-id> --unresolved` for pending items
-- Use `watch-all` instead of `watch` to monitor both PR comments and browse conversations

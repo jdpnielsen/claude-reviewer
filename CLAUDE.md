@@ -3,8 +3,7 @@
 ## Code Style
 
 - **Do not put imports inside functions.** All imports should be at the top of the file.
-- Follow PEP 8 and the project's existing style.
-- Use type hints consistently.
+- Follow the project's existing style; `pnpm lint` (oxlint) and `pnpm format` (oxfmt) enforce it.
 
 ## Code Review Workflow
 
@@ -39,23 +38,24 @@ When making significant changes, use the local review system:
 
 ## Bundled Skills
 
-`claude-reviewer-cli/claude_reviewer/skills/` ships two Claude Code skills
+`skills/` ships two Claude Code skills
 (`claude-reviewer`, `claude-reviewer-always`) that document this CLI's commands for
-use in *other* projects. They're hand-written, not generated from `cli.py`, so they
+use in *other* projects. They're hand-written, not generated from `cli/`, so they
 go stale silently. Whenever you add, rename, remove, or change the behavior of a
 `claude-reviewer` CLI command, update the relevant `SKILL.md` file(s) and the CLI
-reference tables in `README.md` / `claude-reviewer-cli/README.md` in the same change.
+reference table in `README.md` in the same change.
 
 ## Development
 
 - Start web UI: `claude-reviewer serve --dev`
 - Stop web UI: `claude-reviewer stop`
-- Run tests: `cd claude-reviewer-cli && make test`
-- Type checking: `cd claude-reviewer-cli && make typecheck`
+- Run tests (web app and CLI): `pnpm test`
+- Type checking: `pnpm exec tsc --noEmit`
+- The CLI (`cli/`, entry point `bin/claude-reviewer.mjs`) runs from source through tsx, so edits take effect on the next run.
 
 ## Test Database Isolation
 
-Both sides of this app can silently write to your **real** `~/.claude-reviewer/data.db` if test isolation is set up wrong. Before any manual/exploratory testing, verify isolation actually worked (e.g. check `~/.claude-reviewer/data.db`'s row counts before/after) rather than assuming an env var took effect.
+The CLI and the web app can silently write to your **real** `~/.claude-reviewer/data.db` if test isolation is set up wrong. Before any manual/exploratory testing, verify isolation actually worked (e.g. check `~/.claude-reviewer/data.db`'s row counts before/after) rather than assuming an env var took effect.
 
-- **Web (TS/Vitest)**: `lib/database.ts` resolves `DATABASE_DIR`/`DATABASE_PATH` lazily inside `getDatabase()` (`getDbDir()`/`getDbPath()` functions), not as frozen module-level `const`s. This is required, not stylistic: ES module import hoisting means a test file's own `process.env.DATABASE_PATH = ...` line runs *after* an `import ... from "../lib/database"` statement's side effects, so a frozen top-level const would always resolve to the real path regardless of the env var. Do not revert this to a top-level const.
-- **CLI (Python)**: `claude_reviewer/database.py` has **no env var override** for the database path — `DATABASE_PATH`/`DATABASE_DIR` only exist on the Node side. Setting them before running `python -m claude_reviewer.cli ...` does nothing; the CLI will use the real database. To isolate a Python test or ad-hoc script, monkeypatch `db.DEFAULT_DB_PATH` directly before calling `db.init_db()` — see the `temp_db` fixture in `claude-reviewer-cli/tests/conftest.py` for the pattern.
+- `lib/database.ts` resolves `DATABASE_DIR`/`DATABASE_PATH` lazily inside `getDatabase()` (`getDbDir()`/`getDbPath()` functions), not as frozen module-level `const`s. This is required, not stylistic: ES module import hoisting means a test file's own `process.env.DATABASE_PATH = ...` line runs *after* an `import ... from "../lib/database"` statement's side effects, so a frozen top-level const would always resolve to the real path regardless of the env var. Do not revert this to a top-level const.
+- The CLI uses the same `lib/database.ts`, so `DATABASE_DIR=<tmp dir> claude-reviewer ...` isolates a manual run. CLI tests go through `__tests__/cli/harness.ts`, which gives each test its own database directory and `HOME`.
