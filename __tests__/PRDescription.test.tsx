@@ -1,0 +1,111 @@
+/**
+ * Tests for editing the PR description in the header: the Edit / Add
+ * description entry points, the Write/Preview editor, saving (and keeping the
+ * draft when a save fails), and that cancelling a changed draft asks first.
+ */
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { vi } from 'vitest';
+
+import { ConfirmProvider } from '@/components/ConfirmDialog';
+import PRDescription from '@/components/pr/PRDescription';
+
+function renderDescription(
+  description: string,
+  onSave = vi.fn<(v: string) => Promise<void>>(async () => {}),
+) {
+  const utils = render(
+    <ConfirmProvider>
+      <PRDescription description={description} onSave={onSave} />
+    </ConfirmProvider>,
+  );
+  return { ...utils, onSave };
+}
+
+const textarea = () => screen.getByRole('textbox', { name: 'Markdown' }) as HTMLTextAreaElement;
+
+describe('PRDescription', () => {
+  test('an empty description offers "Add description" and no description block', () => {
+    const { container } = renderDescription('');
+    expect(screen.getByRole('button', { name: /add description/i })).toBeInTheDocument();
+    expect(container.querySelector('.markdown-body')).toBeNull();
+  });
+
+  test('Edit opens the editor seeded with the raw markdown', () => {
+    renderDescription('## Why\n\nBecause.');
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+    expect(textarea().value).toBe('## Why\n\nBecause.');
+  });
+
+  test('Preview renders the draft as markdown', () => {
+    const { container } = renderDescription('');
+    fireEvent.click(screen.getByRole('button', { name: /add description/i }));
+    fireEvent.change(textarea(), { target: { value: '## Heading' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    expect(container.querySelector('.md-editor-preview h2')?.textContent).toBe('Heading');
+  });
+
+  test('Save sends the draft and closes the editor', async () => {
+    const { onSave } = renderDescription('old');
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+    fireEvent.change(textarea(), { target: { value: 'new' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSave).toHaveBeenCalledWith('new');
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+  });
+
+  test('Cmd+Enter saves', async () => {
+    const { onSave } = renderDescription('old');
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+    fireEvent.change(textarea(), { target: { value: 'new' } });
+    fireEvent.keyDown(textarea(), { key: 'Enter', metaKey: true });
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('new'));
+  });
+
+  test('a failed save keeps the editor open with the draft and shows the error', async () => {
+    const onSave = vi.fn<(v: string) => Promise<void>>(async () => {
+      throw new Error('boom');
+    });
+    renderDescription('old', onSave);
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+    fireEvent.change(textarea(), { target: { value: 'draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('boom');
+    expect(textarea().value).toBe('draft');
+  });
+
+  test('cancelling an unchanged draft closes without asking', () => {
+    renderDescription('old');
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  test('cancelling a changed draft asks first, and declining keeps it', async () => {
+    renderDescription('old');
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+    fireEvent.change(textarea(), { target: { value: 'changed' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    });
+
+    expect(screen.getByText('Discard your changes to the description?')).toBeInTheDocument();
+    // The dialog's own Cancel is the second one on screen.
+    const cancels = screen.getAllByRole('button', { name: 'Cancel' });
+    await act(async () => {
+      fireEvent.click(cancels[cancels.length - 1]);
+    });
+    expect(textarea().value).toBe('changed');
+  });
+
+  test('the toolbar applies formatting to the selection', () => {
+    renderDescription('');
+    fireEvent.click(screen.getByRole('button', { name: /add description/i }));
+    const el = textarea();
+    fireEvent.change(el, { target: { value: 'make this loud' } });
+    el.setSelectionRange(10, 14);
+    fireEvent.click(screen.getByRole('button', { name: 'Bold' }));
+    expect(el.value).toBe('make this **loud**');
+  });
+});

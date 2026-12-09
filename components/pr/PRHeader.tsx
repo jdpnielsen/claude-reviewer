@@ -13,7 +13,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 
-import CollapsibleDescription from './CollapsibleDescription';
+import PRDescription from './PRDescription';
 import type { PullRequest } from '@/app/prs/[id]/types';
 import CopyableText from '@/components/CopyableText';
 import { PullRequestStatus } from '@/lib/enum';
@@ -33,6 +33,7 @@ interface PRHeaderProps {
   onReopen: () => void;
   onSync: () => void;
   onDelete: () => void;
+  onSaveDescription: (description: string) => Promise<unknown>;
 }
 
 export default function PRHeader({
@@ -48,6 +49,7 @@ export default function PRHeader({
   onReopen,
   onSync,
   onDelete,
+  onSaveDescription,
 }: PRHeaderProps) {
   const StatusIcon = config.icon;
   const repoGoneTitle = "This PR's repository path no longer exists";
@@ -218,9 +220,9 @@ export default function PRHeader({
         </span>
       </div>
 
-      {/* Keyed so moving between PRs starts collapsed again rather than
-          inheriting the previous PR's expanded state. */}
-      {pr.description && <CollapsibleDescription key={pr.uuid} description={pr.description} />}
+      {/* Keyed so moving between PRs starts collapsed (and not editing)
+          again rather than inheriting the previous PR's state. */}
+      <PRDescription key={pr.uuid} description={pr.description} onSave={onSaveDescription} />
     </div>
   );
 }

@@ -141,6 +141,44 @@ describe('PATCH /api/prs/[id]', () => {
     expect(getPRByUuid(uuid)?.status).toBe(PullRequestStatus.Merged);
   });
 
+  test('updates the description', async () => {
+    const uuid = createPR('/repo/api', 'desc', 'main', 'f', 'a', 'b', 'diff', 'old');
+    const res = await PATCH(
+      patchReq(uuid, { description: '## New\n\n- item' }) as never,
+      routeParams(uuid),
+    );
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.pr.description).toBe('## New\n\n- item');
+    expect(getPRByUuid(uuid)?.description).toBe('## New\n\n- item');
+  });
+
+  test('an empty description clears it', async () => {
+    const uuid = createPR('/repo/api', 'desc clear', 'main', 'f', 'a', 'b', 'diff', 'old');
+    const res = await PATCH(patchReq(uuid, { description: '' }) as never, routeParams(uuid));
+
+    expect(res.status).toBe(200);
+    expect(getPRByUuid(uuid)?.description).toBe('');
+  });
+
+  test('the description of a merged PR is still editable', async () => {
+    const uuid = createPR('/repo/api', 'desc merged', 'main', 'f', 'a', 'b', 'diff', 'old');
+    updatePRStatus(uuid, PullRequestStatus.Merged);
+    const res = await PATCH(patchReq(uuid, { description: 'after' }) as never, routeParams(uuid));
+
+    expect(res.status).toBe(200);
+    expect(getPRByUuid(uuid)?.description).toBe('after');
+  });
+
+  test('rejects a non-string description with 400 and leaves it unchanged', async () => {
+    const uuid = createPR('/repo/api', 'desc bad', 'main', 'f', 'a', 'b', 'diff', 'old');
+    const res = await PATCH(patchReq(uuid, { description: 42 }) as never, routeParams(uuid));
+
+    expect(res.status).toBe(400);
+    expect(getPRByUuid(uuid)?.description).toBe('old');
+  });
+
   test('a body without a status is a no-op that still returns the PR', async () => {
     const uuid = createPR('/repo/api', 'no status', 'main', 'f', 'a', 'b', 'diff');
     const res = await PATCH(patchReq(uuid, {}) as never, routeParams(uuid));
