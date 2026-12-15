@@ -3,8 +3,8 @@ import { ModalsProvider } from '@mantine/modals';
 import type { Preview } from '@storybook/nextjs-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import '@mantine/core/styles.css';
 
+import '../lib/mantine-styles';
 import '../app/globals.css';
 import { SyntaxThemeProvider } from '../lib/syntax-theme';
 import { cssVariablesResolver, theme } from '../lib/theme';
