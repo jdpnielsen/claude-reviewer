@@ -1,46 +1,35 @@
 'use client';
 
 import { GitPullRequest, FolderTree, MessageSquare, Settings } from 'lucide-react';
-import Link from 'next/link';
+import type { LucideIcon } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
+import NavTab, { NavTabList } from '@/components/shared/ui/NavTab';
+
+const TABS: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: '/', label: 'PRs', icon: GitPullRequest },
+  { href: '/browse', label: 'Browse', icon: FolderTree },
+  { href: '/browse/conversations', label: 'Conversations', icon: MessageSquare },
+  { href: '/settings', label: 'Settings', icon: Settings },
+];
+
+function isActive(pathname: string, href: string) {
+  if (href === '/') return pathname === '/' || pathname.startsWith('/prs');
+  if (href === '/browse') return pathname === '/browse';
+  return pathname.startsWith(href);
+}
+
+// The section tabs in the AppHeader.
 export function HeaderNav() {
   const pathname = usePathname();
 
-  const isActive = (path: string) => {
-    if (path === '/') {
-      return pathname === '/' || pathname.startsWith('/prs');
-    }
-    if (path === '/browse') {
-      return pathname === '/browse';
-    }
-    if (path === '/settings') {
-      return pathname.startsWith('/settings');
-    }
-    return pathname.startsWith(path);
-  };
-
   return (
-    <nav className="header-nav">
-      <Link href="/" className={`nav-tab ${isActive('/') ? 'active' : ''}`}>
-        <GitPullRequest size={16} />
-        PRs
-      </Link>
-      <Link href="/browse" className={`nav-tab ${isActive('/browse') ? 'active' : ''}`}>
-        <FolderTree size={16} />
-        Browse
-      </Link>
-      <Link
-        href="/browse/conversations"
-        className={`nav-tab ${isActive('/browse/conversations') ? 'active' : ''}`}
-      >
-        <MessageSquare size={16} />
-        Conversations
-      </Link>
-      <Link href="/settings" className={`nav-tab ${isActive('/settings') ? 'active' : ''}`}>
-        <Settings size={16} />
-        Settings
-      </Link>
-    </nav>
+    <NavTabList>
+      {TABS.map(({ href, label, icon: Icon }) => (
+        <NavTab key={href} href={href} active={isActive(pathname, href)} icon={<Icon size={16} />}>
+          {label}
+        </NavTab>
+      ))}
+    </NavTabList>
   );
 }
