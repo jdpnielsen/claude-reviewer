@@ -5,6 +5,9 @@ import { Highlight, themes } from 'prism-react-renderer';
 
 import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import { getLanguage, githubDarkTheme } from '@/app/browse/utils';
+import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
+import LoadingState from '@/components/ui/LoadingState';
 import { AuthorKind, ConversationStatus } from '@/lib/enum';
 
 interface FileViewerProps {
@@ -48,14 +51,13 @@ export default function FileViewer({
 }: FileViewerProps) {
   return (
     <div className="browse-main">
-      {loading && <div className="loading">Loading...</div>}
-      {error && <div className="error">{error}</div>}
+      {loading && <LoadingState />}
+      {error && <ErrorState>{error}</ErrorState>}
 
       {!selectedFile && !loading && (
-        <div className="no-file-selected">
-          <File size={48} />
+        <EmptyState icon={File}>
           <p>Select a file to view</p>
-        </div>
+        </EmptyState>
       )}
 
       {selectedFile && fileContent.length > 0 && (

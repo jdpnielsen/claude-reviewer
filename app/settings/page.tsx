@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import AddAuthorForm from '@/components/settings/AddAuthorForm';
 import AuthorRow from '@/components/settings/AuthorRow';
+import LoadingState from '@/components/ui/LoadingState';
 import { useAuthorsQuery } from '@/lib/queries/authors';
 
 export default function SettingsPage() {
@@ -15,7 +16,7 @@ export default function SettingsPage() {
   if (isLoading)
     return (
       <div className="settings-page">
-        <p>Loading...</p>
+        <LoadingState />
       </div>
     );
 
