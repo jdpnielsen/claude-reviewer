@@ -11,4 +11,23 @@
 .placeholder {
   background: var(--gh-canvas);
   border-radius: 0 0 8px 8px;
+  overflow: hidden;
+}
+
+/* Laid out like the lines' content column (after the two line numbers and the
+   indicator), so a match the browser scrolls to sits about where its line
+   renders. */
+.findableText {
+  padding-left: 106px;
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    SF Mono,
+    Menlo,
+    Consolas,
+    Liberation Mono,
+    monospace;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: pre;
 }

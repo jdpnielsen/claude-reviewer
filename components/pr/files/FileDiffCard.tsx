@@ -1,7 +1,7 @@
 'use client';
 
 import { Text } from '@mantine/core';
-import { use, useRef } from 'react';
+import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import MarkdownContent from '../../shared/markdown/MarkdownContent';
 import { TargetedCommentContext } from '../comments/TargetedCommentContext';
@@ -11,7 +11,7 @@ import UnmatchedCommitComments from './diff/UnmatchedCommitComments';
 import classes from './FileDiffCard.module.css';
 import type { CommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
 import type { ContextLines } from '@/app/prs/[id]/hooks/useContextLines';
-import { useNearViewport } from '@/app/prs/[id]/hooks/useNearViewport';
+import { scrollingAncestor, useNearViewport } from '@/app/prs/[id]/hooks/useNearViewport';
 import type {
   Comment,
   CommentWithReplies,
@@ -72,8 +72,9 @@ interface FileDiffCardProps {
 const LINE_HEIGHT_PX = 20;
 
 // One file's diff on the Files tab. The part below the header renders once
-// the card comes near the visible area, or when it holds the comment a link
-// jumps to (see TargetedCommentContext): a large PR's Files tab would
+// the card comes near the visible area, when it holds the comment a link
+// jumps to (see TargetedCommentContext), or when the browser's find in page
+// matches its text (see FindablePlaceholder): a large PR's Files tab would
 // otherwise render every file's lines on load. Until then a placeholder of
 // about the same height keeps the cards below in place.
 export default function FileDiffCard({
@@ -106,7 +107,22 @@ export default function FileDiffCard({
   const holdsTarget =
     targetedUuid !== null &&
     [...fileComments, ...commitSpecificComments].some((c) => c.comment.uuid === targetedUuid);
-  const nearViewport = useNearViewport(cardRef, holdsTarget);
+  const [found, setFound] = useState(false);
+  const foundAtRef = useRef<FoundAt | null>(null);
+  const nearViewport = useNearViewport(cardRef, holdsTarget || found);
+
+  // After a find in page renders the lines, scrolls the line the browser
+  // scrolled to back to where it was: the rendered lines and the cards around
+  // them aren't exactly as tall as their placeholders.
+  useLayoutEffect(() => {
+    const foundAt = foundAtRef.current;
+    const card = cardRef.current;
+    if (!nearViewport || !foundAt || !card) return;
+    foundAtRef.current = null;
+    const row = card.querySelector(`[data-row-idx="${foundAt.rowIdx}"]`);
+    const root = scrollingAncestor(card) ?? document.scrollingElement;
+    if (row && root) root.scrollTop += row.getBoundingClientRect().top - foundAt.top;
+  }, [nearViewport]);
 
   // A commit-specific comment renders inline, right at its matched line,
   // when its anchor content still uniquely identifies a line in THIS
@@ -147,12 +163,15 @@ export default function FileDiffCard({
       />
 
       {isExpanded && !nearViewport && (
-        <div
-          className={classes.placeholder}
-          style={{
-            height:
-              placeholderLines(diffLines.length, contextLines.showsAllLines(file.path)) *
-              LINE_HEIGHT_PX,
+        <FindablePlaceholder
+          lines={diffLines.slice(
+            0,
+            placeholderLines(diffLines.length, contextLines.showsAllLines(file.path)),
+          )}
+          comments={[...fileComments, ...commitSpecificComments]}
+          onFound={(foundAt) => {
+            foundAtRef.current = foundAt;
+            setFound(true);
           }}
         />
       )}
@@ -202,3 +221,77 @@ export default function FileDiffCard({
 // MAX_LINES_DEFAULT of a larger diff until all are shown.
 const placeholderLines = (lineCount: number, showsAllLines: boolean) =>
   showsAllLines ? lineCount : Math.min(lineCount, MAX_LINES_DEFAULT);
+
+// The diff row a find in page scrolled to, and its top in viewport
+// coordinates.
+interface FoundAt {
+  rowIdx: number;
+  top: number;
+}
+
+// Stands in for a card's lines until they render: as tall as the lines, with
+// their text and the comments' text in an element marked hidden="until-found".
+// The browser doesn't lay that element out, but its find in page searches it
+// and fires beforematch on it before showing a match. In the next frame, once
+// the browser has scrolled the match to the middle of the visible area, this
+// calls onFound with the line there, or null when that is comment text.
+// React 19 renders `hidden` only as a boolean attribute, so the effect sets the
+// until-found value. Browsers without until-found treat it as hidden.
+function FindablePlaceholder({
+  lines,
+  comments,
+  onFound,
+}: {
+  lines: string[];
+  comments: CommentWithReplies[];
+  onFound: (foundAt: FoundAt | null) => void;
+}) {
+  const textRef = useRef<HTMLDivElement>(null);
+  const lineCount = lines.length;
+  const onFoundRef = useRef(onFound);
+  onFoundRef.current = onFound;
+
+  useEffect(() => {
+    const element = textRef.current;
+    if (!element) return;
+    element.setAttribute('hidden', 'until-found');
+    let frame = 0;
+    const handleBeforeMatch = () => {
+      frame = requestAnimationFrame(() => {
+        const root = scrollingAncestor(element);
+        const { top, height } = root?.getBoundingClientRect() ?? {
+          top: 0,
+          height: window.innerHeight,
+        };
+        const textTop = element.getBoundingClientRect().top;
+        const rowIdx = Math.floor((top + height / 2 - textTop) / LINE_HEIGHT_PX);
+        onFoundRef.current(
+          rowIdx >= 0 && rowIdx < lineCount
+            ? { rowIdx, top: textTop + rowIdx * LINE_HEIGHT_PX }
+            : null,
+        );
+      });
+    };
+    element.addEventListener('beforematch', handleBeforeMatch);
+    return () => {
+      element.removeEventListener('beforematch', handleBeforeMatch);
+      cancelAnimationFrame(frame);
+    };
+  }, [lineCount]);
+
+  const text = [
+    ...lines.map((line) => (line.startsWith('@@') ? line : line.slice(1))),
+    ...comments.flatMap(({ comment, replies }) => [
+      comment.content,
+      ...replies.map((reply) => reply.content),
+    ]),
+  ].join('\n');
+
+  return (
+    <div className={classes.placeholder} style={{ height: lines.length * LINE_HEIGHT_PX }}>
+      <div ref={textRef} hidden className={classes.findableText}>
+        {text}
+      </div>
+    </div>
+  );
+}

@@ -35,7 +35,9 @@ export function useNearViewport(ref: RefObject<Element | null>, force = false): 
   return near;
 }
 
-function scrollingAncestor(element: Element): Element | null {
+// The nearest ancestor of `element` that scrolls vertically, or null when none
+// does.
+export function scrollingAncestor(element: Element): Element | null {
   for (let el = element.parentElement; el; el = el.parentElement) {
     const { overflowY } = getComputedStyle(el);
     if (overflowY === 'auto' || overflowY === 'scroll') return el;

@@ -193,7 +193,7 @@ export default function DiffLines({
             );
 
         return (
-          <div key={row.idx}>
+          <div key={row.idx} data-row-idx={row.idx}>
             {/* Hide @@ header, just show expand buttons */}
             {!isHunk && (
               <DiffLine
