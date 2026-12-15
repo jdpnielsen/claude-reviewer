@@ -319,4 +319,8 @@ export const prData: PRData = {
   autosquash,
   previewCommits: [],
   stack,
+  adjacentPRs: {
+    previous: { uuid: 'root-pr', title: 'Add LineItem model', commit: null },
+    next: { uuid: 'child-pr', title: 'Show totals in the cart', commit: null },
+  },
 };

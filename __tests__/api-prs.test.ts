@@ -1232,6 +1232,41 @@ describe('stacked PRs', () => {
     expect(stack.find((e: { uuid: string }) => e.uuid === a).stale).toBe(false);
   });
 
+  test("GET returns the PRs before and after this one in the stack's order, with the commit to open each at", async () => {
+    runGit(repoDir, ['checkout', '-q', 'a']);
+    commitFile('a2');
+    runGit(repoDir, ['checkout', '-q', '-b', 'c']);
+    commitFile('c');
+    commitFile('c2');
+    runGit(repoDir, ['checkout', '-q', 'main']);
+    // b and c both sit on a, so the stack's depth-first order is a, b, c.
+    const a = prFor('A', 'main', 'a');
+    const b = prFor('B', 'a', 'b');
+    const c = prFor('C', 'a', 'c');
+    const adjacentPRs = async (id: string) => {
+      const res = await prGetRoute(
+        new Request(`http://test/api/prs/${id}`) as never,
+        routeParams(id),
+      );
+      return (await res.json()).adjacentPRs;
+    };
+    const tip = (ref: string) => resolveRefSha(repoDir, ref);
+
+    expect(await adjacentPRs(a)).toEqual({
+      previous: null,
+      next: { uuid: b, title: 'B', commit: tip('b') },
+    });
+    // The previous PR opens at its last commit, the next at its first.
+    expect(await adjacentPRs(b)).toEqual({
+      previous: { uuid: a, title: 'A', commit: tip('a') },
+      next: { uuid: c, title: 'C', commit: tip('c~1') },
+    });
+    expect(await adjacentPRs(c)).toEqual({
+      previous: { uuid: b, title: 'B', commit: tip('b') },
+      next: null,
+    });
+  });
+
   // Lands a on main the way a GitHub squash merge does: a new commit with a's
   // changes, which b doesn't descend from.
   function squashMergeA() {

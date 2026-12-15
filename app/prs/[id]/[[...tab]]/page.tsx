@@ -54,6 +54,7 @@ import { ApiError, buildQuery } from '@/lib/api-client';
 import { isFixupishSubject } from '@/lib/autosquash';
 import { confirm } from '@/lib/confirm';
 import { ChangeType, CommentTargetType, PullRequestStatus, ReviewAction } from '@/lib/enum';
+import type { AdjacentPR } from '@/lib/stack';
 
 export default function PRPage({ params }: { params: Promise<{ id: string; tab?: string[] }> }) {
   const { id, tab } = use(params);
@@ -600,6 +601,13 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const commitQuery = buildQuery({ commit: selectedCommit, view });
   const filesHref = `/prs/${id}${commitQuery}`;
   const conversationHref = `/prs/${id}/conversation${commitQuery}`;
+  // The commit selector's buttons past either end of the commits open the
+  // adjacent PR in the stack, on the commit getAdjacentPRs picked.
+  const stackLink = (adjacent: AdjacentPR | null | undefined) =>
+    adjacent && {
+      title: adjacent.title,
+      href: `/prs/${adjacent.uuid}${buildQuery({ commit: adjacent.commit })}`,
+    };
   const stackTab = data.stack && {
     href: `/prs/${id}/stack${commitQuery}`,
     size: data.stack.length,
@@ -655,6 +663,8 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
               selectCommit={selectCommit}
               reviewedCommits={data.reviewedCommits}
               partiallyReviewedCommits={partiallyReviewedCommits}
+              previousPR={stackLink(data.adjacentPRs?.previous)}
+              nextPR={stackLink(data.adjacentPRs?.next)}
               onExpandAll={expandAll}
               onCollapseAll={collapseAll}
               canExpand={effectiveExpandedFiles.size < files.length}

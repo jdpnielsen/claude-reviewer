@@ -8,7 +8,7 @@ import {
   ReviewAction,
 } from '@/lib/enum';
 import type { AutosquashResult, SquashedCommit } from '@/lib/git';
-import type { StackEntry } from '@/lib/stack';
+import type { AdjacentPR, StackEntry } from '@/lib/stack';
 
 export interface PullRequest {
   uuid: string;
@@ -157,6 +157,9 @@ export interface PRData {
   // The stack of PRs this one belongs to (see lib/stack.ts), flattened
   // depth-first from its root. Null when the PR isn't stacked.
   stack: StackEntry[] | null;
+  // The PRs before and after this one in `stack`, with the commit to open
+  // each at (see getAdjacentPRs). Null when the PR isn't stacked.
+  adjacentPRs: { previous: AdjacentPR | null; next: AdjacentPR | null } | null;
 }
 
 export type AutosquashView = ({ error: null } & AutosquashResult) | { error: string };
