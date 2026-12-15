@@ -159,12 +159,11 @@ export interface Author {
 // A file (optionally scoped to one specific commit's own diff) the reviewer
 // has flagged as already looked at, so a later sync/visit doesn't nag them
 // about it again. `commit_sha` NULL means "the cumulative/PR-wide diff for
-// this file", not any one commit. `content_hash` is the git blob hash of the
-// file at the relevant point (commit_sha, or the PR's head_commit when
-// NULL) captured at mark time - content-addressed, so it stays valid across
-// a rebase/amend that changes SHAs without touching this file's content, and
-// invalidates the moment the content actually does (see getBlobHash and the
-// reviewed-files API route, which computes the current hash and compares).
+// this file", not any one commit. `content_hash` is the patch hash of the
+// file's changes in that diff, captured at mark time, so the mark stays
+// current across a rebase that leaves those changes the same (see
+// lib/reviewed-marks.ts). Marks made before patch hashes hold the file's blob
+// hash instead.
 export interface ReviewedFile {
   id: number;
   pr_id: number;
@@ -1414,24 +1413,23 @@ export function getReviewedFiles(prUuid: string): ReviewedFile[] {
     .all(pr.id) as unknown as ReviewedFile[];
 }
 
-// Re-points every per-commit mark at the SHA its commit was rewritten to by
-// a rebase/amend, so marks survive a sync that only renamed commits.
-// `matched` is computeCommitCorrespondence()'s old -> new mapping; pairs
-// where the SHA is unchanged are skipped. Returns how many marks moved.
+// One reviewed-file mark's new place and hash, as planReviewedFileMoves
+// (lib/reviewed-marks.ts) computes them after a sync.
+export interface ReviewedFileMoveRow {
+  filePath: string;
+  fromCommitSha: string | null;
+  toCommitSha: string | null;
+  contentHash: string;
+}
+
+// Moves each mark in `moves` to its new commit with its new hash, keeping
+// when it was marked. Returns how many marks moved.
 //
-// `content_hash` rides along untouched, which is the whole point: whether a
-// relocated mark still counts stays a pure content question, answered by the
-// GET /api/prs/[id] route re-hashing the file at the *new* SHA. A commit the
-// rebase carried over verbatim keeps its marks; one whose content really did
-// change has them go stale, exactly as it would have without the rebase.
-//
-// Marks whose commit went unmatched (dropped, squashed, split in two) are
-// deliberately left where they are rather than deleted: nothing reads them
-// while their SHA is absent from the commit list, and dropping them would
-// permanently discard review state on what may well be a half-finished
-// rebase the user is about to undo.
-export function relocateReviewedFiles(prUuid: string, matched: Map<string, string>): number {
-  const moves = [...matched].filter(([oldSha, newSha]) => oldSha !== newSha);
+// Reads every source row up front, then deletes and re-inserts, rather than
+// UPDATEing one mark at a time: a set of moves that chains (A -> B while
+// B -> C) would otherwise let the first move overwrite the second's source
+// row before it was read.
+export function moveReviewedFiles(prUuid: string, moves: ReviewedFileMoveRow[]): number {
   if (moves.length === 0) return 0;
 
   const db = getDatabase();
@@ -1440,44 +1438,37 @@ export function relocateReviewedFiles(prUuid: string, matched: Map<string, strin
     | undefined;
   if (!pr) return 0;
 
-  const newShaByOldSha = new Map(moves);
-  const placeholders = moves.map(() => '?').join(', ');
-  // Read every affected row up front, then delete and re-insert, rather than
-  // UPDATEing one SHA at a time: a mapping that chains (A -> B while B -> C)
-  // would otherwise let the first pair overwrite the second pair's source
-  // rows before they were ever read.
-  const rows = db
-    .prepare(
-      `SELECT file_path, commit_sha, content_hash, marked_at FROM reviewed_files
-       WHERE pr_id = ? AND commit_sha IN (${placeholders})`,
-    )
-    .all(pr.id, ...moves.map(([oldSha]) => oldSha)) as Pick<
-    ReviewedFile,
-    'file_path' | 'commit_sha' | 'content_hash' | 'marked_at'
-  >[];
+  const select = db.prepare(
+    'SELECT marked_at FROM reviewed_files WHERE pr_id = ? AND file_path = ? AND commit_sha IS ?',
+  );
+  const rows = moves
+    .map((move) => {
+      const row = select.get(pr.id, move.filePath, move.fromCommitSha) as
+        | { marked_at: string }
+        | undefined;
+      return row ? { ...move, markedAt: row.marked_at } : null;
+    })
+    .filter((row) => row !== null);
   if (rows.length === 0) return 0;
 
   runTransaction(db, () => {
     const del = db.prepare(
-      'DELETE FROM reviewed_files WHERE pr_id = ? AND file_path = ? AND commit_sha = ?',
+      'DELETE FROM reviewed_files WHERE pr_id = ? AND file_path = ? AND commit_sha IS ?',
     );
-    for (const row of rows) del.run(pr.id, row.file_path, row.commit_sha);
+    for (const row of rows) {
+      del.run(pr.id, row.filePath, row.fromCommitSha);
+      del.run(pr.id, row.filePath, row.toCommitSha);
+    }
 
-    // OR REPLACE so a mark already sitting on the destination SHA is
-    // superseded by the one moving onto it (same file, same commit, and the
-    // moved one is the mark the reviewer actually made against this content).
+    // A mark already on the destination is replaced by the one moving onto
+    // it (same file, same commit, and the moved one is the mark the reviewer
+    // made on these changes).
     const ins = db.prepare(
       `INSERT OR REPLACE INTO reviewed_files (pr_id, file_path, commit_sha, content_hash, marked_at)
        VALUES (?, ?, ?, ?, ?)`,
     );
     for (const row of rows) {
-      ins.run(
-        pr.id,
-        row.file_path,
-        newShaByOldSha.get(row.commit_sha as string)!,
-        row.content_hash,
-        row.marked_at,
-      );
+      ins.run(pr.id, row.filePath, row.toCommitSha, row.contentHash, row.markedAt);
     }
   });
   checkpoint();
@@ -1537,11 +1528,11 @@ export function getReviewedCommitMessages(prUuid: string): ReviewedCommitMessage
     .all(pr.id) as unknown as ReviewedCommitMessage[];
 }
 
-// The reviewed_commit_messages counterpart of relocateReviewedFiles - same
-// rebase problem, same resolution (see that function for why content_hash
-// rides along untouched and why unmatched commits keep their marks). Simpler
-// only because the row's identity is the commit SHA alone, so a chained
-// mapping can be handled by deleting every source row before re-inserting.
+// The reviewed_commit_messages counterpart of moveReviewedFiles, for a sync
+// that rewrote commits: each mark follows its commit, with content_hash
+// untouched, so a reworded message reads as not current. Marks on a commit
+// that matched nothing stay where they are. A chained mapping is handled by
+// deleting every source row before re-inserting.
 export function relocateReviewedCommitMessages(
   prUuid: string,
   matched: Map<string, string>,

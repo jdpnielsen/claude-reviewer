@@ -98,9 +98,10 @@ export interface CommitInfo {
 
 // A file (optionally scoped to one specific commit's own diff, else the
 // cumulative/PR-wide diff) flagged as already reviewed. `current` is false
-// once the file's content has changed since marking (a rebase/amend alone
-// doesn't flip this - see lib/git.ts's getBlobHash) - the UI treats a
-// non-current mark the same as no mark at all.
+// once the file's changes in that diff differ from the ones it was marked on
+// (a rebase that leaves them the same doesn't flip this - see
+// lib/reviewed-marks.ts) - the UI treats a non-current mark the same as no
+// mark at all.
 //
 // `via` is set on a mark that isn't stored but follows from the ones that are,
 // across the autosquash preview (see lib/reviewed-cascade.ts): 'preview' when

@@ -7,14 +7,14 @@ import {
   unsetReviewedCommitMessage,
   unsetReviewedFilesForCommit,
 } from '@/lib/database';
-import { parseDiffFiles } from '@/lib/diff';
-import { getBlobHash, getCommitDiff, getCommitMessageHash, isPRCommit } from '@/lib/git';
+import { getCommitMessageHash, isPRCommit } from '@/lib/git';
 import {
   cascadeGroups,
   commitFilePaths,
   unmarkFileCascade,
   unmarkMessageCascade,
 } from '@/lib/reviewed-cascade';
+import { commitFileHashes } from '@/lib/reviewed-marks';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -45,16 +45,15 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Unknown commit for this PR' }, { status: 400 });
     }
 
-    const files = parseDiffFiles(getCommitDiff(pr.repo_path, commitSha));
-    for (const file of files) {
-      const contentHash = getBlobHash(pr.repo_path, commitSha, file.path) ?? 'deleted';
-      setReviewedFile(id, file.path, commitSha, contentHash);
+    const hashes = commitFileHashes(pr.repo_path, commitSha);
+    for (const [filePath, contentHash] of hashes) {
+      setReviewedFile(id, filePath, commitSha, contentHash);
     }
 
     const messageHash = getCommitMessageHash(pr.repo_path, commitSha);
     if (messageHash !== null) setReviewedCommitMessage(id, commitSha, messageHash);
 
-    return NextResponse.json({ success: true, fileCount: files.length });
+    return NextResponse.json({ success: true, fileCount: hashes.size });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });

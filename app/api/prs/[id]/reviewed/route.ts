@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getPRByUuid, setReviewedFile, unsetReviewedFile } from '@/lib/database';
-import { getBlobHash, isPRCommit } from '@/lib/git';
+import { isPRCommit } from '@/lib/git';
 import { cascadeGroups, commitFilePaths, unmarkFileCascade } from '@/lib/reviewed-cascade';
+import { markHash } from '@/lib/reviewed-marks';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -34,11 +35,13 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       }
     }
 
-    const refSha = resolvedCommitSha ?? pr.head_commit;
-    // 'deleted' is a stable sentinel, not a real blob hash - it only ever
-    // matches itself, so a file that no longer exists here stays "reviewed"
-    // until it's restored (a real, different blob hash) or removed again.
-    const contentHash = getBlobHash(pr.repo_path, refSha, filePath) ?? 'deleted';
+    const contentHash = markHash(
+      pr.repo_path,
+      pr.base_commit,
+      pr.head_commit,
+      resolvedCommitSha,
+      filePath,
+    );
 
     setReviewedFile(id, filePath, resolvedCommitSha, contentHash);
     return NextResponse.json({ success: true });
