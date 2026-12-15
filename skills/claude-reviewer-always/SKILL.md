@@ -92,4 +92,6 @@ looked yet, the work isn't done, it's just parked.
 The same goes for `claude-reviewer approve`: approving your own PR is not a review.
 Run it only when the user, in this conversation, asks you to approve that PR - for
 example to re-apply an approval a rebase reset, after checking `since-approval` -
-and never to unblock your own work.
+and never to unblock your own work. `claude-reviewer mark-reviewed` follows the same
+rule: re-mark reviewed files or commit messages only when the user asks, after
+checking `since-reviewed`.

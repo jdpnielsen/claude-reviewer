@@ -212,6 +212,8 @@ claude-reviewer comments a1b2c3d4 -f json           # machine-readable, for scri
 | `resolve <id> <comment-uuid> [--reopen]` | Mark a thread resolved, or unresolved again. Resolving is the reviewer's call once they've read your reply - only do it when they've asked you to. |
 | `since-approval <id> [-f json]` | What changed since the PR's latest approval, e.g. after an `update` reset it: the files whose changes are the same, the diff then and now of each file whose changes differ, and files added to or dropped from the PR. Read-only. Fails when the PR was never approved or its latest review requested changes. |
 | `approve <id> "message" [-a author]` | Approve the PR, recorded as a review summary by `-a` (default `claude`); the message says what you checked. **Only when the user asked you to** - see Approving below. |
+| `since-reviewed <id> [-c sha] [-f json]` | The reviewed marks (files, on the PR's diff or on one commit, and commit messages) whose changes differ from the ones they were made on: the diff or message then and now, or a note that the commit left the PR. `-c` limits it to marks on one commit (a sha prefix). Read-only. Marks made before the CLI stored the diff show it as not recorded. |
+| `mark-reviewed <id> [files...] [-c sha] [-m] [--stale]` | Mark files reviewed on the PR's diff, or on commit `-c`; `-c` with no files marks the whole commit (message and files); `-m` marks its message; `--stale` re-marks every stale mark (on `-c` only, if given) that still has changes. **Only when the user asked you to** - see Approving below. |
 | `authors list` / `add <name> --kind human\|agent` / `edit <name>` / `remove <name>` / `set-default <name>` | Manage the roster of reviewer/agent identities replies get attributed to. |
 | `update <id> [-t title] [-d description] [-b base] [-h head] [-r repo]` | Re-diff after new commits; resets status to pending, except that an approval stays when the PR's changes are the same (a rebase or a reworded commit message; whitespace counts). Relocates comments and the web UI's "reviewed" marks onto rewritten SHAs, so a rebase/amend doesn't reset them - a file mark stays current while the file's changes are the same, and follows them to another commit when a commit is split - and lists any open thread it couldn't re-anchor (see below). `-t` retitles the PR and `-d` replaces its description (markdown, rendered in the web UI - omit to keep the current one, `-d ""` to clear it). `-b` retargets it at a new base branch, `-h` repoints it at a new head branch; either re-diffs and relocates. Warns when PRs stacked on this one are left on its old commits (run `restack`). `-r` moves the PR to another checkout of its repo (saved as its `repo_path`), e.g. after its worktree was removed. Refs are validated first (both of them, in the new checkout, when `-r` moves it), and base can't equal head. |
 | `watch <id> [--until ...]` | Block until feedback arrives. Default `--until feedback_given`. |
@@ -245,6 +247,17 @@ changed the PR's changes, and they ask whether the approval still holds:
 
 When in doubt, don't approve - ask. Asking "can I approve this?" in the middle of a
 task is not the user asking you to.
+
+Reviewed marks work the same way. An `update` that changes a file's changes leaves
+the marks made on them stale, on the PR's diff or on one commit, and a reword leaves
+a commit-message mark stale. When the user asks you to re-mark them:
+
+1. `since-reviewed <id>` (`-c <sha>` for one commit) lists the stale marks, each with
+   the diff or message then and now.
+2. Report each difference as above.
+3. Re-mark only the ones the user agreed to: `mark-reviewed <id> <files...> [-c sha]`,
+   `mark-reviewed <id> -c <sha> -m` for a message, or `mark-reviewed <id> --stale` when
+   the user asked for all of them.
 
 ## Mirroring a GitHub PR
 
@@ -293,7 +306,7 @@ what `gh` returns, and re-run the same pipe later to pick up new comments.
   -b <base>` / `-h <head>` / `-t "New title"` fixes any of them in place, keeping
   the review thread. `-h` is the one to reach for when the work was redone on a
   fresh branch and you want the existing review to follow it.
-- **Approving is the reviewer's call**: run `approve` only when the user, in this
+- **Approving is the reviewer's call**: run `approve` (or `mark-reviewed`) only when the user, in this
   conversation, asked you to approve this PR or to re-apply its approval - never on
   your own initiative, after addressing feedback, because review is taking long, or
   to unblock a merge. See Approving below.
