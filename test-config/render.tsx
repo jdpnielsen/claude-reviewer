@@ -1,4 +1,5 @@
 import { MantineProvider } from '@mantine/core';
+import { ModalsProvider } from '@mantine/modals';
 import { render as rtlRender, type RenderOptions } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -14,14 +15,15 @@ function Providers({ children }: { children: ReactNode }) {
       withCssVariables={false}
       withGlobalClasses={false}
     >
-      {children}
+      <ModalsProvider>{children}</ModalsProvider>
     </MantineProvider>
   );
 }
 
-// @testing-library/react's render, inside the MantineProvider the app wraps
-// every page in. withCssVariables and withGlobalClasses off leave out the <style>
-// elements the provider renders, so a test's container holds only what it rendered.
+// @testing-library/react's render, inside the MantineProvider and
+// ModalsProvider the app wraps every page in. withCssVariables and
+// withGlobalClasses off leave out the <style> elements MantineProvider
+// renders, so a test's container holds only what it rendered.
 export function render(ui: ReactElement, options?: Omit<RenderOptions, 'wrapper'>) {
   return rtlRender(ui, { wrapper: Providers, ...options });
 }

@@ -55,7 +55,7 @@ const NOT_COMPONENTS = new Set([
   'components/pr/comments/TargetedCommentContext.ts',
   'components/pr/comments/firstLineOf.ts',
   'components/app-shell/QueryProvider.tsx',
-  'components/app-shell/ThemeProvider.tsx',
+  'components/app-shell/MantineProviders.tsx',
 ]);
 
 function listComponentFiles(dir: string): string[] {

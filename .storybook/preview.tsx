@@ -1,11 +1,11 @@
 import { MantineProvider } from '@mantine/core';
+import { ModalsProvider } from '@mantine/modals';
 import type { Preview } from '@storybook/nextjs-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import '@mantine/core/styles.css';
 
 import '../app/globals.css';
-import { ConfirmProvider } from '../components/shared/ui/ConfirmDialog';
 import { SyntaxThemeProvider } from '../lib/syntax-theme';
 import { cssVariablesResolver, theme } from '../lib/theme';
 
@@ -63,11 +63,11 @@ const preview: Preview = {
           <QueryClientProvider
             client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
           >
-            <ConfirmProvider>
+            <ModalsProvider>
               <SyntaxThemeProvider>
                 <Story />
               </SyntaxThemeProvider>
-            </ConfirmProvider>
+            </ModalsProvider>
           </QueryClientProvider>
         </NuqsTestingAdapter>
       </MantineProvider>

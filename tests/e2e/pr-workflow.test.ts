@@ -201,11 +201,12 @@ describe('PR Workflow E2E Tests', () => {
       const deleteBtn = await el.$('.delete-btn');
       if (!deleteBtn) throw new Error('Delete button not found');
       await deleteBtn.click();
-      await page.waitForSelector('.confirm-dialog-backdrop', { timeout: 5000 });
+      await page.getByRole('dialog').waitFor({ timeout: 5000 });
     }
 
     async function confirmDialogMessage(): Promise<string> {
-      return page.$eval('.confirm-dialog-message', (el) => el.textContent ?? '');
+      // confirm() renders the message as the modal's only paragraph.
+      return (await page.getByRole('dialog').locator('p').textContent()) ?? '';
     }
 
     // The delete button removes the comment from local state optimistically,
@@ -219,14 +220,14 @@ describe('PR Workflow E2E Tests', () => {
         (resp) => resp.request().method() === 'DELETE' && resp.url().includes('/comments'),
         { timeout: 10000 },
       );
-      await page.click('.confirm-dialog-confirm-btn');
-      await page.waitForSelector('.confirm-dialog-backdrop', { state: 'hidden', timeout: 5000 });
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+      await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5000 });
       await deleteRequestPromise;
     }
 
     async function cancelConfirmDialog() {
-      await page.click('.confirm-dialog-cancel-btn');
-      await page.waitForSelector('.confirm-dialog-backdrop', { state: 'hidden', timeout: 5000 });
+      await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+      await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5000 });
     }
 
     test('shows a confirm dialog and removes a comment with no replies', async () => {

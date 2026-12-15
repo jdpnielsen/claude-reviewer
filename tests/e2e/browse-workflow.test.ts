@@ -468,9 +468,9 @@ describe('Browse Workflow E2E Tests', () => {
         { timeout: 20000 },
       );
       await page.click('.delete-btn');
-      await page.waitForSelector('.confirm-dialog-backdrop', { timeout: 5000 });
-      await page.click('.confirm-dialog-confirm-btn');
-      await page.waitForSelector('.confirm-dialog-backdrop', { state: 'hidden', timeout: 5000 });
+      await page.getByRole('dialog').waitFor({ timeout: 5000 });
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+      await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5000 });
       await deleteRequestPromise;
 
       await waitForText(
