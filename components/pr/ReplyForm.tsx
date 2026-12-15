@@ -2,8 +2,8 @@
 
 import { useCommentThreadContext } from './CommentThreadContext';
 import type { Comment } from '@/app/prs/[id]/types';
-import { canSuggestOn, submitOnModEnter } from '@/app/prs/[id]/utils';
-import AutoGrowTextarea from '@/components/ui/AutoGrowTextarea';
+import { canSuggestOn } from '@/app/prs/[id]/utils';
+import CommentComposer from '@/components/CommentComposer';
 
 // The reply box under a CommentThread, while that thread is the one being
 // replied to.
@@ -11,32 +11,24 @@ export default function ReplyForm({ comment }: { comment: Comment }) {
   const { replyContent, setReplyContent, setReplyingTo, addReply, insertReplySuggestion } =
     useCommentThreadContext();
   return (
-    <div className="reply-form">
-      <AutoGrowTextarea
-        focused
-        placeholder="Write a reply..."
-        value={replyContent}
-        onChange={(e) => setReplyContent(e.target.value)}
-        onKeyDown={submitOnModEnter(() => addReply(comment.uuid))}
-        rows={2}
-      />
-      <div className="comment-actions">
-        <button onClick={() => addReply(comment.uuid)}>Reply</button>
-        {canSuggestOn(comment) && (
-          <button className="suggest-change-btn" onClick={() => insertReplySuggestion(comment)}>
-            Insert suggestion
-          </button>
-        )}
-        <button
-          className="cancel"
-          onClick={() => {
-            setReplyingTo(null);
-            setReplyContent('');
-          }}
-        >
-          Cancel
+    <CommentComposer
+      className="reply-form"
+      placeholder="Write a reply..."
+      value={replyContent}
+      onChange={setReplyContent}
+      onSubmit={() => addReply(comment.uuid)}
+      submitLabel="Reply"
+      onCancel={() => {
+        setReplyingTo(null);
+        setReplyContent('');
+      }}
+      rows={2}
+    >
+      {canSuggestOn(comment) && (
+        <button className="suggest-change-btn" onClick={() => insertReplySuggestion(comment)}>
+          Insert suggestion
         </button>
-      </div>
-    </div>
+      )}
+    </CommentComposer>
   );
 }

@@ -3,7 +3,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { EditingComment } from '@/app/prs/[id]/types';
-import { submitOnModEnter } from '@/app/prs/[id]/utils';
+import CommentComposer from '@/components/CommentComposer';
 
 // Edits a comment's or a reply's text in place.
 export default function CommentEditForm({
@@ -16,20 +16,14 @@ export default function CommentEditForm({
   save: () => void;
 }) {
   return (
-    <div className="edit-comment-form">
-      <textarea
-        ref={(el) => el?.focus()}
-        value={editing.content}
-        onChange={(e) => setEditing({ ...editing, content: e.target.value })}
-        onKeyDown={submitOnModEnter(save)}
-        rows={3}
-      />
-      <div className="comment-actions">
-        <button onClick={save}>Save</button>
-        <button className="cancel" onClick={() => setEditing(null)}>
-          Cancel
-        </button>
-      </div>
-    </div>
+    <CommentComposer
+      className="edit-comment-form"
+      value={editing.content}
+      onChange={(content) => setEditing({ ...editing, content })}
+      onSubmit={save}
+      submitLabel="Save"
+      onCancel={() => setEditing(null)}
+      rows={3}
+    />
   );
 }

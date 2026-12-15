@@ -1,5 +1,3 @@
-import type { KeyboardEvent } from 'react';
-
 import type {
   Comment,
   CommitInfo,
@@ -9,16 +7,6 @@ import type {
   ReviewedVia,
 } from './types';
 import { CommentTargetType, LineType } from '@/lib/enum';
-
-// Cmd+Enter (macOS) or Ctrl+Enter (elsewhere) submits a comment form from its
-// textarea, mirroring GitHub's convention, without swallowing a plain Enter
-// (which should still just insert a newline).
-export const submitOnModEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-    e.preventDefault();
-    submit();
-  }
-};
 
 // Limit lines rendered per file for performance on large diffs.
 export const MAX_LINES_DEFAULT = 300;
