@@ -1,38 +1,18 @@
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --header-bg: #f6f8fa;
-  --border: #d0d7de;
-  --primary: #0969da;
-  --primary-hover: #0550ae;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0d1117;
-    --foreground: #ededed;
-    --header-bg: #161b22;
-    --border: #30363d;
-    --primary: #2f81f7;
-    --primary-hover: #58a6ff;
-  }
-}
-
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
+  color: var(--gh-fg);
+  background: var(--gh-canvas);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
   margin: 0;
   padding: 0;
 }
 
 header {
-  background-color: var(--header-bg);
-  border-bottom: 1px solid var(--border);
+  background-color: var(--gh-canvas-subtle);
+  border-bottom: 1px solid var(--gh-border);
   padding: 1rem 2rem;
   display: flex;
   justify-content: space-between;
@@ -57,13 +37,13 @@ header {
 
 .app-header-tagline {
   font-size: 0.9rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .header-nav {
   display: flex;
   gap: 0.25rem;
-  background: #21262d;
+  background: var(--gh-surface);
   padding: 0.25rem;
   border-radius: 6px;
 }
@@ -75,7 +55,7 @@ header {
   padding: 0.5rem 1rem;
   border-radius: 4px;
   text-decoration: none;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.875rem;
   font-weight: 500;
   transition:
@@ -84,13 +64,13 @@ header {
 }
 
 .nav-tab:hover {
-  color: #c9d1d9;
-  background: #30363d;
+  color: var(--gh-fg);
+  background: var(--gh-border);
 }
 
 .nav-tab.active {
-  color: #c9d1d9;
-  background: #30363d;
+  color: var(--gh-fg);
+  background: var(--gh-border);
 }
 
 .container {
@@ -100,14 +80,14 @@ header {
 }
 
 .card {
-  border: 1px solid var(--border);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
   padding: 1.5rem;
   margin-bottom: 1.5rem;
 }
 
 button {
-  background-color: var(--primary);
+  background-color: var(--gh-accent-emphasis);
   color: white;
   border: none;
   padding: 0.5rem 1rem;
@@ -120,7 +100,7 @@ button {
    keeps this a fallback for plain buttons instead of outranking every button's
    own color via the :hover pseudo-class's specificity bump. */
 :where(button):hover {
-  background-color: var(--primary-hover);
+  background-color: var(--gh-accent-fg);
 }
 
 input,
@@ -128,7 +108,7 @@ select,
 textarea {
   box-sizing: border-box;
   padding: 0.5rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -155,13 +135,13 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   text-decoration: none;
   margin-bottom: 1rem;
 }
 
 .back-link:hover {
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
 }
 
 .pr-title-row {
@@ -178,7 +158,7 @@ textarea {
 }
 
 .pr-icon {
-  color: #3fb950;
+  color: var(--gh-success-fg);
 }
 
 .status-badge {
@@ -201,7 +181,7 @@ textarea {
 .pr-meta {
   display: flex;
   gap: 1rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.875rem;
 }
 
@@ -213,7 +193,7 @@ textarea {
 
 .branch-info {
   font-family: monospace;
-  background: #21262d;
+  background: var(--gh-surface);
   padding: 0.125rem 0.5rem;
   border-radius: 4px;
 }
@@ -241,7 +221,7 @@ textarea {
   position: absolute;
   inset: auto 0 0 0;
   height: 0.7em;
-  background: linear-gradient(to bottom, transparent, var(--background));
+  background: linear-gradient(to bottom, transparent, var(--gh-canvas));
   pointer-events: none;
 }
 
@@ -251,17 +231,17 @@ textarea {
   gap: 0.25rem;
   margin-top: 0.5rem;
   padding: 0.25rem 0.5rem;
-  background: #21262d;
-  border: 1px solid #30363d;
+  background: var(--gh-surface);
+  border: 1px solid var(--gh-border);
   border-radius: 4px;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
   cursor: pointer;
 }
 
 .pr-description-toggle:hover {
-  background: #30363d;
-  color: #c9d1d9;
+  background: var(--gh-border);
+  color: var(--gh-fg);
 }
 
 /* The description and its Edit button side by side; with no description the
@@ -285,23 +265,23 @@ textarea {
   margin-top: 1rem;
   padding: 0.25rem 0.5rem;
   background: transparent;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 4px;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
   cursor: pointer;
 }
 
 .pr-description-edit:hover {
-  background: #21262d;
-  color: #c9d1d9;
+  background: var(--gh-surface);
+  color: var(--gh-fg);
 }
 
 /* MarkdownEditor: GitHub-style Write/Preview box. */
 .md-editor {
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
-  background: #0d1117;
+  background: var(--gh-canvas);
 }
 
 .md-editor-header {
@@ -311,8 +291,8 @@ textarea {
   flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.375rem 0.5rem 0;
-  border-bottom: 1px solid #30363d;
-  background: #161b22;
+  border-bottom: 1px solid var(--gh-border);
+  background: var(--gh-canvas-subtle);
   border-radius: 6px 6px 0 0;
 }
 
@@ -326,16 +306,16 @@ textarea {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px 6px 0 0;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.8rem;
   cursor: pointer;
 }
 
 .md-editor-tabs button.active {
-  background: #0d1117;
-  border-color: #30363d;
-  border-bottom-color: #0d1117;
-  color: #c9d1d9;
+  background: var(--gh-canvas);
+  border-color: var(--gh-border);
+  border-bottom-color: var(--gh-canvas);
+  color: var(--gh-fg);
 }
 
 .md-editor-toolbar {
@@ -355,13 +335,13 @@ textarea {
   background: transparent;
   border: none;
   border-radius: 4px;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   cursor: pointer;
 }
 
 .md-editor-toolbar button:hover {
-  background: #30363d;
-  color: #c9d1d9;
+  background: var(--gh-border);
+  color: var(--gh-fg);
 }
 
 .md-editor-input {
@@ -371,10 +351,10 @@ textarea {
   padding: 0.5rem;
   min-height: 8rem;
   max-height: 60vh;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 4px;
-  background: #161b22;
-  color: #c9d1d9;
+  background: var(--gh-canvas-subtle);
+  color: var(--gh-fg);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.85rem;
   line-height: 1.5;
@@ -383,7 +363,7 @@ textarea {
 
 .md-editor-input:focus {
   outline: none;
-  border-color: #1f6feb;
+  border-color: var(--gh-accent-emphasis);
 }
 
 .md-editor-preview {
@@ -393,13 +373,13 @@ textarea {
 }
 
 .md-editor-empty {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-style: italic;
 }
 
 .md-editor-error {
   margin: 0 0.5rem 0.5rem;
-  color: #f85149;
+  color: var(--gh-danger-fg);
   font-size: 0.8rem;
 }
 
@@ -412,7 +392,7 @@ textarea {
 }
 
 .md-editor-hint {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
 }
 
@@ -448,15 +428,15 @@ textarea {
   align-items: center;
   justify-content: center;
   padding: 0.375rem;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
-  background: #21262d;
-  color: #c9d1d9;
+  background: var(--gh-surface);
+  color: var(--gh-fg);
   cursor: pointer;
 }
 
 .commit-nav-btn:hover:not(:disabled) {
-  background: #30363d;
+  background: var(--gh-border);
 }
 
 .commit-nav-btn:disabled {
@@ -469,10 +449,10 @@ textarea {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
-  background: #21262d;
-  color: #c9d1d9;
+  background: var(--gh-surface);
+  color: var(--gh-fg);
   font-size: 0.8rem;
   cursor: pointer;
   min-width: 0;
@@ -480,7 +460,7 @@ textarea {
 }
 
 .commit-selector-trigger:hover {
-  background: #30363d;
+  background: var(--gh-border);
 }
 
 .commit-selector-label {
@@ -497,8 +477,8 @@ textarea {
   max-width: calc(100vw - 2rem);
   max-height: 320px;
   overflow-y: auto;
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--gh-canvas-subtle);
+  border: 1px solid var(--gh-border);
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
   padding: 0.5rem;
@@ -515,9 +495,9 @@ textarea {
    .busy marks one whose request is in flight. */
 .pr-action {
   padding: 0.25rem 0.75rem;
-  background: #21262d;
+  background: var(--gh-surface);
   font-size: 0.75rem;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 4px;
   display: flex;
   align-items: center;
@@ -534,24 +514,24 @@ textarea {
 }
 
 .pr-action.reopen {
-  color: #3fb950;
+  color: var(--gh-success-fg);
 }
 
 .pr-action.sync {
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
 }
 
 .pr-action.danger {
-  color: #f85149;
+  color: var(--gh-danger-fg);
 }
 
 .pr-action.primary {
-  color: #ffffff;
-  border-color: #238636;
+  color: var(--gh-fg-on-emphasis);
+  border-color: var(--gh-success-emphasis);
 }
 
 .pr-action.primary:not(:disabled) {
-  background: #238636;
+  background: var(--gh-success-emphasis);
 }
 
 .close-menu {
@@ -563,8 +543,8 @@ textarea {
   top: calc(100% + 0.375rem);
   right: 0;
   width: 280px;
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--gh-canvas-subtle);
+  border: 1px solid var(--gh-border);
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
   padding: 0.25rem;
@@ -580,13 +560,13 @@ textarea {
   background: none;
   border: none;
   border-radius: 6px;
-  color: #e6edf3;
+  color: var(--gh-fg-strong);
   text-align: left;
   cursor: pointer;
 }
 
 .close-menu-panel button:hover {
-  background: #21262d;
+  background: var(--gh-surface);
 }
 
 .close-menu-panel button svg {
@@ -602,7 +582,7 @@ textarea {
 
 .close-menu-panel small {
   display: block;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
 }
 
@@ -612,23 +592,23 @@ textarea {
   gap: 0.5rem;
   margin-top: 0.25rem;
   padding: 0.5rem 0.625rem 0.375rem;
-  border-top: 1px solid #30363d;
-  color: #8b949e;
+  border-top: 1px solid var(--gh-border);
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
   cursor: pointer;
 }
 
 .close-menu-option code {
-  color: #e6edf3;
+  color: var(--gh-fg-strong);
   font-size: 0.75rem;
 }
 
 .commit-message-panel {
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 8px;
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
-  background: #0d1117;
+  background: var(--gh-canvas);
 }
 
 .commit-message-header {
@@ -640,7 +620,7 @@ textarea {
      off the edge. */
   flex-wrap: wrap;
   gap: 0.5rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.8rem;
   margin-bottom: 0.5rem;
 }
@@ -671,7 +651,7 @@ textarea {
 }
 
 .copyable-text:hover {
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
 }
 
 .copyable-text-icon {
@@ -686,13 +666,13 @@ textarea {
 }
 
 .copyable-text.copied .copyable-text-icon {
-  color: #3fb950;
+  color: var(--gh-success-fg);
 }
 
 .commit-message-body {
   font-family: monospace;
   font-size: 0.85rem;
-  color: #c9d1d9;
+  color: var(--gh-fg);
   white-space: pre-wrap;
   word-break: break-word;
   margin: 0 0 0.5rem;
@@ -707,23 +687,23 @@ textarea {
   align-items: center;
   gap: 0.375rem;
   padding: 0.375rem 0.75rem;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 4px;
   background: transparent;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   cursor: pointer;
   font-size: 0.75rem;
 }
 
 .commit-message-comment-btn:hover {
-  background: #21262d;
-  color: #c9d1d9;
+  background: var(--gh-surface);
+  color: var(--gh-fg);
 }
 
 .pr-tabs {
   display: flex;
   gap: 0.25rem;
-  background: #21262d;
+  background: var(--gh-surface);
   padding: 0.25rem;
   border-radius: 6px;
   width: fit-content;
@@ -733,7 +713,7 @@ textarea {
   padding: 0.5rem 1rem;
   border-radius: 4px;
   background: transparent;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   border: none;
   cursor: pointer;
   font-size: 0.875rem;
@@ -744,24 +724,24 @@ textarea {
 }
 
 .pr-tab:hover {
-  color: #c9d1d9;
-  background: #30363d;
+  color: var(--gh-fg);
+  background: var(--gh-border);
 }
 
 .pr-tab.active {
-  color: #c9d1d9;
-  background: #30363d;
+  color: var(--gh-fg);
+  background: var(--gh-border);
 }
 
 .pr-tab .count {
-  background: #30363d;
+  background: var(--gh-border);
   padding: 0.125rem 0.5rem;
   border-radius: 10px;
   font-size: 0.75rem;
 }
 
 .pr-tab.active .count {
-  background: #484f58;
+  background: var(--gh-border-strong);
 }
 
 .pr-layout {
@@ -786,12 +766,12 @@ textarea {
 .pr-main {
   height: 100%;
   overflow-y: auto;
-  background: #0d1117;
+  background: var(--gh-canvas);
 }
 
 .sidebar-section {
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--gh-canvas-subtle);
+  border: 1px solid var(--gh-border);
   border-radius: 8px;
   padding: 1rem;
   margin-bottom: 1rem;
@@ -800,7 +780,7 @@ textarea {
 .sidebar-section h3 {
   font-size: 0.875rem;
   margin: 0 0 0.75rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .file-list {
@@ -816,7 +796,7 @@ textarea {
   padding: 0.35rem 0.5rem;
   background: transparent;
   border: none;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   cursor: pointer;
   font-size: 0.8rem;
   text-align: left;
@@ -824,8 +804,8 @@ textarea {
 }
 
 .folder-item:hover {
-  color: #c9d1d9;
-  background: #21262d;
+  color: var(--gh-fg);
+  background: var(--gh-surface);
 }
 
 .folder-item .folder-icon {
@@ -852,7 +832,7 @@ textarea {
   padding: 0.5rem;
   background: transparent;
   border: none;
-  color: #c9d1d9;
+  color: var(--gh-fg);
   cursor: pointer;
   border-radius: 4px;
   text-align: left;
@@ -862,7 +842,7 @@ textarea {
 
 .file-item:hover,
 .file-item.active {
-  background: #21262d;
+  background: var(--gh-surface);
 }
 
 .file-name {
@@ -878,18 +858,18 @@ textarea {
 }
 
 .additions {
-  color: #3fb950;
+  color: var(--gh-success-fg);
 }
 
 .deletions {
-  color: #f85149;
+  color: var(--gh-danger-fg);
   margin-left: 0.25rem;
 }
 
 .commit-sha {
   font-family: monospace;
   font-size: 0.75rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   margin-left: auto;
   flex-shrink: 0;
 }
@@ -908,7 +888,7 @@ textarea {
   padding: 0.5rem 0.75rem;
   border: none;
   border-radius: 6px;
-  background: #238636;
+  background: var(--gh-success-emphasis);
   color: white;
   font-size: 0.8rem;
   white-space: nowrap;
@@ -916,7 +896,7 @@ textarea {
 }
 
 .review-dropdown-trigger:hover {
-  background: #2ea043;
+  background: var(--gh-success-hover);
 }
 
 .review-dropdown-panel {
@@ -925,8 +905,8 @@ textarea {
   right: 0;
   width: 420px;
   max-width: calc(100vw - 2rem);
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--gh-canvas-subtle);
+  border: 1px solid var(--gh-border);
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
   padding: 1rem;
@@ -936,23 +916,23 @@ textarea {
 .review-dropdown-header h4 {
   margin: 0 0 0.75rem;
   font-size: 0.95rem;
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 .review-dropdown-textarea {
   width: 100%;
   padding: 0.5rem;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
-  background: #0d1117;
-  color: #c9d1d9;
+  background: var(--gh-canvas);
+  color: var(--gh-fg);
   resize: vertical;
   margin-bottom: 0.75rem;
 }
 
 .review-dropdown-textarea:focus {
   outline: none;
-  border-color: #58a6ff;
+  border-color: var(--gh-accent-fg);
 }
 
 .review-dropdown-options {
@@ -960,7 +940,7 @@ textarea {
   flex-direction: column;
   gap: 0.5rem;
   padding-bottom: 0.75rem;
-  border-bottom: 1px solid #30363d;
+  border-bottom: 1px solid var(--gh-border);
   margin-bottom: 0.75rem;
 }
 
@@ -974,7 +954,7 @@ textarea {
 }
 
 .review-option:hover {
-  background: #21262d;
+  background: var(--gh-surface);
 }
 
 .review-option.selected {
@@ -992,12 +972,12 @@ textarea {
 }
 
 .review-option strong {
-  color: #c9d1d9;
+  color: var(--gh-fg);
   font-size: 0.85rem;
 }
 
 .review-option small {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
 }
 
@@ -1009,16 +989,16 @@ textarea {
 
 .review-dropdown-cancel {
   padding: 0.5rem 0.75rem;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
-  background: #21262d;
-  color: #c9d1d9;
+  background: var(--gh-surface);
+  color: var(--gh-fg);
   font-size: 0.8rem;
   cursor: pointer;
 }
 
 .review-dropdown-cancel:hover {
-  background: #30363d;
+  background: var(--gh-border);
 }
 
 .btn-approve,
@@ -1036,36 +1016,36 @@ textarea {
 }
 
 .btn-approve {
-  background: #238636;
+  background: var(--gh-success-emphasis);
   color: white;
 }
 
 .btn-approve:hover {
-  background: #2ea043;
+  background: var(--gh-success-hover);
 }
 
 .btn-request-changes {
-  background: #21262d;
-  color: #f85149;
-  border: 1px solid #30363d;
+  background: var(--gh-surface);
+  color: var(--gh-danger-fg);
+  border: 1px solid var(--gh-border);
 }
 
 .btn-request-changes:hover {
-  background: #30363d;
+  background: var(--gh-border);
 }
 
 .approved-notice {
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  color: #3fb950;
+  color: var(--gh-success-fg);
   font-size: 0.8rem;
   white-space: nowrap;
 }
 
 /* Diff Viewer Styles */
 .file-diff {
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 8px;
   margin-bottom: 1rem;
   /* No overflow/clipping here - .file-header needs to escape it to be
@@ -1082,8 +1062,8 @@ textarea {
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 1rem;
-  background: #161b22;
-  border-bottom: 1px solid #30363d;
+  background: var(--gh-canvas-subtle);
+  border-bottom: 1px solid var(--gh-border);
 }
 
 /* Scoped to .file-diff (not the bare .file-header rule above, which is
@@ -1110,14 +1090,14 @@ textarea {
 .commit-specific-comments {
   margin: 0.75rem 1rem 0;
   padding: 0.75rem;
-  background: #0d1117;
-  border: 1px solid #30363d;
+  background: var(--gh-canvas);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
 }
 
 .commit-specific-comments-heading {
   font-size: 0.75rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   margin-bottom: 0.75rem;
 }
 
@@ -1131,7 +1111,7 @@ textarea {
 
 .commit-specific-comment-row .thread-commit-badge {
   padding-bottom: 0.4rem;
-  border-bottom: 1px solid #30363d;
+  border-bottom: 1px solid var(--gh-border);
 }
 
 .commit-specific-comment-row .thread-commit-badge .view-file-btn {
@@ -1186,21 +1166,21 @@ textarea {
   font-size: 0.7rem;
   padding: 0.125rem 0.5rem;
   border-radius: 4px;
-  background: #21262d;
-  color: #8b949e;
+  background: var(--gh-surface);
+  color: var(--gh-fg-muted);
 }
 
 .file-mode-change {
   font-family: monospace;
   font-size: 0.75rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .diff-notice {
   padding: 1rem;
   text-align: center;
   font-size: 0.85rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .preview-toggle,
@@ -1209,10 +1189,10 @@ textarea {
   align-items: center;
   gap: 0.375rem;
   padding: 0.375rem 0.75rem;
-  background: #21262d;
-  border: 1px solid #30363d;
+  background: var(--gh-surface);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
   cursor: pointer;
   transition: all 0.15s;
@@ -1220,8 +1200,8 @@ textarea {
 
 .preview-toggle:hover,
 .open-in-editor:hover {
-  background: #30363d;
-  color: #c9d1d9;
+  background: var(--gh-border);
+  color: var(--gh-fg);
 }
 
 .open-in-editor {
@@ -1229,8 +1209,8 @@ textarea {
 }
 
 .preview-toggle.active {
-  background: #238636;
-  border-color: #238636;
+  background: var(--gh-success-emphasis);
+  border-color: var(--gh-success-emphasis);
   color: white;
 }
 
@@ -1239,10 +1219,10 @@ textarea {
   align-items: center;
   gap: 0.375rem;
   padding: 0.375rem 0.75rem;
-  background: #21262d;
-  border: 1px solid #30363d;
+  background: var(--gh-surface);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
   cursor: pointer;
   transition: all 0.15s;
@@ -1250,14 +1230,14 @@ textarea {
 }
 
 .reviewed-toggle:hover {
-  background: #30363d;
-  color: #c9d1d9;
+  background: var(--gh-border);
+  color: var(--gh-fg);
 }
 
 .reviewed-toggle.active {
   background: rgba(35, 134, 54, 0.15);
-  border-color: #238636;
-  color: #3fb950;
+  border-color: var(--gh-success-emphasis);
+  color: var(--gh-success-fg);
 }
 
 /* Expand/Collapse All, in the tab bar */
@@ -1271,17 +1251,17 @@ textarea {
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem 0.5rem;
-  background: #21262d;
-  color: #8b949e;
+  background: var(--gh-surface);
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .file-view-btn.can-expand {
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
 }
 
 /* The Files Changed tab bar stays on one line as it narrows by dropping
@@ -1345,7 +1325,7 @@ textarea {
 }
 
 .expand-context-divider.inside-hunk {
-  background: #0d1117;
+  background: var(--gh-canvas);
   height: 12px;
   margin: 0;
 }
@@ -1356,7 +1336,7 @@ textarea {
   height: 11px;
   background: transparent;
   border: 1px solid transparent;
-  color: #6e7681;
+  color: var(--gh-fg-subtle);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1382,9 +1362,9 @@ textarea {
 }
 
 .expand-context-btn:hover {
-  background: #21262d;
-  color: #58a6ff;
-  border-color: #30363d;
+  background: var(--gh-surface);
+  color: var(--gh-accent-fg);
+  border-color: var(--gh-border);
 }
 
 .expanded-context {
@@ -1395,7 +1375,7 @@ textarea {
    description. Anything container-specific (padding, background) belongs on
    the wrapper class instead, so the two can sit in different surroundings. */
 .markdown-body {
-  color: #c9d1d9;
+  color: var(--gh-fg);
   line-height: 1.6;
   /* Long URLs and unspaced identifiers wrap instead of forcing the whole
      card wider than its column. */
@@ -1413,7 +1393,7 @@ textarea {
 /* Markdown Preview Styles */
 .markdown-preview {
   padding: 1.5rem 2rem;
-  background: #0d1117;
+  background: var(--gh-canvas);
   overflow: hidden;
   border-radius: 0 0 8px 8px;
 }
@@ -1422,8 +1402,8 @@ textarea {
 .markdown-body h2,
 .markdown-body h3,
 .markdown-body h4 {
-  color: #c9d1d9;
-  border-bottom: 1px solid #30363d;
+  color: var(--gh-fg);
+  border-bottom: 1px solid var(--gh-border);
   padding-bottom: 0.5rem;
   margin-top: 1.5rem;
   margin-bottom: 1rem;
@@ -1456,11 +1436,11 @@ textarea {
     Liberation Mono,
     monospace;
   font-size: 85%;
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 .markdown-body pre {
-  background: #161b22;
+  background: var(--gh-canvas-subtle);
   padding: 16px;
   border-radius: 6px;
   overflow-x: auto;
@@ -1495,14 +1475,14 @@ textarea {
 }
 
 .markdown-body blockquote {
-  border-left: 4px solid #30363d;
+  border-left: 4px solid var(--gh-border);
   padding-left: 1rem;
   margin: 1rem 0;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .markdown-body a {
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
   text-decoration: none;
 }
 
@@ -1518,13 +1498,13 @@ textarea {
 
 .markdown-body th,
 .markdown-body td {
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   padding: 0.5rem 1rem;
   text-align: left;
 }
 
 .markdown-body th {
-  background: #161b22;
+  background: var(--gh-canvas-subtle);
 }
 
 .markdown-body img {
@@ -1568,12 +1548,12 @@ textarea {
   min-width: 40px;
   padding: 0 10px;
   text-align: right;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   user-select: none;
 }
 
 .diff-line:hover .line-num {
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 .line-indicator {
@@ -1606,41 +1586,41 @@ textarea {
 
 /* Added lines - GitHub green: white line nums on changed lines */
 .line-add.line-num {
-  background: #244032;
-  color: #c9d1d9;
+  background: var(--gh-diff-add-num);
+  color: var(--gh-fg);
 }
 .line-add.line-indicator,
 .line-add.line-content {
-  background: #1a2f23;
+  background: var(--gh-diff-add-line);
 }
 .line-add.line-indicator {
-  color: #3fb950;
+  color: var(--gh-success-fg);
 }
 .line-add.line-content {
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 /* Deleted lines - GitHub red: white line nums on changed lines */
 .line-del.line-num {
-  background: #4c2328;
-  color: #c9d1d9;
+  background: var(--gh-diff-del-num);
+  color: var(--gh-fg);
 }
 .line-del.line-indicator,
 .line-del.line-content {
-  background: #3d1d20;
+  background: var(--gh-diff-del-line);
 }
 .line-del.line-indicator {
-  color: #f85149;
+  color: var(--gh-danger-fg);
 }
 .line-del.line-content {
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 /* Context lines */
 .line-ctx.line-num,
 .line-ctx.line-indicator,
 .line-ctx.line-content {
-  background: #0d1117;
+  background: var(--gh-canvas);
 }
 
 /* Hunk header - GitHub blue */
@@ -1663,8 +1643,8 @@ textarea {
 .inline-comment {
   margin: 0.5rem 1rem;
   padding: 0.75rem;
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--gh-canvas-subtle);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
   margin-left: 60px;
   overflow: hidden;
@@ -1689,18 +1669,18 @@ textarea {
 
 .suggestion-block {
   margin: 0.5rem 0;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
   overflow: hidden;
 }
 
 .suggestion-block-label {
   padding: 0.4rem 0.75rem;
-  background: #21262d;
-  color: #8b949e;
+  background: var(--gh-surface);
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
   font-weight: 600;
-  border-bottom: 1px solid #30363d;
+  border-bottom: 1px solid var(--gh-border);
 }
 
 .comment-buttons {
@@ -1712,24 +1692,24 @@ textarea {
   margin-left: auto;
   font-family: monospace;
   font-size: 0.75rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .edit-btn,
 .resolve-btn {
   font-size: 0.75rem;
   padding: 0.25rem 0.5rem;
-  background: #21262d;
-  border: 1px solid #30363d;
-  color: #8b949e;
+  background: var(--gh-surface);
+  border: 1px solid var(--gh-border);
+  color: var(--gh-fg-muted);
   border-radius: 4px;
   cursor: pointer;
 }
 
 .edit-btn:hover,
 .resolve-btn:hover {
-  background: #30363d;
-  color: #c9d1d9;
+  background: var(--gh-border);
+  color: var(--gh-fg);
 }
 
 .edit-comment-form {
@@ -1739,7 +1719,7 @@ textarea {
 .comment-replies {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid #30363d;
+  border-top: 1px solid var(--gh-border);
 }
 
 .comment-reply {
@@ -1763,12 +1743,12 @@ textarea {
 
 .reply-claude {
   background: rgba(35, 134, 54, 0.15);
-  border-left: 3px solid #3fb950;
+  border-left: 3px solid var(--gh-success-fg);
 }
 
 .reply-human {
   background: rgba(56, 139, 253, 0.15);
-  border-left: 3px solid #58a6ff;
+  border-left: 3px solid var(--gh-accent-fg);
 }
 
 .reply-author {
@@ -1777,15 +1757,15 @@ textarea {
 }
 
 .reply-claude .reply-author {
-  color: #3fb950;
+  color: var(--gh-success-fg);
 }
 
 .reply-human .reply-author {
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
 }
 
 .reply-content {
-  color: #c9d1d9;
+  color: var(--gh-fg);
   word-wrap: break-word;
   overflow-wrap: break-word;
 }
@@ -1806,7 +1786,7 @@ a.reply-author {
 }
 
 .edited-mark {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
   margin-right: 0.375rem;
 }
@@ -1825,22 +1805,22 @@ a.reply-author:hover {
   margin: 0.5rem 1rem;
   margin-left: 60px;
   padding: 0.5rem 0.75rem;
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--gh-canvas-subtle);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.8rem;
   cursor: pointer;
   text-align: left;
 }
 
 .inline-comment-toggle:hover {
-  background: #1c2129;
-  color: #c9d1d9;
+  background: var(--gh-hover);
+  color: var(--gh-fg);
 }
 
 .inline-comment-toggle-resolved {
-  color: #3fb950;
+  color: var(--gh-success-fg);
   flex-shrink: 0;
 }
 
@@ -1859,13 +1839,13 @@ a.reply-author:hover {
 
 .thread-group-heading {
   font-size: 0.875rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   margin: 0 0 0.75rem;
   padding: 0 0.25rem;
 }
 
 .thread-row {
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
   margin-bottom: 0.75rem;
   overflow: hidden;
@@ -1881,22 +1861,22 @@ a.reply-author:hover {
   gap: 0.5rem;
   padding: 0.6rem 0.75rem;
   cursor: pointer;
-  background: #161b22;
+  background: var(--gh-canvas-subtle);
 }
 
 .thread-location:hover {
-  background: #1c2129;
+  background: var(--gh-hover);
 }
 
 .thread-file {
   font-family: monospace;
-  color: #c9d1d9;
+  color: var(--gh-fg);
   font-size: 0.85rem;
 }
 
 .thread-line {
   font-family: monospace;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.8rem;
 }
 
@@ -1905,23 +1885,23 @@ a.reply-author:hover {
   align-items: center;
   gap: 0.375rem;
   font-family: inherit;
-  color: #f85149;
+  color: var(--gh-danger-fg);
   font-weight: 500;
 }
 
 .thread-file-review-summary.approved {
-  color: #3fb950;
+  color: var(--gh-success-fg);
 }
 
 .thread-file-review-summary.comment {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .thread-resolved-badge {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  color: #3fb950;
+  color: var(--gh-success-fg);
   font-size: 0.75rem;
 }
 
@@ -1939,12 +1919,12 @@ a.reply-author:hover {
 
 .resolution-mode-discuss {
   background: rgba(56, 139, 253, 0.15);
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
 }
 
 .resolution-mode-fix_if_agreed {
   background: rgba(210, 153, 34, 0.15);
-  color: #d29922;
+  color: var(--gh-attention-fg);
 }
 
 .author-badge {
@@ -1957,7 +1937,7 @@ a.reply-author:hover {
   font-weight: 500;
   white-space: nowrap;
   background: rgba(63, 185, 80, 0.15);
-  color: #3fb950;
+  color: var(--gh-success-fg);
 }
 
 .comment-author {
@@ -1968,7 +1948,7 @@ a.reply-author:hover {
    the agent green, and a link to the original. */
 .author-badge-github {
   background: rgba(139, 148, 158, 0.15);
-  color: #c9d1d9;
+  color: var(--gh-fg);
   text-decoration: none;
 }
 
@@ -1984,7 +1964,7 @@ div.resolution-mode-badge {
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
   font-family: monospace;
   min-width: 0;
@@ -2003,7 +1983,7 @@ div.resolution-mode-badge {
 
 .thread-preview {
   padding: 0.6rem 0.75rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.85rem;
   white-space: nowrap;
   overflow: hidden;
@@ -2016,29 +1996,29 @@ div.resolution-mode-badge {
   margin: 0;
   border: none;
   border-radius: 0;
-  border-top: 1px solid #30363d;
+  border-top: 1px solid var(--gh-border);
 }
 
 .reply-btn {
   margin-top: 0.5rem;
   padding: 0.25rem 0.5rem;
   background: transparent;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 4px;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   cursor: pointer;
   font-size: 0.75rem;
 }
 
 .reply-btn:hover {
-  background: #21262d;
-  color: #c9d1d9;
+  background: var(--gh-surface);
+  color: var(--gh-fg);
 }
 
 .reply-form {
   margin-top: 0.5rem;
   padding-top: 0.5rem;
-  border-top: 1px solid #30363d;
+  border-top: 1px solid var(--gh-border);
 }
 
 .claude-thinking {
@@ -2050,7 +2030,7 @@ div.resolution-mode-badge {
   background: linear-gradient(135deg, rgba(218, 119, 86, 0.1) 0%, rgba(196, 94, 62, 0.1) 100%);
   border: 1px solid rgba(218, 119, 86, 0.3);
   border-radius: 6px;
-  color: #da7756;
+  color: var(--gh-claude);
   font-size: 0.85rem;
 }
 
@@ -2058,24 +2038,24 @@ div.resolution-mode-badge {
   margin: 0.5rem 1rem;
   margin-left: 60px;
   padding: 0.75rem;
-  background: #0d1117;
-  border: 1px solid #30363d;
+  background: var(--gh-canvas);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
 }
 
 .comment-range-label {
   font-size: 0.8rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   margin-bottom: 0.5rem;
 }
 
 .comment-composer textarea {
   width: 100%;
   padding: 0.5rem;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 4px;
-  background: #161b22;
-  color: #c9d1d9;
+  background: var(--gh-canvas-subtle);
+  color: var(--gh-fg);
   font-size: 0.85rem;
   resize: vertical;
   margin-bottom: 0.5rem;
@@ -2109,37 +2089,37 @@ div.resolution-mode-badge {
 }
 
 .comment-actions button:first-child {
-  background: #238636;
+  background: var(--gh-success-emphasis);
   color: white;
 }
 
 .comment-actions button.cancel {
-  background: #21262d;
-  color: #8b949e;
+  background: var(--gh-surface);
+  color: var(--gh-fg-muted);
 }
 
 .comment-actions button.suggest-change-btn {
-  background: #21262d;
-  color: #58a6ff;
-  border: 1px solid #30363d;
+  background: var(--gh-surface);
+  color: var(--gh-accent-fg);
+  border: 1px solid var(--gh-border);
 }
 
 .comment-actions button.suggest-change-btn:hover:not(:disabled) {
-  background: #30363d;
+  background: var(--gh-border);
 }
 
 .resolution-mode-select {
   padding: 0.375rem 0.5rem;
   border-radius: 4px;
-  border: 1px solid #30363d;
-  background: #21262d;
-  color: #c9d1d9;
+  border: 1px solid var(--gh-border);
+  background: var(--gh-surface);
+  color: var(--gh-fg);
   font-size: 0.8rem;
   cursor: pointer;
 }
 
 .comment-actions button.suggest-change-btn:disabled {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -2159,12 +2139,12 @@ div.resolution-mode-badge {
 
 /* warning: a one-off event the user can acknowledge. */
 .notice--warning {
-  color: #d29922;
+  color: var(--gh-attention-fg);
 }
 
 /* danger: a standing condition of the PR, such as its repository being gone. */
 .notice--danger {
-  color: #f85149;
+  color: var(--gh-danger-fg);
 }
 
 .notice code {
@@ -2213,13 +2193,13 @@ div.resolution-mode-badge {
   padding: 0 0.375rem;
   border-radius: 10px;
   background: rgba(31, 111, 235, 0.2);
-  color: #79c0ff;
+  color: var(--gh-accent-fg-strong);
   font-size: 0.7rem;
 }
 
 .commit-absorbed {
   margin: 0 0 0.5rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.8rem;
 }
 
@@ -2272,7 +2252,7 @@ div.resolution-mode-badge {
 }
 
 .repo-input-section p {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   margin-bottom: 2rem;
 }
 
@@ -2284,21 +2264,21 @@ div.resolution-mode-badge {
 .repo-input-form input {
   flex: 1;
   padding: 0.75rem 1rem;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
-  background: #0d1117;
-  color: #c9d1d9;
+  background: var(--gh-canvas);
+  color: var(--gh-fg);
   font-size: 1rem;
 }
 
 .repo-input-form input:focus {
   outline: none;
-  border-color: #58a6ff;
+  border-color: var(--gh-accent-fg);
 }
 
 .repo-input-form button {
   padding: 0.75rem 1.5rem;
-  background: #238636;
+  background: var(--gh-success-emphasis);
   color: white;
   border: none;
   border-radius: 6px;
@@ -2307,7 +2287,7 @@ div.resolution-mode-badge {
 }
 
 .repo-input-form button:hover {
-  background: #2ea043;
+  background: var(--gh-success-hover);
 }
 
 .browse-layout {
@@ -2327,9 +2307,9 @@ div.resolution-mode-badge {
 .browse-main {
   height: 100%;
   overflow-y: auto;
-  background: #0d1117;
+  background: var(--gh-canvas);
   border-radius: 8px;
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
 }
 
 .sidebar-header {
@@ -2342,23 +2322,23 @@ div.resolution-mode-badge {
 .change-repo-btn {
   padding: 0.25rem 0.5rem;
   font-size: 0.75rem;
-  background: #21262d;
-  color: #8b949e;
-  border: 1px solid #30363d;
+  background: var(--gh-surface);
+  color: var(--gh-fg-muted);
+  border: 1px solid var(--gh-border);
   border-radius: 4px;
   cursor: pointer;
 }
 
 .change-repo-btn:hover {
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 .repo-path-display {
   font-size: 0.875rem;
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
   margin-bottom: 0.75rem;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid #30363d;
+  border-bottom: 1px solid var(--gh-border);
 }
 
 /* No file selected: centred in the viewer's full height. */
@@ -2378,9 +2358,9 @@ div.resolution-mode-badge {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  background: #161b22;
-  border-bottom: 1px solid #30363d;
-  color: #c9d1d9;
+  background: var(--gh-canvas-subtle);
+  border-bottom: 1px solid var(--gh-border);
+  color: var(--gh-fg);
   font-size: 0.875rem;
 }
 
@@ -2404,7 +2384,7 @@ div.resolution-mode-badge {
   min-width: 50px;
   padding: 0 1rem;
   text-align: right;
-  color: #6e7681;
+  color: var(--gh-fg-subtle);
   user-select: none;
   font-size: 0.875rem;
 }
@@ -2415,7 +2395,7 @@ div.resolution-mode-badge {
 }
 
 .line-comment-indicator {
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
   padding: 0 0.5rem;
 }
 
@@ -2424,7 +2404,7 @@ div.resolution-mode-badge {
   align-items: center;
   gap: 0.25rem;
   padding: 0.125rem 0.375rem;
-  background: #238636;
+  background: var(--gh-success-emphasis);
   color: white;
   border-radius: 10px;
   font-size: 0.7rem;
@@ -2440,7 +2420,7 @@ div.resolution-mode-badge {
 
 .comment-meta {
   font-size: 0.75rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .comment-preview {
@@ -2454,19 +2434,19 @@ div.resolution-mode-badge {
 .inline-comment > .conversation-thread {
   margin-top: 0.5rem;
   padding-top: 0.5rem;
-  border-top: 1px solid #30363d;
+  border-top: 1px solid var(--gh-border);
 }
 
 .orphaned-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: #d29922;
+  color: var(--gh-attention-fg);
   margin-right: 0.5rem;
 }
 
 .inline-comment.orphaned {
-  border-color: #d29922;
+  border-color: var(--gh-attention-fg);
   opacity: 0.8;
 }
 
@@ -2501,14 +2481,14 @@ div.resolution-mode-badge {
 }
 
 .header-left .repo-name {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.875rem;
 }
 
 .filter-tabs {
   display: flex;
   gap: 0.25rem;
-  background: #21262d;
+  background: var(--gh-surface);
   padding: 0.25rem;
   border-radius: 6px;
 }
@@ -2517,7 +2497,7 @@ div.resolution-mode-badge {
   padding: 0.5rem 1rem;
   border-radius: 4px;
   background: transparent;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   border: none;
   cursor: pointer;
   font-size: 0.875rem;
@@ -2527,28 +2507,28 @@ div.resolution-mode-badge {
 }
 
 .filter-tab:hover {
-  color: #c9d1d9;
-  background: #30363d;
+  color: var(--gh-fg);
+  background: var(--gh-border);
 }
 
 .filter-tab.active {
-  color: #c9d1d9;
-  background: #30363d;
+  color: var(--gh-fg);
+  background: var(--gh-border);
 }
 
 .filter-tab .count {
-  background: #30363d;
+  background: var(--gh-border);
   padding: 0.125rem 0.5rem;
   border-radius: 10px;
   font-size: 0.75rem;
 }
 
 .filter-tab.active .count {
-  background: #484f58;
+  background: var(--gh-border-strong);
 }
 
 .browse-link {
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
   text-decoration: none;
 }
 
@@ -2563,7 +2543,7 @@ div.resolution-mode-badge {
 }
 
 .file-group {
-  border: 1px solid #30363d;
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -2573,19 +2553,19 @@ div.resolution-mode-badge {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  background: #161b22;
-  border-bottom: 1px solid #30363d;
+  background: var(--gh-canvas-subtle);
+  border-bottom: 1px solid var(--gh-border);
   font-size: 0.875rem;
 }
 
 .file-group-header .file-path {
   font-family: monospace;
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 .file-group-header .conv-count {
   margin-left: auto;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
 }
 
@@ -2595,8 +2575,8 @@ div.resolution-mode-badge {
 }
 
 .conversation-item {
-  border-bottom: 1px solid #21262d;
-  background: #0d1117;
+  border-bottom: 1px solid var(--gh-surface);
+  background: var(--gh-canvas);
 }
 
 .conversation-item:last-child {
@@ -2620,7 +2600,7 @@ div.resolution-mode-badge {
 }
 
 .conversation-summary:hover {
-  background: #161b22;
+  background: var(--gh-canvas-subtle);
 }
 
 .summary-left {
@@ -2631,11 +2611,11 @@ div.resolution-mode-badge {
 
 .summary-left .line-number {
   font-family: monospace;
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 .summary-left .line-moved {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
 }
 
@@ -2644,7 +2624,7 @@ div.resolution-mode-badge {
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.75rem;
 }
 
@@ -2659,21 +2639,21 @@ div.resolution-mode-badge {
 }
 
 .status-icon.active {
-  color: #3fb950;
+  color: var(--gh-success-fg);
 }
 
 .status-icon.orphaned {
-  color: #d29922;
+  color: var(--gh-attention-fg);
 }
 
 .status-icon.resolved {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .conversation-preview {
   padding: 0.5rem 1rem 0.75rem 2.75rem;
   font-size: 0.875rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2686,8 +2666,8 @@ div.resolution-mode-badge {
 
 .conversation-messages {
   padding: 0.75rem 1rem 1rem 2.75rem;
-  border-top: 1px solid #21262d;
-  background: #161b22;
+  border-top: 1px solid var(--gh-surface);
+  background: var(--gh-canvas-subtle);
 }
 
 .message {
@@ -2698,23 +2678,23 @@ div.resolution-mode-badge {
 }
 
 .message-user {
-  background: #0d1117;
-  border: 1px solid #30363d;
+  background: var(--gh-canvas);
+  border: 1px solid var(--gh-border);
 }
 
 .message-claude {
-  background: #21262d;
-  border: 1px solid #30363d;
+  background: var(--gh-surface);
+  border: 1px solid var(--gh-border);
 }
 
 .message-author {
   font-weight: 600;
   margin-right: 0.5rem;
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 .message-content {
-  color: #c9d1d9;
+  color: var(--gh-fg);
   word-wrap: break-word;
   overflow-wrap: break-word;
   white-space: pre-wrap;
@@ -2724,7 +2704,7 @@ div.resolution-mode-badge {
   display: block;
   margin-top: 0.25rem;
   font-size: 0.75rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .conversation-actions {
@@ -2732,7 +2712,7 @@ div.resolution-mode-badge {
   gap: 0.5rem;
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid #30363d;
+  border-top: 1px solid var(--gh-border);
 }
 
 .resolve-btn,
@@ -2749,19 +2729,19 @@ div.resolution-mode-badge {
 }
 
 .resolve-btn {
-  background: #238636;
+  background: var(--gh-success-emphasis);
   color: white;
   border: none;
 }
 
 .resolve-btn:hover {
-  background: #2ea043;
+  background: var(--gh-success-hover);
 }
 
 .delete-btn {
   background: transparent;
-  color: #f85149;
-  border: 1px solid #f85149;
+  color: var(--gh-danger-fg);
+  border: 1px solid var(--gh-danger-fg);
 }
 
 .delete-btn:hover {
@@ -2769,13 +2749,13 @@ div.resolution-mode-badge {
 }
 
 .view-file-btn {
-  background: #21262d;
-  color: #c9d1d9;
-  border: 1px solid #30363d;
+  background: var(--gh-surface);
+  color: var(--gh-fg);
+  border: 1px solid var(--gh-border);
 }
 
 .view-file-btn:hover {
-  background: #30363d;
+  background: var(--gh-border);
 }
 
 /* Confirm dialog */
@@ -2790,8 +2770,8 @@ div.resolution-mode-badge {
 }
 
 .confirm-dialog-card {
-  background: var(--background);
-  border: 1px solid var(--border);
+  background: var(--gh-canvas);
+  border: 1px solid var(--gh-border);
   border-radius: 8px;
   padding: 1.5rem;
   max-width: 400px;
@@ -2801,7 +2781,7 @@ div.resolution-mode-badge {
 
 .confirm-dialog-message {
   margin: 0 0 1.25rem;
-  color: var(--foreground);
+  color: var(--gh-fg);
   font-size: 0.95rem;
 }
 
@@ -2820,29 +2800,29 @@ div.resolution-mode-badge {
 }
 
 .confirm-dialog-cancel-btn {
-  background: #21262d;
-  color: #8b949e;
-  border: 1px solid var(--border);
+  background: var(--gh-surface);
+  color: var(--gh-fg-muted);
+  border: 1px solid var(--gh-border);
 }
 
 .confirm-dialog-cancel-btn:hover {
-  background: #30363d;
+  background: var(--gh-border);
 }
 
 .confirm-dialog-confirm-btn {
-  background: var(--primary);
-  color: #ffffff;
-  border: 1px solid var(--primary);
+  background: var(--gh-accent-emphasis);
+  color: var(--gh-fg-on-emphasis);
+  border: 1px solid var(--gh-accent-emphasis);
 }
 
 .confirm-dialog-confirm-btn:hover {
-  background: var(--primary-hover);
+  background: var(--gh-accent-fg);
 }
 
 .confirm-dialog-confirm-btn-danger {
   background: transparent;
-  color: #f85149;
-  border: 1px solid #f85149;
+  color: var(--gh-danger-fg);
+  border: 1px solid var(--gh-danger-fg);
 }
 
 .confirm-dialog-confirm-btn-danger:hover {
@@ -2890,11 +2870,11 @@ div.resolution-mode-badge {
 .claude-status-message {
   padding: 0.5rem 0.75rem;
   margin-top: 0.5rem;
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--gh-canvas-subtle);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
   font-size: 0.75rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 /* Recent Repos */
@@ -2904,7 +2884,7 @@ div.resolution-mode-badge {
 
 .recent-repos-label {
   font-size: 0.875rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   margin-bottom: 0.5rem;
 }
 
@@ -2920,12 +2900,12 @@ div.resolution-mode-badge {
   align-items: flex-start;
   gap: 0.25rem;
   padding: 0.75rem 1rem;
-  background: #21262d;
-  border: 1px solid #30363d;
+  background: var(--gh-surface);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
   cursor: pointer;
   text-align: left;
-  color: #c9d1d9;
+  color: var(--gh-fg);
   font-weight: 500;
   transition:
     background 0.15s,
@@ -2933,14 +2913,14 @@ div.resolution-mode-badge {
 }
 
 .recent-repo-btn:hover {
-  background: #30363d;
-  border-color: #484f58;
+  background: var(--gh-border);
+  border-color: var(--gh-border-strong);
 }
 
 .recent-repo-path {
   font-size: 0.75rem;
   font-weight: 400;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-family: monospace;
 }
 
@@ -2978,19 +2958,19 @@ div.resolution-mode-badge {
 .authors-table th {
   text-align: left;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--gh-border);
   font-size: 0.875rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .authors-table td {
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--gh-border);
   vertical-align: middle;
 }
 
 .authors-table .dim {
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .default-badge {
@@ -2998,7 +2978,7 @@ div.resolution-mode-badge {
   padding: 0.125rem 0.5rem;
   border-radius: 20px;
   background: rgba(35, 134, 54, 0.15);
-  color: #3fb950;
+  color: var(--gh-success-fg);
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -3018,14 +2998,14 @@ div.resolution-mode-badge {
 
 .actions-cell .cancel {
   background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid var(--gh-border);
   color: inherit;
 }
 
 .hint-btn {
   background: transparent;
-  border: 1px solid var(--primary);
-  color: var(--primary);
+  border: 1px solid var(--gh-accent-emphasis);
+  color: var(--gh-accent-emphasis);
   font-size: 0.75rem;
   white-space: nowrap;
 }
@@ -3053,7 +3033,7 @@ div.resolution-mode-badge {
 
 @keyframes comment-targeted {
   from {
-    box-shadow: 0 0 0 2px #1f6feb;
+    box-shadow: 0 0 0 2px var(--gh-accent-emphasis);
   }
   to {
     box-shadow: 0 0 0 2px transparent;
@@ -3071,7 +3051,7 @@ div.resolution-mode-badge {
 .stack-rail-line,
 .stack-rail-elbow {
   position: absolute;
-  border-color: #484f58;
+  border-color: var(--gh-border-strong);
   border-style: solid;
   border-width: 0;
 }
@@ -3108,13 +3088,13 @@ div.resolution-mode-badge {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   font-size: 0.875rem;
   margin-bottom: 0.75rem;
 }
 
 .stack-panel-heading code {
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 .stack-list {
@@ -3124,8 +3104,8 @@ div.resolution-mode-badge {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  background: #30363d;
-  border: 1px solid #30363d;
+  background: var(--gh-border);
+  border: 1px solid var(--gh-border);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -3140,12 +3120,12 @@ div.resolution-mode-badge {
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  background: #161b22;
+  background: var(--gh-canvas-subtle);
 }
 
 .stack-row.current {
-  background: #1c2129;
-  box-shadow: inset 2px 0 0 #58a6ff;
+  background: var(--gh-hover);
+  box-shadow: inset 2px 0 0 var(--gh-accent-fg);
 }
 
 .stack-row-icon {
@@ -3175,7 +3155,7 @@ div.resolution-mode-badge {
 }
 
 .stack-row-title a {
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
   text-decoration: none;
 }
 
@@ -3184,15 +3164,15 @@ div.resolution-mode-badge {
 }
 
 .stack-row-title span.title {
-  color: #e6edf3;
+  color: var(--gh-fg-strong);
 }
 
 .stack-row-you {
   flex-shrink: 0;
   font-size: 0.6875rem;
   font-weight: 500;
-  color: #58a6ff;
-  border: 1px solid #1f6feb;
+  color: var(--gh-accent-fg);
+  border: 1px solid var(--gh-accent-emphasis);
   border-radius: 10px;
   padding: 0 0.4rem;
 }
@@ -3203,7 +3183,7 @@ div.resolution-mode-badge {
   gap: 0.125rem 0.75rem;
   margin-top: 0.25rem;
   font-size: 0.8125rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 .stack-row-meta > * {
@@ -3213,7 +3193,7 @@ div.resolution-mode-badge {
 
 .stack-row-stale {
   margin-top: 0.5rem;
-  color: #d29922;
+  color: var(--gh-attention-fg);
   font-size: 0.8125rem;
 }
 
@@ -3259,12 +3239,12 @@ div.resolution-mode-badge {
 
 .stack-panel-hint {
   margin-top: 0.75rem;
-  color: #6e7681;
+  color: var(--gh-fg-subtle);
   font-size: 0.8125rem;
 }
 
 .pr-tab .stack-stale-icon {
-  color: #d29922;
+  color: var(--gh-attention-fg);
 }
 
 /* Above the Files tab while a commit's diff loads - see LoadingBar. */
@@ -3273,9 +3253,9 @@ div.resolution-mode-badge {
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
-  background: #161b22;
-  border-bottom: 1px solid #30363d;
-  color: #8b949e;
+  background: var(--gh-canvas-subtle);
+  border-bottom: 1px solid var(--gh-border);
+  color: var(--gh-fg-muted);
   font-size: 0.8rem;
 }
 
@@ -3283,15 +3263,15 @@ div.resolution-mode-badge {
 .show-all-lines {
   padding: 1rem;
   text-align: center;
-  background: #161b22;
-  border-top: 1px solid #30363d;
+  background: var(--gh-canvas-subtle);
+  border-top: 1px solid var(--gh-border);
 }
 
 .show-all-lines button {
   padding: 0.5rem 1rem;
-  background: #21262d;
-  color: #58a6ff;
-  border: 1px solid #30363d;
+  background: var(--gh-surface);
+  color: var(--gh-accent-fg);
+  border: 1px solid var(--gh-border);
   border-radius: 6px;
   cursor: pointer;
   font-size: 0.875rem;
@@ -3322,8 +3302,8 @@ div.resolution-mode-badge {
 .filter-bar select {
   padding: 0.5rem 1rem;
   border-radius: 6px;
-  border: 1px solid var(--border-color, #30363d);
-  background: var(--bg-secondary, #161b22);
+  border: 1px solid var(--border-color, var(--gh-border));
+  background: var(--bg-secondary, var(--gh-canvas-subtle));
   color: inherit;
 }
 
@@ -3333,12 +3313,12 @@ div.resolution-mode-badge {
   flex-direction: column;
   align-items: center;
   padding: 4rem 2rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
   text-align: center;
 }
 
 .page-state--error {
-  color: #f85149;
+  color: var(--gh-danger-fg);
 }
 
 .empty-state p {
@@ -3353,14 +3333,14 @@ div.resolution-mode-badge {
 .empty-state__title {
   margin: 0.5rem 0 0;
   font-size: 1.25rem;
-  color: #c9d1d9;
+  color: var(--gh-fg);
 }
 
 .empty-state code {
   display: inline-block;
   margin-top: 1rem;
   padding: 0.75rem 1rem;
-  background: #161b22;
+  background: var(--gh-canvas-subtle);
   border-radius: 6px;
   font-family: monospace;
 }
@@ -3369,7 +3349,7 @@ div.resolution-mode-badge {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  background: var(--border-color, #30363d);
+  background: var(--border-color, var(--gh-border));
   border-radius: 8px;
   overflow: hidden;
 }
@@ -3384,14 +3364,14 @@ div.resolution-mode-badge {
   justify-content: space-between;
   align-items: flex-start;
   padding: 1rem 1.25rem;
-  background: var(--bg-secondary, #161b22);
+  background: var(--bg-secondary, var(--gh-canvas-subtle));
   text-decoration: none;
   color: inherit;
   transition: background 0.15s;
 }
 
 .pr-card:hover {
-  background: var(--bg-tertiary, #21262d);
+  background: var(--bg-tertiary, var(--gh-surface));
 }
 
 .pr-card-main {
@@ -3402,7 +3382,7 @@ div.resolution-mode-badge {
 }
 
 .pr-card .pr-icon {
-  color: #3fb950;
+  color: var(--gh-success-fg);
   margin-top: 2px;
 }
 
@@ -3414,7 +3394,7 @@ div.resolution-mode-badge {
   font-size: 1rem;
   font-weight: 600;
   margin: 0 0 0.375rem;
-  color: #58a6ff;
+  color: var(--gh-accent-fg);
   overflow-wrap: anywhere;
 }
 
@@ -3424,7 +3404,7 @@ div.resolution-mode-badge {
   align-items: baseline;
   gap: 0.25rem 1rem;
   font-size: 0.875rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 /* Wrap whole items onto the next line rather than breaking the text
@@ -3442,7 +3422,7 @@ div.resolution-mode-badge {
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: monospace;
-  background: #21262d;
+  background: var(--gh-surface);
   padding: 0.125rem 0.5rem;
   border-radius: 4px;
 }
@@ -3458,7 +3438,7 @@ div.resolution-mode-badge {
 
 .pr-time {
   font-size: 0.75rem;
-  color: #8b949e;
+  color: var(--gh-fg-muted);
 }
 
 /* On a phone, drop the status under the details so the title keeps

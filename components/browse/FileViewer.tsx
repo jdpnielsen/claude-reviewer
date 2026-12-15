@@ -10,7 +10,8 @@ import EmptyState from '@/components/shared/ui/EmptyState';
 import ErrorState from '@/components/shared/ui/ErrorState';
 import LoadingState from '@/components/shared/ui/LoadingState';
 import { ConversationStatus } from '@/lib/enum';
-import { getLanguage, githubDarkTheme } from '@/lib/syntax';
+import { getLanguage } from '@/lib/syntax';
+import { useSyntaxTheme } from '@/lib/syntax-theme';
 
 interface FileViewerProps {
   selectedFile: string | null;
@@ -51,6 +52,7 @@ export default function FileViewer({
   onReplyChange,
   onAddReply,
 }: FileViewerProps) {
+  const syntaxTheme = useSyntaxTheme();
   return (
     <div className="browse-main">
       {loading && <LoadingState />}
@@ -70,7 +72,7 @@ export default function FileViewer({
           </div>
           <div className="file-content">
             <Highlight
-              theme={githubDarkTheme}
+              theme={syntaxTheme}
               code={fileContent.join('\n')}
               language={getLanguage(selectedFile)}
             >

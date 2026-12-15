@@ -42,7 +42,9 @@ describe.each(Object.entries(storyModules))('%s', (_file, module) => {
   const stories = Object.entries(composeStories(module)) as [string, ComposedStory][];
   it.each(stories)('renders %s', (_name, Story) => {
     pathname = Story.parameters?.nextjs?.navigation?.pathname ?? '/';
-    expect(render(<Story />).container.firstChild).not.toBeNull();
+    // The preview's MantineProvider renders <style> elements first.
+    const { container } = render(<Story />);
+    expect(container.querySelector(':scope > :not(style)')).not.toBeNull();
   });
 });
 
@@ -53,6 +55,7 @@ const NOT_COMPONENTS = new Set([
   'components/pr/comments/TargetedCommentContext.ts',
   'components/pr/comments/firstLineOf.ts',
   'components/app-shell/QueryProvider.tsx',
+  'components/app-shell/ThemeProvider.tsx',
 ]);
 
 function listComponentFiles(dir: string): string[] {

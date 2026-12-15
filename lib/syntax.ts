@@ -1,3 +1,5 @@
+import type { PrismTheme } from 'prism-react-renderer';
+
 // Map file extensions to Prism language identifiers
 export const getLanguage = (filePath: string): string => {
   const ext = filePath.split('.').pop()?.toLowerCase() || '';
@@ -38,7 +40,7 @@ export const getLanguage = (filePath: string): string => {
 };
 
 // GitHub-like dark theme for syntax highlighting
-export const githubDarkTheme = {
+export const githubDarkTheme: PrismTheme = {
   plain: {
     color: '#e6edf3',
     backgroundColor: 'transparent',
@@ -60,5 +62,32 @@ export const githubDarkTheme = {
     { types: ['function', 'class-name'], style: { color: '#d2a8ff' } },
     { types: ['regex', 'important', 'variable'], style: { color: '#ffa657' } },
     { types: ['string'], style: { color: '#a5d6ff' } },
+  ],
+};
+
+// GitHub-like light theme for syntax highlighting, with the same token groups
+// as githubDarkTheme.
+export const githubLightTheme: PrismTheme = {
+  plain: {
+    color: '#1f2328',
+    backgroundColor: 'transparent',
+  },
+  styles: [
+    { types: ['comment', 'prolog', 'doctype', 'cdata'], style: { color: '#59636e' } },
+    { types: ['punctuation'], style: { color: '#1f2328' } },
+    { types: ['namespace'], style: { opacity: 0.7 } },
+    {
+      types: ['property', 'tag', 'boolean', 'number', 'constant', 'symbol', 'deleted'],
+      style: { color: '#0550ae' },
+    },
+    {
+      types: ['selector', 'attr-name', 'char', 'builtin', 'inserted'],
+      style: { color: '#0a3069' },
+    },
+    { types: ['operator', 'entity', 'url'], style: { color: '#1f2328' } },
+    { types: ['atrule', 'attr-value', 'keyword'], style: { color: '#cf222e' } },
+    { types: ['function', 'class-name'], style: { color: '#8250df' } },
+    { types: ['regex', 'important', 'variable'], style: { color: '#953800' } },
+    { types: ['string'], style: { color: '#0a3069' } },
   ],
 };

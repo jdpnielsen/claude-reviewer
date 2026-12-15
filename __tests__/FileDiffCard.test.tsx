@@ -1,12 +1,3 @@
-/**
- * Tests for the diff card's "show 10 more lines" context expansion, which has
- * to stay tied to the commit whose diff is on screen. A single commit's diff
- * is `sha^..sha`, so its line numbers index the file at that commit - pulling
- * the surrounding lines from anywhere else (the PR head, or another commit's
- * already-expanded lines under a colliding cache key) splices in text that
- * commit never contained.
- */
-import { render, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CommentDraft } from '../app/prs/[id]/hooks/useCommentDraft';
@@ -15,6 +6,15 @@ import type { CommitInfo, FileInfo } from '../app/prs/[id]/types';
 import { contextCacheKey } from '../app/prs/[id]/utils';
 import FileDiffCard from '../components/pr/files/FileDiffCard';
 import { ChangeType, CommentResolutionMode } from '../lib/enum';
+/**
+ * Tests for the diff card's "show 10 more lines" context expansion, which has
+ * to stay tied to the commit whose diff is on screen. A single commit's diff
+ * is `sha^..sha`, so its line numbers index the file at that commit - pulling
+ * the surrounding lines from anywhere else (the PR head, or another commit's
+ * already-expanded lines under a colliding cache key) splices in text that
+ * commit never contained.
+ */
+import { render, fireEvent } from '../test-config/render';
 import { WithThreadActions } from './helpers/thread-actions';
 
 const OLD_SHA = 'a'.repeat(40);

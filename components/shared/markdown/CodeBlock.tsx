@@ -1,19 +1,20 @@
 import { Highlight } from 'prism-react-renderer';
 import type { ReactNode } from 'react';
 
-import { githubDarkTheme } from '@/lib/syntax';
+import { useSyntaxTheme } from '@/lib/syntax-theme';
 
 // Shared syntax-highlighted code renderer, used both for markdown fenced
 // code blocks (via CodeBlock below) and for standalone code display outside
 // a markdown document (e.g. a comment's suggested-change block).
 export function CodeHighlight({ code, language }: { code: string; language: string }) {
+  const syntaxTheme = useSyntaxTheme();
   return (
-    <Highlight theme={githubDarkTheme} code={code} language={language || 'plaintext'}>
+    <Highlight theme={syntaxTheme} code={code} language={language || 'plaintext'}>
       {({ style, tokens, getLineProps, getTokenProps }) => (
         <pre
           style={{
             ...style,
-            background: '#161b22',
+            background: 'var(--gh-canvas-subtle)',
             padding: '16px',
             borderRadius: '6px',
             overflow: 'auto',

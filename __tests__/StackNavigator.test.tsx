@@ -3,8 +3,7 @@
  * current PR is marked rather than linked, and a stale PR shows the restack
  * command for its parent.
  */
-import { render, screen, within } from '@testing-library/react';
-
+import { render, screen, within } from '../test-config/render';
 import type { PRData } from '@/app/prs/[id]/types';
 import StackNavigator from '@/components/pr/header/StackNavigator';
 import { PullRequestStatus } from '@/lib/enum';

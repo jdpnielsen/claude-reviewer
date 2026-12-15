@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 /**
  * Tests for the PR header: how its action buttons degrade when the PR's
  * checkout is gone (see isRepoAvailable in lib/git.ts) - Sync and AI Review
@@ -7,9 +9,7 @@
  * markdown rather than as one flat paragraph, and that the branch info reads
  * target-first with both branches copyable.
  */
-import { render, screen, fireEvent } from '@testing-library/react';
-import { vi } from 'vitest';
-
+import { render, screen, fireEvent } from '../test-config/render';
 import type { PullRequest } from '@/app/prs/[id]/types';
 import PRHeader from '@/components/pr/header/PRHeader';
 import { PullRequestStatus } from '@/lib/enum';
