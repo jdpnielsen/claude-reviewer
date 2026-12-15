@@ -4,7 +4,7 @@ import { MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { Conversation, ConversationMessage } from './types';
+import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import ConversationGroups from '@/components/browse/ConversationGroups';
 import ConversationsHeader from '@/components/browse/ConversationsHeader';
 import RepoPathPicker from '@/components/browse/RepoPathPicker';
@@ -30,7 +30,7 @@ export default function ConversationsListPage() {
   const [filter, setFilter] = useState<ConversationStatus | 'all'>('all');
   const [expandedConversation, setExpandedConversation] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState('');
-  const [claudeResponding, setClaudeResponding] = useState<string | null>(null);
+  const [claudeResponding, setClaudeResponding] = useState<Set<string>>(new Set());
   const [claudeError, setClaudeError] = useState<string | null>(null);
   const confirm = useConfirm();
 
@@ -79,7 +79,7 @@ export default function ConversationsListPage() {
   };
 
   const respondWithClaude = (conversationUuid: string, autoCommit: boolean = false) => {
-    setClaudeResponding(conversationUuid);
+    setClaudeResponding((prev) => new Set(prev).add(conversationUuid));
     setClaudeError(null);
 
     respondMutation.mutate(
@@ -99,7 +99,11 @@ export default function ConversationsListPage() {
           setClaudeError(e.message);
         },
         onSettled: () => {
-          setClaudeResponding(null);
+          setClaudeResponding((prev) => {
+            const next = new Set(prev);
+            next.delete(conversationUuid);
+            return next;
+          });
         },
       },
     );

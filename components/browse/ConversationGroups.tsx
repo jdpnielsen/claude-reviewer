@@ -2,7 +2,7 @@
 
 import { File } from 'lucide-react';
 
-import type { Conversation, ConversationMessage } from '@/app/browse/conversations/types';
+import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import ConversationItem from '@/components/browse/ConversationItem';
 
 interface ConversationGroupsProps {
@@ -11,7 +11,7 @@ interface ConversationGroupsProps {
   expandedConversation: string | null;
   conversationMessages: Record<string, ConversationMessage[]>;
   replyContent: string;
-  claudeResponding: string | null;
+  claudeResponding: Set<string>;
   claudeError: string | null;
   onToggleConversation: (uuid: string) => void;
   onReplyChange: (value: string) => void;
@@ -56,8 +56,8 @@ export default function ConversationGroups({
                 isExpanded={expandedConversation === conv.uuid}
                 messages={conversationMessages[conv.uuid]}
                 replyContent={replyContent}
-                claudeResponding={claudeResponding}
-                claudeError={claudeError}
+                claudeResponding={claudeResponding.has(conv.uuid)}
+                claudeError={expandedConversation === conv.uuid ? claudeError : null}
                 onToggle={() => onToggleConversation(conv.uuid)}
                 onReplyChange={onReplyChange}
                 onAddReply={onAddReply}

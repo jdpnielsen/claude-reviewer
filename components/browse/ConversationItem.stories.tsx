@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { fn } from 'storybook/test';
 
 import ConversationItem from './ConversationItem';
-import type { Conversation, ConversationMessage } from '@/app/browse/conversations/types';
+import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import { AuthorKind, ConversationStatus } from '@/lib/enum';
 
 const REPO = '/Users/dev/projects/shop';
@@ -49,7 +49,7 @@ const meta = {
     isExpanded: false,
     messages,
     replyContent: '',
-    claudeResponding: null,
+    claudeResponding: false,
     claudeError: null,
     onToggle: fn(),
     onReplyChange: fn(),
@@ -70,7 +70,7 @@ export const Expanded: Story = {
 };
 
 export const ClaudeResponding: Story = {
-  args: { isExpanded: true, claudeResponding: conversation.uuid },
+  args: { isExpanded: true, claudeResponding: true },
 };
 
 export const ClaudeError: Story = {

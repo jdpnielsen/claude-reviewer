@@ -2451,7 +2451,7 @@ div.resolution-mode-badge {
   max-width: 100%;
 }
 
-.conversation-thread {
+.inline-comment > .conversation-thread {
   margin-top: 0.5rem;
   padding-top: 0.5rem;
   border-top: 1px solid #30363d;

@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { fn } from 'storybook/test';
 
 import FileViewer from './FileViewer';
-import type { Conversation, ConversationMessage } from '@/app/browse/types';
+import type { ConversationSummary, ConversationMessage } from '@/app/browse/types';
 import { AuthorKind, ConversationStatus } from '@/lib/enum';
 
 const fileContent = [
@@ -19,7 +19,7 @@ const fileContent = [
   '}',
 ];
 
-const activeConversation: Conversation = {
+const activeConversation: ConversationSummary = {
   uuid: 'conv-active',
   line_number: 8,
   current_line_number: 8,
@@ -28,7 +28,7 @@ const activeConversation: Conversation = {
   latest_message: null,
 };
 
-const orphanedConversation: Conversation = {
+const orphanedConversation: ConversationSummary = {
   uuid: 'conv-orphaned',
   line_number: 5,
   current_line_number: null,
