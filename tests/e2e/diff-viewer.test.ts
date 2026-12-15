@@ -239,14 +239,10 @@ describe('Diff Viewer E2E Tests', () => {
       await prLink.click();
       await page.waitForSelector('.pr-sidebar', { timeout: 10000 });
 
-      // Check for review buttons
-      const approveBtn = await page.$('.btn-approve');
-      const requestChangesBtn = await page.$('.btn-request-changes');
-
-      // At least one review action should be available for non-merged PRs
-      const hasReviewOptions = approveBtn || requestChangesBtn;
-      // Note: might be null if PR is merged
-      expect(typeof hasReviewOptions).not.toBe('undefined');
+      // A merged or closed PR shows no review button, so this checks only
+      // that the page renders at most one.
+      const submitReview = await page.getByRole('button', { name: 'Submit Review' }).count();
+      expect(submitReview).toBeLessThanOrEqual(1);
     });
   });
 });

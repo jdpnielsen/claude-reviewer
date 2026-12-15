@@ -1,0 +1,26 @@
+.dropdown {
+  max-width: calc(100vw - 2rem);
+  background: var(--gh-canvas-subtle);
+}
+
+/* A rule below the options separates them from the footer's buttons. */
+.options {
+  padding-bottom: var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--gh-border);
+  margin-bottom: var(--mantine-spacing-sm);
+}
+
+.option {
+  padding: 0.5rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+
+  &:hover {
+    background: var(--gh-surface);
+  }
+
+  &[data-checked] {
+    background: var(--mantine-color-blue-light);
+  }
+}
