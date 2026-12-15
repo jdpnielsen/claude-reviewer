@@ -1,3 +1,4 @@
+import { Button, Group, NativeSelect, TextInput } from '@mantine/core';
 import { useState } from 'react';
 
 import { AuthorKind } from '@/lib/enum';
@@ -25,20 +26,30 @@ export default function AddAuthorForm() {
   };
 
   return (
-    <div className="add-author-form">
-      <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
-      <select value={kind} onChange={(e) => setKind(e.target.value as AuthorKind)}>
-        <option value="human">human</option>
-        <option value="agent">agent</option>
-      </select>
-      <input
+    <Group gap="xs" wrap="nowrap">
+      <TextInput
+        flex={1}
+        aria-label="Name"
+        placeholder="Name"
+        value={name}
+        onChange={(e) => setName(e.currentTarget.value)}
+      />
+      <NativeSelect
+        aria-label="Kind"
+        value={kind}
+        onChange={(e) => setKind(e.currentTarget.value as AuthorKind)}
+        data={Object.values(AuthorKind)}
+      />
+      <TextInput
+        flex={1}
+        aria-label="Email"
         placeholder="Email (optional)"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        onChange={(e) => setEmail(e.currentTarget.value)}
       />
-      <button onClick={addAuthor} className="primary">
+      <Button onClick={addAuthor} loading={addAuthorMutation.isPending}>
         Add Author
-      </button>
-    </div>
+      </Button>
+    </Group>
   );
 }

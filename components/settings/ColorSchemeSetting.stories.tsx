@@ -1,3 +1,4 @@
+import { Container } from '@mantine/core';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 
 import ColorSchemeSetting from './ColorSchemeSetting';
@@ -8,9 +9,9 @@ const meta = {
   component: ColorSchemeSetting,
   decorators: [
     (Story) => (
-      <div className="settings-page">
+      <Container size={900} my="xl">
         <Story />
-      </div>
+      </Container>
     ),
   ],
 } satisfies Meta<typeof ColorSchemeSetting>;

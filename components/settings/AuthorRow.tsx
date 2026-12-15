@@ -1,3 +1,4 @@
+import { ActionIcon, Badge, Button, Group, Table, Text, TextInput } from '@mantine/core';
 import { Pencil, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -76,52 +77,87 @@ export default function AuthorRow({
   };
 
   return (
-    <tr>
-      <td>{author.kind}</td>
-      <td>
+    <Table.Tr>
+      <Table.Td>{author.kind}</Table.Td>
+      <Table.Td>
         {isEditing ? (
-          <input value={editName} onChange={(e) => setEditName(e.target.value)} />
+          <TextInput
+            size="xs"
+            aria-label="Name"
+            value={editName}
+            onChange={(e) => setEditName(e.currentTarget.value)}
+          />
         ) : (
           author.name
         )}
-      </td>
-      <td>
+      </Table.Td>
+      <Table.Td>
         {isEditing ? (
-          <input value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+          <TextInput
+            size="xs"
+            aria-label="Email"
+            value={editEmail}
+            onChange={(e) => setEditEmail(e.currentTarget.value)}
+          />
         ) : (
-          author.email || <span className="dim">-</span>
+          author.email || (
+            <Text span inherit c="dimmed">
+              -
+            </Text>
+          )
         )}
-      </td>
-      <td>{isDefault && <span className="default-badge">default</span>}</td>
-      <td className="actions-cell">
-        {isEditing ? (
-          <>
-            {showGitHint && (
-              <button onClick={applyGitSuggestion} className="hint-btn">
-                git config says &quot;{gitSuggestion?.name}&quot; - use this?
-              </button>
-            )}
-            <button onClick={saveEdit}>Save</button>
-            <button onClick={onDoneEditing} className="cancel">
-              Cancel
-            </button>
-          </>
-        ) : (
-          <>
-            <button onClick={startEdit} title="Edit">
-              <Pencil size={14} />
-            </button>
-            {!isDefault && (
-              <button onClick={makeDefault} title="Make default">
-                <Star size={14} />
-              </button>
-            )}
-            <button onClick={deleteAuthor} className="delete-btn" title="Delete">
-              <Trash2 size={14} />
-            </button>
-          </>
+      </Table.Td>
+      <Table.Td>
+        {isDefault && (
+          <Badge size="sm" variant="light" color="green" radius="xl" tt="none" miw="max-content">
+            default
+          </Badge>
         )}
-      </td>
-    </tr>
+      </Table.Td>
+      <Table.Td>
+        <Group gap={6} wrap="nowrap" justify="flex-end">
+          {isEditing ? (
+            <>
+              {showGitHint && (
+                <Button size="compact-xs" variant="outline" onClick={applyGitSuggestion}>
+                  git config says &quot;{gitSuggestion?.name}&quot; - use this?
+                </Button>
+              )}
+              <Button size="compact-sm" onClick={saveEdit} loading={updateAuthor.isPending}>
+                Save
+              </Button>
+              <Button size="compact-sm" variant="default" onClick={onDoneEditing}>
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <>
+              <ActionIcon variant="default" onClick={startEdit} title="Edit" aria-label="Edit">
+                <Pencil size={14} />
+              </ActionIcon>
+              {!isDefault && (
+                <ActionIcon
+                  variant="default"
+                  onClick={makeDefault}
+                  title="Make default"
+                  aria-label="Make default"
+                >
+                  <Star size={14} />
+                </ActionIcon>
+              )}
+              <ActionIcon
+                variant="default"
+                c="var(--gh-danger-fg)"
+                onClick={deleteAuthor}
+                title="Delete"
+                aria-label="Delete"
+              >
+                <Trash2 size={14} />
+              </ActionIcon>
+            </>
+          )}
+        </Group>
+      </Table.Td>
+    </Table.Tr>
   );
 }
