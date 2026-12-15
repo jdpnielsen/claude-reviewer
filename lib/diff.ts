@@ -17,6 +17,17 @@ export interface DiffFileSection {
   hunkLines: string[];
 }
 
+/** One file's section of a diff as unified diff text, `diff --git` line included. */
+export function fileDiffText(section: DiffFileSection): string {
+  const { info, header, hunkLines } = section;
+  const lines = [
+    `diff --git a/${info.oldPath ?? info.path} b/${info.path}`,
+    ...header,
+    ...hunkLines,
+  ];
+  return lines.join('\n').trimEnd();
+}
+
 // Parses a unified diff (as produced by getCommitDiff/getRefDiff/getLatestDiff)
 // into per-file info - shared by anything that needs to know which files a
 // diff touches, rather than each caller re-deriving its own `diff --git a/X

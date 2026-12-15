@@ -9,49 +9,89 @@
 // commit (or at the PR's head). Those keep the blob comparison, until a sync
 // finds them still current and converts them (see planReviewedFileMoves).
 
-import { getReviewedFiles, type ReviewedFile } from './database';
-import { type CommitCorrespondence, getBlobHash, getCommitDiff, getRefDiff } from './git';
-import { PATCH_HASH_PREFIX, filePatchHashes, isPatchHash } from './patch-hash';
+import {
+  getReviewedFiles,
+  setReviewedCommitMessage,
+  setReviewedFile,
+  type PullRequest,
+  type ReviewedFile,
+} from './database';
+import {
+  type CommitCorrespondence,
+  getBlobHash,
+  getCommitDiff,
+  getCommitMessage,
+  getCommitMessageHash,
+  getRefDiff,
+} from './git';
+import { PATCH_HASH_PREFIX, fileChanges, isPatchHash, type FileChange } from './patch-hash';
 
 /** The hash of a file the diff doesn't change. */
 export const NO_CHANGES_HASH = `${PATCH_HASH_PREFIX}none`;
 
 // A commit's diff never changes, and neither does the diff between two
-// commits, so the hashes are kept per repo and range. The GET route polls
+// commits, so each file's changes are kept per repo and range. The GET route polls
 // every few seconds, and this saves a `git diff` per marked commit each time.
 const CACHE_LIMIT = 500;
-const cache = new Map<string, Map<string, string>>();
+const cache = new Map<string, Map<string, FileChange>>();
 
-function cachedHashes(key: string, diff: () => string): Map<string, string> {
+function cachedChanges(key: string, diff: () => string): Map<string, FileChange> {
   const hit = cache.get(key);
   if (hit) return hit;
-  let hashes: Map<string, string>;
+  let changes: Map<string, FileChange>;
   try {
-    hashes = filePatchHashes(diff());
+    changes = fileChanges(diff());
   } catch {
     // The commit isn't in the repo (pruned, or never fetched here). Not
     // cached, since a fetch can bring it back.
     return new Map();
   }
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
-  cache.set(key, hashes);
-  return hashes;
+  cache.set(key, changes);
+  return changes;
+}
+
+/** The changes of each file a commit's own diff changes. */
+export function commitFileChanges(repoPath: string, sha: string): Map<string, FileChange> {
+  return cachedChanges(`${repoPath}\0${sha}`, () => getCommitDiff(repoPath, sha));
+}
+
+/** The changes of each file the PR's base...head diff changes. */
+export function rangeFileChanges(
+  repoPath: string,
+  baseCommit: string,
+  headCommit: string,
+): Map<string, FileChange> {
+  return cachedChanges(`${repoPath}\0${baseCommit}...${headCommit}`, () =>
+    getRefDiff(repoPath, baseCommit, headCommit),
+  );
 }
 
 /** The patch hash of each file a commit's own diff changes. */
 export function commitFileHashes(repoPath: string, sha: string): Map<string, string> {
-  return cachedHashes(`${repoPath}\0${sha}`, () => getCommitDiff(repoPath, sha));
+  return hashesOf(commitFileChanges(repoPath, sha));
 }
 
-/** The patch hash of each file the PR's base...head diff changes. */
-export function rangeFileHashes(
+function hashesOf(changes: Map<string, FileChange>): Map<string, string> {
+  return new Map([...changes].map(([path, change]) => [path, change.hash]));
+}
+
+/**
+ * The changes in `filePath` a mark scoped to `commitSha` (or to the whole PR
+ * when that is null) is made on, or null when that diff doesn't change the
+ * file.
+ */
+export function markChange(
   repoPath: string,
   baseCommit: string,
   headCommit: string,
-): Map<string, string> {
-  return cachedHashes(`${repoPath}\0${baseCommit}...${headCommit}`, () =>
-    getRefDiff(repoPath, baseCommit, headCommit),
-  );
+  commitSha: string | null,
+  filePath: string,
+): FileChange | null {
+  const changes = commitSha
+    ? commitFileChanges(repoPath, commitSha)
+    : rangeFileChanges(repoPath, baseCommit, headCommit);
+  return changes.get(filePath) ?? null;
 }
 
 /**
@@ -65,10 +105,42 @@ export function markHash(
   commitSha: string | null,
   filePath: string,
 ): string {
-  const hashes = commitSha
-    ? commitFileHashes(repoPath, commitSha)
-    : rangeFileHashes(repoPath, baseCommit, headCommit);
-  return hashes.get(filePath) ?? NO_CHANGES_HASH;
+  return markChange(repoPath, baseCommit, headCommit, commitSha, filePath)?.hash ?? NO_CHANGES_HASH;
+}
+
+/**
+ * Mark `filePath` reviewed, scoped to `commitSha` or to the whole PR when
+ * that is null, storing the patch hash and diff text of its changes there.
+ */
+export function markFileReviewed(
+  pr: PullRequest,
+  filePath: string,
+  commitSha: string | null,
+): void {
+  const change = markChange(pr.repo_path, pr.base_commit, pr.head_commit, commitSha, filePath);
+  setReviewedFile(pr.uuid, filePath, commitSha, change?.hash ?? NO_CHANGES_HASH, change?.diff);
+}
+
+/** Mark a commit's message reviewed. Returns false when the commit doesn't resolve. */
+export function markCommitMessageReviewed(pr: PullRequest, commitSha: string): boolean {
+  const message = getCommitMessage(pr.repo_path, commitSha);
+  const hash = getCommitMessageHash(pr.repo_path, commitSha);
+  if (message === null || hash === null) return false;
+  setReviewedCommitMessage(pr.uuid, commitSha, hash, message);
+  return true;
+}
+
+/**
+ * Mark a whole commit reviewed: its message and every file its own diff
+ * changes. Returns the paths of the files marked.
+ */
+export function markCommitReviewed(pr: PullRequest, commitSha: string): string[] {
+  const changes = commitFileChanges(pr.repo_path, commitSha);
+  for (const [filePath, change] of changes) {
+    setReviewedFile(pr.uuid, filePath, commitSha, change.hash, change.diff);
+  }
+  markCommitMessageReviewed(pr, commitSha);
+  return [...changes.keys()];
 }
 
 // The blob comparison of a mark made before patch hashes. 'deleted' stood in
@@ -98,6 +170,8 @@ export interface ReviewedFileMove {
   fromCommitSha: string | null;
   toCommitSha: string | null;
   contentHash: string;
+  /** The diff the mark was made on, for a blob-hash mark converted by this move. */
+  diff?: string;
 }
 
 export interface SyncRange {
@@ -141,11 +215,13 @@ export function planReviewedFileMoves(
 
     if (mark.commit_sha === null) {
       if (!range || !legacy || !legacyMarkCurrent(repoPath, range.oldHead, mark)) continue;
+      const change = markChange(repoPath, range.oldBase, range.oldHead, null, mark.file_path);
       moves.push({
         filePath: mark.file_path,
         fromCommitSha: null,
         toCommitSha: null,
-        contentHash: markHash(repoPath, range.oldBase, range.oldHead, null, mark.file_path),
+        contentHash: change?.hash ?? NO_CHANGES_HASH,
+        diff: change?.diff,
       });
       continue;
     }
@@ -155,10 +231,13 @@ export function planReviewedFileMoves(
 
     // The patch hash of the changes the mark was made on, if known.
     let hash: string | null = mark.content_hash;
+    let convertedDiff: string | undefined;
     if (legacy) {
-      hash = legacyMarkCurrent(repoPath, oldSha, mark)
-        ? (commitFileHashes(repoPath, oldSha).get(mark.file_path) ?? null)
-        : null;
+      const change = legacyMarkCurrent(repoPath, oldSha, mark)
+        ? commitFileChanges(repoPath, oldSha).get(mark.file_path)
+        : undefined;
+      hash = change?.hash ?? null;
+      convertedDiff = change?.diff;
     }
 
     const counterpart = matched.get(oldSha) ?? null;
@@ -177,6 +256,7 @@ export function planReviewedFileMoves(
       fromCommitSha: oldSha,
       toCommitSha: target,
       contentHash,
+      diff: convertedDiff,
     });
   }
   return moves;

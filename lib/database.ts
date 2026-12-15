@@ -165,13 +165,16 @@ export interface Author {
 // file's changes in that diff, captured at mark time, so the mark stays
 // current across a rebase that leaves those changes the same (see
 // lib/reviewed-marks.ts). Marks made before patch hashes hold the file's blob
-// hash instead.
+// hash instead. `diff` is the file's diff the mark was made on, so a mark that
+// is no longer current can show what changed since; NULL for marks made
+// before this column existed.
 export interface ReviewedFile {
   id: number;
   pr_id: number;
   file_path: string;
   commit_sha: string | null;
   content_hash: string;
+  diff: string | null;
   marked_at: string;
 }
 
@@ -181,12 +184,14 @@ export interface ReviewedFile {
 // work. `content_hash` is a fingerprint of the message text (see
 // getCommitMessageHash) rather than the commit SHA, for the same reason
 // ReviewedFile stores a blob hash - a rebase that only re-SHAs the commit
-// keeps the mark, a reword invalidates it.
+// keeps the mark, a reword invalidates it. `message` is the text the mark was
+// made on; NULL for marks made before this column existed.
 export interface ReviewedCommitMessage {
   id: number;
   pr_id: number;
   commit_sha: string;
   content_hash: string;
+  message: string | null;
   marked_at: string;
 }
 
@@ -481,6 +486,7 @@ function initSchema(db: DatabaseSync): void {
         file_path TEXT NOT NULL,
         commit_sha TEXT,
         content_hash TEXT NOT NULL,
+        diff TEXT,
         marked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -501,6 +507,7 @@ function initSchema(db: DatabaseSync): void {
         pr_id INTEGER NOT NULL REFERENCES pull_requests(id) ON DELETE CASCADE,
         commit_sha TEXT NOT NULL,
         content_hash TEXT NOT NULL,
+        message TEXT,
         marked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(pr_id, commit_sha)
     );
@@ -522,6 +529,7 @@ function initSchema(db: DatabaseSync): void {
   migrateSourceUrl(db);
   migrateEditedAt(db);
   migrateReviewsDiffRevision(db);
+  migrateReviewedMarkText(db);
 }
 
 // A database created before the authors table existed has comment_replies/
@@ -670,6 +678,25 @@ function migrateReviewsDiffRevision(db: DatabaseSync): void {
     } catch (e) {
       // A concurrent process (the CLI, or another reconnect) may have
       // added the column between the check above and this ALTER.
+      if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
+    }
+  }
+  checkpoint();
+}
+
+// What a reviewed mark was made on: the file's diff, or the commit message.
+// NULL for marks made before these columns existed.
+function migrateReviewedMarkText(db: DatabaseSync): void {
+  for (const [table, column] of [
+    ['reviewed_files', 'diff'],
+    ['reviewed_commit_messages', 'message'],
+  ]) {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (columns.some((c) => c.name === column)) continue;
+    try {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+    } catch (e) {
+      // A concurrent process may have added the column since the check.
       if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
     }
   }
@@ -1407,7 +1434,7 @@ export function getLatestSnapshot(
 // =============================================================================
 
 // Marks (or re-marks) `filePath` reviewed, scoped to `commitSha` (null for
-// the cumulative/PR-wide diff). Upsert-by-delete-then-insert rather than an
+// the cumulative/PR-wide diff). `diff` is the file's diff in that scope. Upsert-by-delete-then-insert rather than an
 // ON CONFLICT clause, since which of the two partial unique indexes applies
 // depends on whether commitSha is null - `IS ?` (not `= ?`) is what makes the
 // DELETE match a NULL commit_sha correctly.
@@ -1416,6 +1443,7 @@ export function setReviewedFile(
   filePath: string,
   commitSha: string | null,
   contentHash: string,
+  diff: string | null = null,
 ): void {
   const db = getDatabase();
   const pr = db.prepare('SELECT id FROM pull_requests WHERE uuid = ?').get(prUuid) as
@@ -1428,8 +1456,9 @@ export function setReviewedFile(
       'DELETE FROM reviewed_files WHERE pr_id = ? AND file_path = ? AND commit_sha IS ?',
     ).run(pr.id, filePath, commitSha);
     db.prepare(
-      'INSERT INTO reviewed_files (pr_id, file_path, commit_sha, content_hash) VALUES (?, ?, ?, ?)',
-    ).run(pr.id, filePath, commitSha, contentHash);
+      `INSERT INTO reviewed_files (pr_id, file_path, commit_sha, content_hash, diff)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).run(pr.id, filePath, commitSha, contentHash, diff);
   });
   checkpoint();
 }
@@ -1488,10 +1517,12 @@ export interface ReviewedFileMoveRow {
   fromCommitSha: string | null;
   toCommitSha: string | null;
   contentHash: string;
+  /** The diff the mark was made on, when the move learns it; omitted keeps the mark's own. */
+  diff?: string;
 }
 
 // Moves each mark in `moves` to its new commit with its new hash, keeping
-// when it was marked. Returns how many marks moved.
+// when it was marked and the diff it was made on. Returns how many marks moved.
 //
 // Reads every source row up front, then deletes and re-inserts, rather than
 // UPDATEing one mark at a time: a set of moves that chains (A -> B while
@@ -1507,14 +1538,14 @@ export function moveReviewedFiles(prUuid: string, moves: ReviewedFileMoveRow[]):
   if (!pr) return 0;
 
   const select = db.prepare(
-    'SELECT marked_at FROM reviewed_files WHERE pr_id = ? AND file_path = ? AND commit_sha IS ?',
+    'SELECT marked_at, diff FROM reviewed_files WHERE pr_id = ? AND file_path = ? AND commit_sha IS ?',
   );
   const rows = moves
     .map((move) => {
       const row = select.get(pr.id, move.filePath, move.fromCommitSha) as
-        | { marked_at: string }
+        | Pick<ReviewedFile, 'marked_at' | 'diff'>
         | undefined;
-      return row ? { ...move, markedAt: row.marked_at } : null;
+      return row ? { ...move, markedAt: row.marked_at, diff: move.diff ?? row.diff } : null;
     })
     .filter((row) => row !== null);
   if (rows.length === 0) return 0;
@@ -1532,11 +1563,12 @@ export function moveReviewedFiles(prUuid: string, moves: ReviewedFileMoveRow[]):
     // it (same file, same commit, and the moved one is the mark the reviewer
     // made on these changes).
     const ins = db.prepare(
-      `INSERT OR REPLACE INTO reviewed_files (pr_id, file_path, commit_sha, content_hash, marked_at)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO reviewed_files
+         (pr_id, file_path, commit_sha, content_hash, diff, marked_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     );
     for (const row of rows) {
-      ins.run(pr.id, row.filePath, row.toCommitSha, row.contentHash, row.markedAt);
+      ins.run(pr.id, row.filePath, row.toCommitSha, row.contentHash, row.diff, row.markedAt);
     }
   });
   checkpoint();
@@ -1549,11 +1581,13 @@ export function moveReviewedFiles(prUuid: string, moves: ReviewedFileMoveRow[]):
 
 // Marks (or re-marks) one commit's message reviewed. Plain ON CONFLICT upsert
 // - unlike setReviewedFile, commit_sha is never NULL here, so there is only
-// one unique index to conflict against.
+// one unique index to conflict against. `message` is the text `contentHash`
+// was computed from.
 export function setReviewedCommitMessage(
   prUuid: string,
   commitSha: string,
   contentHash: string,
+  message: string | null = null,
 ): void {
   const db = getDatabase();
   const pr = db.prepare('SELECT id FROM pull_requests WHERE uuid = ?').get(prUuid) as
@@ -1562,11 +1596,12 @@ export function setReviewedCommitMessage(
   if (!pr) throw new Error(`PR ${prUuid} not found`);
 
   db.prepare(
-    `INSERT INTO reviewed_commit_messages (pr_id, commit_sha, content_hash)
-     VALUES (?, ?, ?)
+    `INSERT INTO reviewed_commit_messages (pr_id, commit_sha, content_hash, message)
+     VALUES (?, ?, ?, ?)
      ON CONFLICT(pr_id, commit_sha)
-     DO UPDATE SET content_hash = excluded.content_hash, marked_at = CURRENT_TIMESTAMP`,
-  ).run(pr.id, commitSha, contentHash);
+     DO UPDATE SET content_hash = excluded.content_hash, message = excluded.message,
+                   marked_at = CURRENT_TIMESTAMP`,
+  ).run(pr.id, commitSha, contentHash, message);
   checkpoint();
 }
 
@@ -1618,12 +1653,12 @@ export function relocateReviewedCommitMessages(
   const placeholders = moves.map(() => '?').join(', ');
   const rows = db
     .prepare(
-      `SELECT commit_sha, content_hash, marked_at FROM reviewed_commit_messages
+      `SELECT commit_sha, content_hash, message, marked_at FROM reviewed_commit_messages
        WHERE pr_id = ? AND commit_sha IN (${placeholders})`,
     )
     .all(pr.id, ...moves.map(([oldSha]) => oldSha)) as Pick<
     ReviewedCommitMessage,
-    'commit_sha' | 'content_hash' | 'marked_at'
+    'commit_sha' | 'content_hash' | 'message' | 'marked_at'
   >[];
   if (rows.length === 0) return 0;
 
@@ -1635,11 +1670,17 @@ export function relocateReviewedCommitMessages(
 
     const ins = db.prepare(
       `INSERT OR REPLACE INTO reviewed_commit_messages
-         (pr_id, commit_sha, content_hash, marked_at)
-       VALUES (?, ?, ?, ?)`,
+         (pr_id, commit_sha, content_hash, message, marked_at)
+       VALUES (?, ?, ?, ?, ?)`,
     );
     for (const row of rows) {
-      ins.run(pr.id, newShaByOldSha.get(row.commit_sha)!, row.content_hash, row.marked_at);
+      ins.run(
+        pr.id,
+        newShaByOldSha.get(row.commit_sha)!,
+        row.content_hash,
+        row.message,
+        row.marked_at,
+      );
     }
   });
   checkpoint();

@@ -2,7 +2,7 @@
 // approval (after a rebase or another update) can be re-applied.
 
 import { getLatestReview, getLatestSnapshot, getReviewedSnapshot, type Review } from './database';
-import { splitDiffFiles, type DiffFileSection } from './diff';
+import { fileDiffText, splitDiffFiles } from './diff';
 import { ReviewAction } from './enum';
 import { filePatchHashes } from './patch-hash';
 
@@ -26,18 +26,8 @@ export interface ApprovalComparison {
   removed: FileDiff[];
 }
 
-function sectionText(section: DiffFileSection): string {
-  const { info, header, hunkLines } = section;
-  const lines = [
-    `diff --git a/${info.oldPath ?? info.path} b/${info.path}`,
-    ...header,
-    ...hunkLines,
-  ];
-  return lines.join('\n').trimEnd();
-}
-
 function sectionsByPath(diff: string): Map<string, string> {
-  return new Map(splitDiffFiles(diff).map((s) => [s.info.path, sectionText(s)]));
+  return new Map(splitDiffFiles(diff).map((s) => [s.info.path, fileDiffText(s)]));
 }
 
 /**
