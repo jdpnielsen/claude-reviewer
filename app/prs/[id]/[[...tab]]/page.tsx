@@ -33,7 +33,6 @@ import {
   findReviewedMark,
   findReviewedMessageMark,
   shouldCollapseByDefault,
-  statusConfig,
 } from '@/app/prs/[id]/utils';
 import { useConfirm } from '@/components/ConfirmDialog';
 import AutosquashNotice, { autosquashTooltip } from '@/components/pr/AutosquashNotice';
@@ -550,7 +549,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   }
 
   const { pr, diff, files, comments } = data;
-  const config = statusConfig[pr.status];
 
   // `merged` records that the branch landed elsewhere (e.g. on GitHub) -
   // nothing here merges it. The PRs stacked directly on this one move to its
@@ -615,7 +613,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
       {!data.repoAvailable && <RepoGoneNotice repoPath={pr.repo_path} prUuid={pr.uuid} />}
       <PRHeader
         pr={pr}
-        config={config}
         requestingAI={requestAIReviewMutation.isPending}
         statusChanging={setPRStatusMutation.isPending}
         syncing={syncPRMutation.isPending}

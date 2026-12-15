@@ -2,13 +2,11 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { fn } from 'storybook/test';
 
 import { pr } from '../../.storybook/fixtures';
-import { statusConfig } from '../../app/prs/[id]/utils';
 import { PullRequestStatus } from '../../lib/enum';
 import PRHeader from './PRHeader';
 
 const withStatus = (status: PullRequestStatus) => ({
   pr: { ...pr, status },
-  config: statusConfig[status],
 });
 
 const meta = {

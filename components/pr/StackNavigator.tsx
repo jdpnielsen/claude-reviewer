@@ -3,9 +3,9 @@
 import { AlertTriangle, GitPullRequest, Layers } from 'lucide-react';
 import Link from 'next/link';
 
-import { statusConfig } from '@/app/prs/[id]/utils';
 import CopyableText from '@/components/CopyableText';
 import StackRail from '@/components/StackRail';
+import { statusConfig } from '@/lib/pr-status';
 import type { StackEntry } from '@/lib/stack';
 import { treeGuides } from '@/lib/stack-grouping';
 

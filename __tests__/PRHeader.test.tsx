@@ -8,7 +8,6 @@
  * target-first with both branches copyable.
  */
 import { render, screen, fireEvent } from '@testing-library/react';
-import { GitPullRequest } from 'lucide-react';
 import { vi } from 'vitest';
 
 import type { PullRequest } from '@/app/prs/[id]/types';
@@ -36,7 +35,6 @@ function renderHeader(
   return render(
     <PRHeader
       pr={pr}
-      config={{ icon: GitPullRequest, color: '#1f6feb', label: 'Pending' }}
       requestingAI={false}
       statusChanging={false}
       syncing={false}
