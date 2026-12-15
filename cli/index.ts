@@ -6,6 +6,7 @@ import { register as registerAuthors } from './commands/authors';
 import { register as registerComments } from './commands/comments';
 import { register as registerMirror } from './commands/mirror';
 import { register as registerPR } from './commands/pr';
+import { register as registerReviewed } from './commands/reviewed';
 import { register as registerServer } from './commands/server';
 import { register as registerSkills } from './commands/skills';
 import { register as registerWatch } from './commands/watch';
@@ -30,6 +31,7 @@ export function buildProgram(): Command {
 
   registerPR(program);
   registerComments(program);
+  registerReviewed(program);
   registerMirror(program);
   registerAuthors(program);
   registerSkills(program);
