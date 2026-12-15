@@ -5,8 +5,8 @@ import {
   getComments,
   getReviewedCommitMessages,
   getReviewedFiles,
+  moveReviewedFiles,
   relocateReviewedCommitMessages,
-  relocateReviewedFiles,
   upsertCommitRelocation,
   type Comment,
   type CommentRelocationUpdate,
@@ -19,6 +19,7 @@ import {
   type AutosquashPreview,
   type CommitCorrespondence,
 } from './git';
+import { planReviewedFileMoves, type SyncRange } from './reviewed-marks';
 
 const SEARCH_RADIUS = 50;
 
@@ -254,8 +255,8 @@ function planRelocation(
 
 /**
  * Re-anchors everything a PR keys to a commit SHA - comments, the durable
- * `commit_relocations` map, and per-commit reviewed marks (files and commit
- * messages alike) - after a sync
+ * `commit_relocations` map, and reviewed marks (files and commit messages
+ * alike; see planReviewedFileMoves for files) - after a sync
  * (rebase/amend/force-push) changed those SHAs and/or shifted line content.
  * Called from every place that rewrites
  * `pull_requests.head_commit`/`base_commit` (lib/pr-sync.ts's rediffPR, used
@@ -276,7 +277,12 @@ export function relocateComments(
   if (oldBase === newBase && oldHead === newHead) return;
 
   const correspondence = computeCommitCorrespondence(repoPath, oldBase, oldHead, newBase, newHead);
-  applyCorrespondence(prUuid, repoPath, correspondence, oldBase, oldHead, newBase, newHead);
+  applyCorrespondence(prUuid, repoPath, correspondence, oldBase, oldHead, newBase, newHead, {
+    oldBase,
+    oldHead,
+    newBase,
+    newHead,
+  });
 }
 
 // Moves everything keyed to a commit in `correspondence` onto the commit it
@@ -289,6 +295,7 @@ function applyCorrespondence(
   oldHead: string,
   newBase: string,
   newHead: string,
+  range: SyncRange | null,
 ): void {
   for (const [oldSha, newSha] of correspondence.matched) {
     if (oldSha !== newSha) upsertCommitRelocation(prUuid, oldSha, newSha);
@@ -296,7 +303,7 @@ function applyCorrespondence(
 
   // Before the comments early-return below: a PR can have reviewed marks and
   // no comments at all, and that PR still needs its marks carried across.
-  relocateReviewedFiles(prUuid, correspondence.matched);
+  moveReviewedFiles(prUuid, planReviewedFileMoves(prUuid, repoPath, correspondence, range));
   relocateReviewedCommitMessages(prUuid, correspondence.matched);
 
   const comments = getComments(prUuid);
@@ -387,6 +394,6 @@ export function reconcilePreviewComments(
   // Every commit is scoped by its own sha, so the ranges planRelocation
   // falls back to for unscoped comments never come into it - but those are
   // never keyed to a preview commit anyway.
-  applyCorrespondence(prUuid, repoPath, correspondence, base, head, base, head);
+  applyCorrespondence(prUuid, repoPath, correspondence, base, head, base, head, null);
   reconciled.add(key);
 }

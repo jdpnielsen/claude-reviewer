@@ -28,6 +28,7 @@ import {
 } from '../lib/database';
 import { CommentRelocationStatus, CommentTargetType, LineType } from '../lib/enum';
 import { getBlobHash, getCommitMessageHash } from '../lib/git';
+import { isMarkCurrent, markHash } from '../lib/reviewed-marks';
 
 function runGit(cwd: string, args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf-8' }).trim();
@@ -271,8 +272,12 @@ describe('relocateComments', () => {
       oldCommitB,
       'd',
     );
-    const markedHash = getBlobHash(repoDir, oldCommitA, 'a.txt');
-    setReviewedFile(prUuid, 'a.txt', oldCommitA, markedHash as string);
+    setReviewedFile(
+      prUuid,
+      'a.txt',
+      oldCommitA,
+      markHash(repoDir, base, oldCommitB, oldCommitA, 'a.txt'),
+    );
 
     runGit(repoDir, ['-c', 'advice.detachedHead=false', 'checkout', base]);
     fs.writeFileSync(path.join(repoDir, 'a.txt'), 'line one\nline two\nline three\n');
@@ -288,9 +293,32 @@ describe('relocateComments', () => {
     const marks = getReviewedFiles(prUuid);
     expect(marks).toHaveLength(1);
     expect(marks[0].commit_sha).toBe(newCommitA);
-    // Still current: the rebase moved the SHA but not a byte of a.txt, which
-    // is what the PR route compares to decide whether the mark still counts.
-    expect(getBlobHash(repoDir, newCommitA, 'a.txt')).toBe(marks[0].content_hash);
+    // Still current: the rebase moved the SHA but not the commit's changes to
+    // a.txt, which is what the PR route compares to decide whether the mark
+    // still counts.
+    expect(isMarkCurrent(repoDir, base, newCommitB, marks[0])).toBe(true);
+  });
+
+  test('converts a blob-hash mark that was current into a patch-hash mark', () => {
+    const prUuid = createPR(repoDir, 'Legacy Mark PR', 'main', 'feature', base, oldCommitA, 'd');
+    setReviewedFile(
+      prUuid,
+      'a.txt',
+      oldCommitA,
+      getBlobHash(repoDir, oldCommitA, 'a.txt') as string,
+    );
+
+    runGit(repoDir, ['-c', 'advice.detachedHead=false', 'checkout', base]);
+    fs.writeFileSync(path.join(repoDir, 'a.txt'), 'line one\nline two\nline three\n');
+    runGit(repoDir, ['add', 'a.txt']);
+    const newCommitA = commitWithDate(repoDir, 'add a', '2024-03-05T00:00:00');
+
+    relocateComments(prUuid, repoDir, base, oldCommitA, base, newCommitA);
+
+    const [mark] = getReviewedFiles(prUuid);
+    expect(mark.commit_sha).toBe(newCommitA);
+    expect(mark.content_hash).toBe(markHash(repoDir, base, oldCommitA, oldCommitA, 'a.txt'));
+    expect(isMarkCurrent(repoDir, base, newCommitA, mark)).toBe(true);
   });
 
   test('moves a mark whose file the amend rewrote, but leaves it content-stale', () => {
@@ -299,7 +327,7 @@ describe('relocateComments', () => {
       prUuid,
       'a.txt',
       oldCommitA,
-      getBlobHash(repoDir, oldCommitA, 'a.txt') as string,
+      markHash(repoDir, base, oldCommitA, oldCommitA, 'a.txt'),
     );
 
     runGit(repoDir, ['-c', 'advice.detachedHead=false', 'checkout', base]);
@@ -314,7 +342,7 @@ describe('relocateComments', () => {
     expect(marks[0].commit_sha).toBe(amendedA);
     // Relocated but no longer current - the reviewer has to look again,
     // which is exactly what should happen when the content really changed.
-    expect(getBlobHash(repoDir, amendedA, 'a.txt')).not.toBe(marks[0].content_hash);
+    expect(isMarkCurrent(repoDir, base, amendedA, marks[0])).toBe(false);
   });
 
   test('leaves a mark on its old SHA when the commit was dropped, and leaves cumulative marks alone', () => {

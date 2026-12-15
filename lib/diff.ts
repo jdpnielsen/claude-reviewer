@@ -8,12 +8,26 @@ export interface DiffFileInfo {
   deletions: number;
 }
 
+/** One file's part of a unified diff. */
+export interface DiffFileSection {
+  info: DiffFileInfo;
+  /** Git's extended header lines (mode, rename, index), without `diff --git`. */
+  header: string[];
+  /** Every line from the first `@@` on. */
+  hunkLines: string[];
+}
+
 // Parses a unified diff (as produced by getCommitDiff/getRefDiff/getLatestDiff)
 // into per-file info - shared by anything that needs to know which files a
 // diff touches, rather than each caller re-deriving its own `diff --git a/X
 // b/Y` header regex.
 export function parseDiffFiles(diff: string): DiffFileInfo[] {
-  const files: DiffFileInfo[] = [];
+  return splitDiffFiles(diff).map((section) => section.info);
+}
+
+// parseDiffFiles, keeping each file's lines alongside its info.
+export function splitDiffFiles(diff: string): DiffFileSection[] {
+  const sections: DiffFileSection[] = [];
 
   // Split by diff headers
   const diffParts = diff.split(/^diff --git /m).filter(Boolean);
@@ -63,14 +77,18 @@ export function parseDiffFiles(diff: string): DiffFileInfo[] {
       }
     }
 
-    files.push({
-      path: newPath,
-      oldPath: changeType === ChangeType.Renamed ? oldPath : undefined,
-      changeType,
-      additions,
-      deletions,
+    sections.push({
+      info: {
+        path: newPath,
+        oldPath: changeType === ChangeType.Renamed ? oldPath : undefined,
+        changeType,
+        additions,
+        deletions,
+      },
+      header,
+      hunkLines,
     });
   }
 
-  return files;
+  return sections;
 }

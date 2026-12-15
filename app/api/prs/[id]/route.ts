@@ -20,7 +20,6 @@ import {
   getAutosquashPreview,
   listCommits,
   getCommitDiff,
-  getBlobHash,
   getCommitMessageHash,
   isRepoAvailable,
   type AutosquashPreview,
@@ -32,6 +31,7 @@ import {
   type FileMark,
   type MessageMark,
 } from '@/lib/reviewed-cascade';
+import { isMarkCurrent } from '@/lib/reviewed-marks';
 import { getStack } from '@/lib/stack';
 import { isOpenStatus } from '@/lib/stack-grouping';
 
@@ -140,17 +140,16 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     // Parse diff to get file list
     const files = parseDiffFiles(diff || '');
 
-    // A mark's `current` flag says whether the file's content still matches
-    // what it was when marked - see getBlobHash and setReviewedFile. Without
-    // the repo (repoAvailable false), there's no way to recompute this, so
-    // marks are passed through trusted as-is rather than guessed at.
+    // A mark's `current` flag says whether the file's changes still match
+    // the ones it was made on - see lib/reviewed-marks.ts. Without the repo
+    // (repoAvailable false), there's no way to recompute this, so marks are
+    // passed through trusted as-is rather than guessed at.
     const storedReviewedFiles: FileMark[] = getReviewedFiles(id).map((r) => ({
       file_path: r.file_path,
       commit_sha: r.commit_sha,
       marked_at: r.marked_at,
       current: repoAvailable
-        ? (getBlobHash(pr.repo_path, r.commit_sha ?? pr.head_commit, r.file_path) ?? 'deleted') ===
-          r.content_hash
+        ? isMarkCurrent(pr.repo_path, pr.base_commit, pr.head_commit, r)
         : true,
     }));
 

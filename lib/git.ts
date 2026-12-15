@@ -437,6 +437,9 @@ export interface CommitCorrespondence {
   /** oldSha, for every old commit nothing could be matched to (dropped, squashed
    * away, or a split this couldn't safely attribute to one side). */
   unmatched: string[];
+  /** The new commits, oldest first. From a range, commits that change no
+   * file (empty, or merges) are left out. */
+  newShas: string[];
 }
 
 /**
@@ -476,7 +479,7 @@ export function computeCommitCorrespondence(
   } catch {
     oldShas = [];
   }
-  if (oldShas.length === 0) return { matched: new Map(), unmatched: [] };
+  if (oldShas.length === 0) return { matched: new Map(), unmatched: [], newShas: [] };
 
   return matchCommits(cwd, oldShas, rangeRevs(oldBase, oldHead), rangeRevs(newBase, newHead));
 }
@@ -497,7 +500,7 @@ export function computeCommitListCorrespondence(
   const presentShas = oldShas.filter((sha) => present.has(sha));
   const missingShas = oldShas.filter((sha) => !present.has(sha));
   if (presentShas.length === 0 || newShas.length === 0) {
-    return { matched: new Map(), unmatched: [...oldShas] };
+    return { matched: new Map(), unmatched: [...oldShas], newShas };
   }
 
   const { matched, unmatched } = matchCommits(
@@ -506,7 +509,7 @@ export function computeCommitListCorrespondence(
     listRevs(presentShas),
     listRevs(newShas),
   );
-  return { matched, unmatched: [...unmatched, ...missingShas] };
+  return { matched, unmatched: [...unmatched, ...missingShas], newShas };
 }
 
 // Which of `shas` name a commit this repo still has.
@@ -537,7 +540,9 @@ function matchCommits(
     computePatchIdEntries(cwd, oldRevs).map((e) => [e.sha, e.patchId]),
   );
   const newByPatchId = new Map<string, string[]>();
+  const newShas: string[] = [];
   for (const { sha, patchId } of computePatchIdEntries(cwd, newRevs)) {
+    newShas.push(sha);
     const list = newByPatchId.get(patchId);
     if (list) list.push(sha);
     else newByPatchId.set(patchId, [sha]);
@@ -559,7 +564,7 @@ function matchCommits(
     }
   }
 
-  if (afterPatchId.length === 0) return { matched, unmatched: [] };
+  if (afterPatchId.length === 0) return { matched, unmatched: [], newShas };
 
   // Message fallback for anything patch-id couldn't match - join on identical
   // subject+body among commits not already claimed on the new side.
@@ -589,7 +594,7 @@ function matchCommits(
     }
   }
 
-  if (afterMessage.length === 0) return { matched, unmatched: [] };
+  if (afterMessage.length === 0) return { matched, unmatched: [], newShas };
 
   // Subject fallback for a commit whose diff and message body both changed
   // (a fixup folded in and the body reworded in the same rebase). A subject
@@ -617,7 +622,7 @@ function matchCommits(
     }
   }
 
-  return { matched, unmatched };
+  return { matched, unmatched, newShas };
 }
 
 function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {

@@ -97,6 +97,8 @@ describe('comments on autosquash preview commits', () => {
     fs.rmSync(testDbDir, { recursive: true, force: true });
   });
 
+  // Three GETs, each building an autosquash preview and relocating onto it:
+  // about 2.5s alone, but past 5s when the whole suite runs in parallel.
   test('follow the squashed commit through another fixup, then onto the real autosquash', async () => {
     const head1 = commitFile('a.txt', 'zero\none\ntwo\nthree\n', 'fixup! add a');
     const uuid = createPR(repoDir, 'preview comments', 'main', 'feature', base, head1, 'diff');
@@ -145,7 +147,7 @@ describe('comments on autosquash preview commits', () => {
     expect(getReviewedFiles(uuid).map((r) => r.commit_sha)).toEqual([realAddA]);
     expect(getReviewedCommitMessages(uuid).map((r) => r.commit_sha)).toEqual([realAddA]);
     expect(third.previewCommits).toEqual([]);
-  });
+  }, 15_000);
 
   test('nothing moves while the preview stops at a conflict', () => {
     const head1 = commitFile('a.txt', 'zero\none\ntwo\nthree\n', 'fixup! add a');
