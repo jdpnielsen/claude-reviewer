@@ -16,7 +16,9 @@
     "test": "vitest run --config test-config/vitest.config.ts",
     "test:watch": "vitest --config test-config/vitest.config.ts",
     "test:coverage": "vitest run --config test-config/vitest.config.ts --coverage",
-    "test:e2e": "vitest run --config test-config/vitest.e2e.config.ts"
+    "test:e2e": "vitest run --config test-config/vitest.e2e.config.ts",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.110.0",
@@ -37,6 +39,8 @@
     "tsx": "^4.23.15"
   },
   "devDependencies": {
+    "@storybook/nextjs-vite": "11.0.5",
+    "@storybook/react": "11.0.5",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
@@ -48,7 +52,9 @@
     "oxfmt": "^0.58.0",
     "oxlint": "^1.73.0",
     "playwright": "^1.61.1",
+    "storybook": "11.0.5",
     "typescript": "^6.0.3",
+    "vite": "8.4.3",
     "vitest": "^4.1.10"
   },
   "engines": {

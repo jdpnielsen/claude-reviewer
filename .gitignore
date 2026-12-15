@@ -71,3 +71,7 @@ ENV/
 
 # Personal files
 MEDIUM_ARTICLE.md
+
+# Storybook
+storybook-static/
+*storybook.log
