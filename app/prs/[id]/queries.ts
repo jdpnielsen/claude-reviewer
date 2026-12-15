@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import type { CommentReply, CommentWithReplies, PRData } from './types';
 import { ApiError, apiClient, buildQuery } from '@/lib/api-client';
@@ -24,13 +25,30 @@ export const prCommentsQueryKey = (id: string) => ['pr-comments', id] as const;
 // A `commit` the PR doesn't have (see isUnknownCommitError) is an expected
 // failure the page handles itself, so it's neither retried nor logged.
 export function usePRQuery(id: string, commit: string | null, view: string | null) {
-  return useQuery({
-    queryKey: prQueryKey(id, commit, view),
-    queryFn: () => apiClient.get<PRData>(`/api/prs/${id}${buildQuery({ commit, view })}`),
-    placeholderData: keepPreviousData,
-    retry: (failureCount, error) => !isUnknownCommitError(error) && failureCount < 1,
-    meta: { isExpectedError: isUnknownCommitError },
-  });
+  return useQuery({ ...prQueryOptions(id, commit, view), placeholderData: keepPreviousData });
+}
+
+const prQueryOptions = (id: string, commit: string | null, view: string | null) => ({
+  queryKey: prQueryKey(id, commit, view),
+  queryFn: () => apiClient.get<PRData>(`/api/prs/${id}${buildQuery({ commit, view })}`),
+  retry: (failureCount: number, error: Error) => !isUnknownCommitError(error) && failureCount < 1,
+  meta: { isExpectedError: isUnknownCommitError },
+});
+
+// Fetches the PRs before and after this one in its stack, at the commit each
+// opens on, so following the commit selector's link to one renders it from
+// the cache instead of replacing the page with a loader first.
+export function usePrefetchAdjacentPRs(adjacentPRs: PRData['adjacentPRs'] | undefined) {
+  const queryClient = useQueryClient();
+  const previous = adjacentPRs?.previous;
+  const next = adjacentPRs?.next;
+  useEffect(() => {
+    for (const adjacent of [previous, next]) {
+      if (adjacent) {
+        void queryClient.prefetchQuery(prQueryOptions(adjacent.uuid, adjacent.commit, null));
+      }
+    }
+  }, [queryClient, previous, next]);
 }
 
 // GET /api/prs/[id]'s 400 for a `?commit=` that isn't one of the PR's (or
