@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { fn } from 'storybook/test';
 
 import ConversationGroups from './ConversationGroups';
-import type { Conversation, ConversationMessage } from '@/app/browse/conversations/types';
+import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import { AuthorKind, ConversationStatus } from '@/lib/enum';
 
 const REPO = '/Users/dev/projects/shop';
@@ -95,7 +95,7 @@ const meta = {
     expandedConversation: null,
     conversationMessages,
     replyContent: '',
-    claudeResponding: null,
+    claudeResponding: new Set<string>(),
     claudeError: null,
     onToggleConversation: fn(),
     onReplyChange: fn(),

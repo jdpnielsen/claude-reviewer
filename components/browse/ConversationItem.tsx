@@ -12,11 +12,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
-import type { Conversation, ConversationMessage } from '@/app/browse/conversations/types';
-import CommentComposer from '@/components/CommentComposer';
+import type { Conversation, ConversationMessage } from '@/app/browse/types';
+import ConversationThread from '@/components/browse/ConversationThread';
 import DisclosureRow from '@/components/ui/DisclosureRow';
 import Spinner from '@/components/ui/Spinner';
-import { AuthorKind, ConversationStatus } from '@/lib/enum';
+import { ConversationStatus } from '@/lib/enum';
 import { formatDateTime } from '@/lib/format';
 
 function getStatusIcon(conv: Conversation) {
@@ -35,7 +35,7 @@ interface ConversationItemProps {
   isExpanded: boolean;
   messages: ConversationMessage[] | undefined;
   replyContent: string;
-  claudeResponding: string | null;
+  claudeResponding: boolean;
   claudeError: string | null;
   onToggle: () => void;
   onReplyChange: (value: string) => void;
@@ -86,30 +86,22 @@ export default function ConversationItem({
         </div>
       )}
 
-      {isExpanded && messages && (
+      {isExpanded && (
         <div className="conversation-messages">
-          {messages.map((msg) => (
-            <div
-              key={msg.uuid}
-              className={`message ${msg.author_kind === AuthorKind.Agent ? 'message-claude' : 'message-user'}`}
-            >
-              <span className="message-author">{msg.author}</span>
-              <span className="message-content">{msg.content}</span>
-              <span className="message-time">{formatDateTime(msg.created_at)}</span>
-            </div>
-          ))}
-          {conv.status !== ConversationStatus.Resolved && (
-            <CommentComposer
-              className="reply-form"
-              placeholder="Write a reply..."
-              value={replyContent}
-              onChange={onReplyChange}
-              onSubmit={() => onAddReply(conv.uuid)}
-              submitLabel="Send"
-              autoFocus={false}
-            />
-          )}
-          {claudeError && isExpanded && <div className="claude-status-message">{claudeError}</div>}
+          <ConversationThread
+            messages={messages}
+            claudeResponding={claudeResponding}
+            reply={
+              conv.status === ConversationStatus.Resolved
+                ? undefined
+                : {
+                    value: replyContent,
+                    onChange: onReplyChange,
+                    onSubmit: () => onAddReply(conv.uuid),
+                  }
+            }
+          />
+          {claudeError && <div className="claude-status-message">{claudeError}</div>}
           <div className="conversation-actions">
             {conv.status !== ConversationStatus.Resolved && conv.file_exists && (
               <>
@@ -119,10 +111,10 @@ export default function ConversationItem({
                     e.stopPropagation();
                     onRespondWithClaude(conv.uuid, false);
                   }}
-                  disabled={claudeResponding === conv.uuid}
+                  disabled={claudeResponding}
                 >
-                  {claudeResponding === conv.uuid ? <Spinner /> : <Bot size={14} />}
-                  {claudeResponding === conv.uuid ? 'Thinking...' : 'Ask Claude'}
+                  {claudeResponding ? <Spinner /> : <Bot size={14} />}
+                  {claudeResponding ? 'Thinking...' : 'Ask Claude'}
                 </button>
                 <button
                   className="claude-respond-commit-btn"
@@ -130,9 +122,9 @@ export default function ConversationItem({
                     e.stopPropagation();
                     onRespondWithClaude(conv.uuid, true);
                   }}
-                  disabled={claudeResponding === conv.uuid}
+                  disabled={claudeResponding}
                 >
-                  {claudeResponding === conv.uuid ? <Spinner /> : <GitCommit size={14} />}
+                  {claudeResponding ? <Spinner /> : <GitCommit size={14} />}
                   Ask & Commit
                 </button>
               </>

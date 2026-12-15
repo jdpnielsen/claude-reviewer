@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { Conversation, ConversationWithMessages } from '@/app/browse/conversations/types';
+import type { Conversation, ConversationWithMessages } from '@/app/browse/types';
 import { apiClient, buildQuery } from '@/lib/api-client';
 import { ConversationStatus } from '@/lib/enum';
 import { browseFileQueryKey } from '@/lib/queries/browse';

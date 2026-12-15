@@ -3,13 +3,13 @@
 import { AlertCircle, CheckCircle, File, MessageSquare, Send } from 'lucide-react';
 import { Highlight } from 'prism-react-renderer';
 
-import type { Conversation, ConversationMessage } from '@/app/browse/types';
+import type { ConversationSummary, ConversationMessage } from '@/app/browse/types';
+import ConversationThread from '@/components/browse/ConversationThread';
 import CommentComposer from '@/components/CommentComposer';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import LoadingState from '@/components/ui/LoadingState';
-import Spinner from '@/components/ui/Spinner';
-import { AuthorKind, ConversationStatus } from '@/lib/enum';
+import { ConversationStatus } from '@/lib/enum';
 import { getLanguage, githubDarkTheme } from '@/lib/syntax';
 
 interface FileViewerProps {
@@ -17,7 +17,7 @@ interface FileViewerProps {
   fileContent: string[];
   loading: boolean;
   error: string | null;
-  getLineConversations: (lineNumber: number) => Conversation[];
+  getLineConversations: (lineNumber: number) => ConversationSummary[];
   conversationMessages: Record<string, ConversationMessage[]>;
   claudeResponding: Set<string>;
   commentingAt: number | null;
@@ -151,47 +151,19 @@ export default function FileViewer({
                               </div>
                             </div>
 
-                            {/* Full conversation - always visible */}
-                            {conversationMessages[conv.uuid] && (
-                              <div className="conversation-thread">
-                                {conversationMessages[conv.uuid].map((msg) => (
-                                  <div
-                                    key={msg.uuid}
-                                    className={`comment-reply ${msg.author_kind === AuthorKind.Agent ? 'reply-claude' : 'reply-human'}`}
-                                  >
-                                    <span className="reply-author">{msg.author}:</span>
-                                    <span className="reply-content">{msg.content}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-
-                            {/* Claude thinking indicator */}
-                            {claudeResponding.has(conv.uuid) && (
-                              <div className="claude-thinking">
-                                <Spinner />
-                                <span>Claude is thinking...</span>
-                              </div>
-                            )}
-
-                            {/* Reply form - always visible for active conversations */}
-                            {conv.status !== ConversationStatus.Resolved && (
-                              <CommentComposer
-                                className="reply-form"
-                                placeholder="Reply..."
-                                value={replyContent}
-                                onChange={onReplyChange}
-                                onSubmit={() => onAddReply(conv.uuid)}
-                                submitLabel={
-                                  <>
-                                    <Send size={14} />
-                                    Reply
-                                  </>
-                                }
-                                autoFocus={false}
-                                disabled={claudeResponding.has(conv.uuid)}
-                              />
-                            )}
+                            <ConversationThread
+                              messages={conversationMessages[conv.uuid]}
+                              claudeResponding={claudeResponding.has(conv.uuid)}
+                              reply={
+                                conv.status === ConversationStatus.Resolved
+                                  ? undefined
+                                  : {
+                                      value: replyContent,
+                                      onChange: onReplyChange,
+                                      onSubmit: () => onAddReply(conv.uuid),
+                                    }
+                              }
+                            />
                           </div>
                         ))}
                       </div>

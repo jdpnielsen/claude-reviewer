@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { Conversation, TreeNode } from '@/app/browse/types';
+import type { ConversationSummary, TreeNode } from '@/app/browse/types';
 import { apiClient, buildQuery } from '@/lib/api-client';
 
 export interface BrowseTreeResponse {
@@ -15,7 +15,7 @@ export interface BrowseFileResponse {
   totalLines: number;
   startLine: number;
   endLine: number;
-  conversations: Conversation[];
+  conversations: ConversationSummary[];
   commit: string;
 }
 
