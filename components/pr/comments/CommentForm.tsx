@@ -41,7 +41,7 @@ export default function CommentForm({
 }: CommentFormProps) {
   return (
     <CommentComposer
-      className="new-comment-form"
+      variant="new"
       label={label}
       placeholder={placeholder}
       value={value}

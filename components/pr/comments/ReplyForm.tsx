@@ -13,7 +13,7 @@ export default function ReplyForm({ comment }: { comment: Comment }) {
     useCommentThreadContext();
   return (
     <CommentComposer
-      className="reply-form"
+      variant="reply"
       placeholder="Write a reply..."
       value={replyContent}
       onChange={setReplyContent}

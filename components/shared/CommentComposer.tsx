@@ -3,12 +3,21 @@
 import { Box, Button, Group, Text, Textarea } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import classes from './CommentComposer.module.css';
 import { submitOnModEnter } from '@/lib/keyboard';
 
+export type CommentComposerVariant = 'new' | 'reply' | 'edit';
+
+const LABELS: Record<CommentComposerVariant, string> = {
+  new: 'New comment',
+  reply: 'Reply',
+  edit: 'Edit comment',
+};
+
 interface CommentComposerProps {
-  // The form's own class, such as new-comment-form or reply-form, which
-  // sets its margins and border.
-  className: string;
+  // new: a boxed form under a code line. reply: a form ruled off below a
+  // thread's messages. edit: a form in place of the comment being edited.
+  variant: CommentComposerVariant;
   // Shown above the textarea, such as the line range being commented on.
   label?: ReactNode;
   placeholder?: string;
@@ -32,7 +41,7 @@ interface CommentComposerProps {
 // A textarea with a submit button, for writing a comment, a reply or an
 // edit. Cmd+Enter or Ctrl+Enter submits; Enter inserts a newline.
 export default function CommentComposer({
-  className,
+  variant,
   label,
   placeholder,
   value,
@@ -46,7 +55,7 @@ export default function CommentComposer({
   children,
 }: CommentComposerProps) {
   return (
-    <Box className={className}>
+    <Box className={classes.root} mod={{ variant }} role="form" aria-label={LABELS[variant]}>
       {label && (
         <Text size="xs" c="dimmed" mb="xs">
           {label}

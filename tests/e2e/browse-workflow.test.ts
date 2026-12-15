@@ -139,45 +139,15 @@ describe('Browse Workflow E2E Tests', () => {
   }
 
   // testRepoDir's mkdtemp-generated random suffix could in principle contain
-  // "src" as a substring, and Playwright's `text=` selector matches
-  // substrings - so folder/file names are looked up by exact DOM text
-  // instead of a generic `text=` click, matching the precision
-  // clickDeleteButtonForComment() uses in pr-workflow.test.ts. Each helper
-  // waitForFunction()s until a match exists before clicking - unlike
-  // page.click(selector), a one-shot evaluateHandle query doesn't retry, so
-  // it can lose a race against the tree still rendering.
-  async function clickFolder(name: string) {
-    await page.waitForFunction(
-      (folderName) =>
-        Array.from(document.querySelectorAll('.folder-item')).some(
-          (el) => el.querySelector('span')?.textContent === folderName,
-        ),
-      name,
-      { timeout: 20000 },
-    );
-    await page.evaluate((folderName) => {
-      const el = Array.from(document.querySelectorAll('.folder-item')).find(
-        (b) => b.querySelector('span')?.textContent === folderName,
-      ) as HTMLElement | undefined;
-      el?.click();
-    }, name);
-  }
-
-  async function clickFile(name: string) {
-    await page.waitForFunction(
-      (fileName) =>
-        Array.from(document.querySelectorAll('.file-item')).some(
-          (el) => el.querySelector('.file-name')?.textContent === fileName,
-        ),
-      name,
-      { timeout: 20000 },
-    );
-    await page.evaluate((fileName) => {
-      const el = Array.from(document.querySelectorAll('.file-item')).find(
-        (b) => b.querySelector('.file-name')?.textContent === fileName,
-      ) as HTMLElement | undefined;
-      el?.click();
-    }, name);
+  // "src" as a substring, so folder/file names are matched exactly against
+  // the name's own element rather than the button's whole text, which also
+  // includes a file's conversation count. The locator retries until the
+  // tree has rendered the entry.
+  async function clickTreeEntry(name: string) {
+    await page
+      .locator('.browse-sidebar button')
+      .filter({ has: page.getByText(name, { exact: true }) })
+      .click({ timeout: 20000 });
   }
 
   // Conversations are ordered by updated_at DESC; the active conversation
@@ -237,13 +207,13 @@ describe('Browse Workflow E2E Tests', () => {
       await enterRepoPath();
       await waitForText(page, () => document.body.textContent?.includes('src') ?? false, 20000);
 
-      await clickFolder('src');
+      await clickTreeEntry('src');
       await waitForText(
         page,
         () => document.body.textContent?.includes('index.ts') ?? false,
         20000,
       );
-      await clickFile('index.ts');
+      await clickTreeEntry('index.ts');
 
       await waitForText(page, () => document.body.textContent?.includes('hello') ?? false, 20000);
       const content = await page.content();
@@ -255,13 +225,13 @@ describe('Browse Workflow E2E Tests', () => {
       await page.goto(`${global.__BASE_URL__}/browse`, { waitUntil: 'load' });
       await enterRepoPath();
       await waitForText(page, () => document.body.textContent?.includes('src') ?? false, 20000);
-      await clickFolder('src');
+      await clickTreeEntry('src');
       await waitForText(
         page,
         () => document.body.textContent?.includes('index.ts') ?? false,
         20000,
       );
-      await clickFile('index.ts');
+      await clickTreeEntry('index.ts');
 
       await waitForText(
         page,
@@ -278,39 +248,40 @@ describe('Browse Workflow E2E Tests', () => {
       await page.goto(`${global.__BASE_URL__}/browse`, { waitUntil: 'load' });
       await enterRepoPath();
       await waitForText(page, () => document.body.textContent?.includes('src') ?? false, 20000);
-      await clickFolder('src');
+      await clickTreeEntry('src');
       await waitForText(
         page,
         () => document.body.textContent?.includes('index.ts') ?? false,
         20000,
       );
-      await clickFile('index.ts');
+      await clickTreeEntry('index.ts');
       await waitForText(page, () => document.body.textContent?.includes('hello') ?? false, 20000);
 
       // Line 3 ("export { hello, foo };") has no existing conversation.
       await page.locator('pre [role="button"]').nth(2).click();
-      await page.waitForSelector('.new-comment-form', { timeout: 5000 });
-      const textarea = await page.$('.new-comment-form textarea');
+      const form = page.getByRole('form', { name: 'New comment' });
+      await form.waitFor({ timeout: 5000 });
+      const textarea = await form.locator('textarea').elementHandle();
       expect(textarea).not.toBeNull();
 
       // Cancel never calls the mutation at all (see onAddComment/onCancelComment
       // wiring in FileViewer.tsx), so there's nothing server-side to
       // re-verify with a reload - closing the form is the whole behavior.
-      await page.click('.new-comment-form >> text=Cancel');
-      await page.waitForSelector('.new-comment-form', { state: 'hidden', timeout: 5000 });
+      await form.getByRole('button', { name: 'Cancel' }).click();
+      await form.waitFor({ state: 'hidden', timeout: 5000 });
     }, 60000);
 
     test('resolves an existing conversation', async () => {
       await page.goto(`${global.__BASE_URL__}/browse`, { waitUntil: 'load' });
       await enterRepoPath();
       await waitForText(page, () => document.body.textContent?.includes('src') ?? false, 20000);
-      await clickFolder('src');
+      await clickTreeEntry('src');
       await waitForText(
         page,
         () => document.body.textContent?.includes('index.ts') ?? false,
         20000,
       );
-      await clickFile('index.ts');
+      await clickTreeEntry('index.ts');
       await waitForText(
         page,
         () => document.body.textContent?.includes('What does hello do here?') ?? false,

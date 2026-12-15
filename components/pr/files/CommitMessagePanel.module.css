@@ -1,4 +1,5 @@
-/* CommentForm's own class sets the 60px gutter offset a diff line needs. */
-.panel :global(.new-comment-form) {
+/* A new comment's 60px gutter lines it up with diff code, which this panel
+   does not have. */
+.panel [data-variant='new'] {
   margin: 0.5rem 0;
 }

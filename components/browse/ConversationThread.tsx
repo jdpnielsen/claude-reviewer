@@ -58,7 +58,7 @@ export default function ConversationThread({
       )}
       {reply && (
         <CommentComposer
-          className="reply-form"
+          variant="reply"
           placeholder="Write a reply..."
           value={reply.value}
           onChange={reply.onChange}

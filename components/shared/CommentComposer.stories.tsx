@@ -8,7 +8,7 @@ import CommentComposer from './CommentComposer';
 const meta = {
   component: CommentComposer,
   args: {
-    className: 'new-comment-form',
+    variant: 'new',
     placeholder: 'Leave a comment...',
     value: '',
     onChange: fn(),
@@ -32,16 +32,16 @@ export const NewComment: Story = {
 };
 
 export const Reply: Story = {
-  args: { className: 'reply-form', placeholder: 'Write a reply...', submitLabel: 'Reply', rows: 2 },
+  args: { variant: 'reply', placeholder: 'Write a reply...', submitLabel: 'Reply', rows: 2 },
 };
 
 export const WithoutCancel: Story = {
-  args: { className: 'reply-form', submitLabel: 'Send', onCancel: undefined },
+  args: { variant: 'reply', submitLabel: 'Send', onCancel: undefined },
 };
 
 export const Disabled: Story = {
   args: {
-    className: 'reply-form',
+    variant: 'reply',
     value: 'Can you rename this?',
     submitLabel: 'Reply',
     onCancel: undefined,

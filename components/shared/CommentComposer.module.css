@@ -1,0 +1,17 @@
+/* The 60px left margin of a new comment lines it up with the code past the
+   line numbers. */
+.root {
+  &[data-variant='new'] {
+    margin: 0.5rem 1rem 0.5rem 60px;
+    padding: 0.75rem;
+    background: var(--gh-canvas);
+    border: 1px solid var(--gh-border);
+    border-radius: 6px;
+  }
+
+  &[data-variant='reply'] {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--gh-border);
+  }
+}

@@ -55,23 +55,6 @@ textarea {
   padding-top: 1rem;
 }
 
-.status-badge {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  border-radius: 20px;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: white;
-  white-space: nowrap;
-}
-
-.status-badge--small {
-  padding: 0.25rem 0.625rem;
-  font-size: 0.75rem;
-}
-
 /* MarkdownEditor: GitHub-style Write/Preview box. */
 .md-editor {
   border: 1px solid var(--gh-border);
@@ -260,69 +243,6 @@ textarea {
   height: 100%;
   overflow-y: auto;
   background: var(--gh-canvas);
-}
-
-.folder-item {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.35rem 0.5rem;
-  background: transparent;
-  border: none;
-  color: var(--gh-fg-muted);
-  cursor: pointer;
-  font-size: 0.8rem;
-  text-align: left;
-  width: 100%;
-}
-
-.folder-item:hover {
-  color: var(--gh-fg);
-  background: var(--gh-surface);
-}
-
-.folder-item .folder-icon {
-  transition: none;
-}
-
-.folder-item.collapsed .folder-icon {
-  transform: rotate(-90deg);
-}
-
-.folder-children {
-  display: flex;
-  flex-direction: column;
-}
-
-.folder-children.collapsed {
-  display: none;
-}
-
-.file-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem;
-  background: transparent;
-  border: none;
-  color: var(--gh-fg);
-  cursor: pointer;
-  border-radius: 4px;
-  text-align: left;
-  font-size: 0.8rem;
-  text-decoration: none;
-}
-
-.file-item:hover,
-.file-item.active {
-  background: var(--gh-surface);
-}
-
-.file-name {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Diff Viewer Styles */
@@ -725,25 +645,6 @@ textarea {
 
 .hunk-info {
   color: rgba(139, 148, 158, 0.7);
-}
-
-.edit-comment-form {
-  width: 100%;
-}
-
-.reply-form {
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--gh-border);
-}
-
-.new-comment-form {
-  margin: 0.5rem 1rem;
-  margin-left: 60px;
-  padding: 0.75rem;
-  background: var(--gh-canvas);
-  border: 1px solid var(--gh-border);
-  border-radius: 6px;
 }
 
 .comment-actions {
