@@ -17,6 +17,7 @@ import Link from 'next/link';
 
 import type { Conversation, ConversationMessage } from '@/app/browse/conversations/types';
 import { AuthorKind, ConversationStatus } from '@/lib/enum';
+import { formatDateTime } from '@/lib/format';
 
 function getStatusIcon(conv: Conversation) {
   if (conv.status === ConversationStatus.Resolved) {
@@ -26,16 +27,6 @@ function getStatusIcon(conv: Conversation) {
     return <AlertCircle size={14} className="status-icon orphaned" />;
   }
   return <Clock size={14} className="status-icon active" />;
-}
-
-function formatDate(dateStr: string) {
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 interface ConversationItemProps {
@@ -96,7 +87,7 @@ export default function ConversationItem({
             <MessageSquare size={12} />
             {conv.message_count || 0}
           </span>
-          <span className="date">{formatDate(conv.created_at)}</span>
+          <span className="date">{formatDateTime(conv.created_at)}</span>
         </div>
       </div>
 
@@ -116,7 +107,7 @@ export default function ConversationItem({
             >
               <span className="message-author">{msg.author}</span>
               <span className="message-content">{msg.content}</span>
-              <span className="message-time">{formatDate(msg.created_at)}</span>
+              <span className="message-time">{formatDateTime(msg.created_at)}</span>
             </div>
           ))}
           {conv.status !== ConversationStatus.Resolved && (
