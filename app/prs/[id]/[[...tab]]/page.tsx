@@ -11,6 +11,7 @@ import { useCommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
 import { useCommentThreadActions } from '@/app/prs/[id]/hooks/useCommentThreadActions';
 import { useContextLines } from '@/app/prs/[id]/hooks/useContextLines';
 import { useFileExpansion } from '@/app/prs/[id]/hooks/useFileExpansion';
+import { useHeightVariable } from '@/app/prs/[id]/hooks/useHeightVariable';
 import {
   useAddCommentMutation,
   useDeletePRMutation,
@@ -71,6 +72,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   // Set by jumpToComment so the scroll can happen once the Files tab has
   // actually mounted - see the effect below.
   const [pendingScrollTarget, setPendingScrollTarget] = useState<Comment | null>(null);
+  const tabbarRef = useHeightVariable('--pr-tabbar-height');
   // The thread the last "View in Files" link pointed at - highlighted and
   // opened wherever it renders (see TargetedCommentContext).
   const [targetedCommentUuid, setTargetedCommentUuid] = useState<string | null>(null);
@@ -284,15 +286,14 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     if (data) expansion.collapseAll(data.files.map((f) => f.path));
   };
 
-  // Scroll within the main container, not the whole page
+  // Scrolls the page so `element`'s top is 20px below the sticky .pr-tabbar.
   const scrollIntoMain = (element: Element | null) => {
-    const mainContainer = document.querySelector('.pr-main');
-    if (element && mainContainer) {
-      const containerRect = mainContainer.getBoundingClientRect();
-      const elementRect = element.getBoundingClientRect();
-      const scrollTop = mainContainer.scrollTop + (elementRect.top - containerRect.top) - 20;
-      mainContainer.scrollTop = scrollTop;
-    }
+    if (!element) return;
+    const tabbarHeight = document.querySelector('.pr-tabbar')?.getBoundingClientRect().height ?? 0;
+    window.scrollTo({
+      top: window.scrollY + element.getBoundingClientRect().top - tabbarHeight - 20,
+      behavior: 'instant',
+    });
   };
 
   const diffCardId = (path: string) => `file-${path.replace(/[^a-zA-Z0-9]/g, '-')}`;
@@ -638,7 +639,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
         onSaveDescription={(description) => updateDescriptionMutation.mutateAsync(description)}
       />
 
-      <div className="pr-tabbar">
+      <div ref={tabbarRef} className="pr-tabbar">
         <div className="pr-tabbar-left">
           <PRTabs
             activeTab={activeTab}

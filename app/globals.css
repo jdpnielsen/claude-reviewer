@@ -1,5 +1,8 @@
 html {
   scroll-behavior: smooth;
+  /* Keeps what the browser scrolls to (find in page, anchors) out from under
+     the PR page's sticky .pr-tabbar. */
+  scroll-padding-top: var(--pr-tabbar-height, 0px);
 }
 
 .container {
@@ -44,25 +47,29 @@ textarea {
   font-size: 1rem;
 }
 
-/* PR Detail Page Styles */
+/* PR Detail Page Styles. The page itself scrolls: the header and
+   description scroll away, .pr-tabbar sticks to the top, and .pr-sidebar
+   sticks below it with a scroll bar of its own. The page sets
+   --pr-tabbar-height on the document element (see useHeightVariable). */
 .pr-detail {
-  height: 100vh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 0;
   margin: 0 auto;
   padding-top: 1rem;
+  padding-bottom: 2rem;
 }
 
 .pr-tabbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 0.5rem 0;
+  background: var(--mantine-color-body);
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 1rem;
-  margin-top: 1rem;
-  margin-bottom: 1rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
   /* Queried by the .toolbar-compact-* stages below. */
   container-type: inline-size;
 }
@@ -104,10 +111,8 @@ textarea {
 .pr-layout {
   display: grid;
   grid-template-columns: 280px 1fr;
+  align-items: start;
   gap: 1.5rem;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
 }
 
 .pr-layout.single-column {
@@ -115,14 +120,15 @@ textarea {
 }
 
 .pr-sidebar {
-  height: 100%;
+  position: sticky;
+  top: var(--pr-tabbar-height, 0px);
+  max-height: calc(100dvh - var(--pr-tabbar-height, 0px) - 1rem);
   overflow-y: auto;
   min-width: 250px;
 }
 
 .pr-main {
-  height: 100%;
-  overflow-y: auto;
+  min-width: 0;
   background: var(--gh-canvas);
 }
 
@@ -132,7 +138,7 @@ textarea {
   border-radius: 8px;
   margin-bottom: 1rem;
   /* No overflow/clipping here - .file-header needs to escape it to be
-     sticky against .pr-main's scroll (an ancestor with overflow other than
+     sticky against the page's scroll (an ancestor with overflow other than
      visible becomes ITS OWN reference frame for position: sticky, which
      would pin the header to this card's box instead of the scrolling
      viewport). The rounded corners this used to clip for are instead drawn
@@ -150,14 +156,13 @@ textarea {
   border-bottom: 1px solid var(--gh-border);
 }
 
-/* Sticks to the top of .pr-main's scrollport while this file's own content
-   is in view, so the collapse/reviewed/preview controls stay reachable
+/* Sticks below .pr-tabbar while this file's own content is in view, so the collapse/reviewed/preview controls stay reachable
    without scrolling back up a long diff. See the .file-diff comment above
    for why its clipping had to move for this to work. */
 .file-diff > .file-header {
   border-radius: 8px 8px 0 0;
   position: sticky;
-  top: 0;
+  top: var(--pr-tabbar-height, 0px);
   z-index: 2;
 }
 
@@ -419,7 +424,10 @@ textarea {
      body rather than the whole file-diff card, so .file-header always
      renders/stays interactive regardless of scroll position. */
   content-visibility: auto;
-  contain-intrinsic-size: 1000px;
+  /* `auto` keeps the height a body last rendered at while it is skipped, so
+     the cards above the visible area keep their size and the page's scroll
+     position and scroll bar don't jump. */
+  contain-intrinsic-size: auto 1000px;
 }
 
 .diff-line {

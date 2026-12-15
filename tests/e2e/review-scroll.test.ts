@@ -33,7 +33,7 @@ describe('Review scroll E2E Tests', () => {
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
-    // Short, so every file's diff is taller than the scroll pane.
+    // Short, so every file's diff is taller than the window.
     page = await browser.newPage({ viewport: { width: 1280, height: 600 } });
 
     repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-reviewer-e2e-scroll-'));
@@ -66,16 +66,21 @@ describe('Review scroll E2E Tests', () => {
     }
   });
 
-  // Waits for .pr-main to have `selector`'s top 20px below its own (as
-  // scrollIntoMain leaves it), or to be scrolled as far as it goes.
+  // Waits for the page to have `selector`'s top 20px below the bottom of the
+  // sticky .pr-tabbar (as scrollIntoMain leaves it), or to be scrolled as far
+  // as it goes.
   const waitForScrolledTo = (selector: string) =>
     page.waitForFunction((sel) => {
-      const main = document.querySelector('.pr-main')!;
+      const tabbar = document.querySelector('.pr-tabbar')!;
       const el = document.querySelector(sel)!;
+      const scroller = document.scrollingElement!;
       const want =
-        main.scrollTop + el.getBoundingClientRect().top - main.getBoundingClientRect().top - 20;
-      const reachable = Math.min(want, main.scrollHeight - main.clientHeight);
-      return Math.abs(main.scrollTop - reachable) < 2;
+        scroller.scrollTop +
+        el.getBoundingClientRect().top -
+        tabbar.getBoundingClientRect().bottom -
+        20;
+      const reachable = Math.min(want, scroller.scrollHeight - scroller.clientHeight);
+      return Math.abs(scroller.scrollTop - reachable) < 2;
     }, selector);
 
   test('marking a file reviewed jumps to the top of the next one', async () => {
@@ -84,16 +89,16 @@ describe('Review scroll E2E Tests', () => {
     await alpha.locator('.diff-content').waitFor({ timeout: 15000 });
 
     // Part-way down alpha, its header pinned.
-    await page.locator('.pr-main').evaluate((main) => {
+    await page.evaluate(() => {
       const el = document.querySelector('#file-alpha-ts')!;
-      main.scrollTop += el.getBoundingClientRect().top - main.getBoundingClientRect().top + 400;
+      window.scrollBy({ top: el.getBoundingClientRect().top + 400, behavior: 'instant' });
     });
     await alpha.getByRole('button', { name: 'Mark reviewed', exact: true }).click();
 
     await alpha.locator('.diff-content').waitFor({ state: 'detached' });
     await waitForScrolledTo('#file-beta-ts');
-    const main = (await page.locator('.pr-main').boundingBox())!;
+    const tabbar = (await page.locator('.pr-tabbar').boundingBox())!;
     const beta = (await page.locator('#file-beta-ts').boundingBox())!;
-    expect(Math.abs(beta.y - (main.y + 20))).toBeLessThan(2);
+    expect(Math.abs(beta.y - (tabbar.y + tabbar.height + 20))).toBeLessThan(2);
   });
 });
