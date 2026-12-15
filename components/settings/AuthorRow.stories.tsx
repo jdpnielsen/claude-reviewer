@@ -1,3 +1,4 @@
+import { Container, Table } from '@mantine/core';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
@@ -28,13 +29,13 @@ const meta = {
   component: AuthorRow,
   decorators: [
     (Story) => (
-      <div className="settings-page">
-        <table className="authors-table">
-          <tbody>
+      <Container size={900} my="xl">
+        <Table verticalSpacing="xs">
+          <Table.Tbody>
             <Story />
-          </tbody>
-        </table>
-      </div>
+          </Table.Tbody>
+        </Table>
+      </Container>
     ),
   ],
   args: {

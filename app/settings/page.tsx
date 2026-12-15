@@ -1,6 +1,6 @@
 'use client';
 
-import { Center, Group, Loader } from '@mantine/core';
+import { Alert, Center, Container, Group, Loader, Stack, Table, Title } from '@mantine/core';
 import { useState } from 'react';
 
 import AddAuthorForm from '@/components/settings/AddAuthorForm';
@@ -16,33 +16,39 @@ export default function SettingsPage() {
 
   if (isLoading)
     return (
-      <div className="settings-page">
+      <Container size={900} my="xl">
         <Center py={64} c="dimmed" role="status">
           <Group gap="xs">
             <Loader size="sm" />
             Loading...
           </Group>
         </Center>
-      </div>
+      </Container>
     );
 
   return (
-    <div className="settings-page">
-      <h1>Settings</h1>
-      <section className="authors-section">
-        <h2>Authors</h2>
-        {error && <p className="error-text">{error.message}</p>}
-        <table className="authors-table">
-          <thead>
-            <tr>
-              <th>Kind</th>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Default</th>
-              <th aria-label="Actions"></th>
-            </tr>
-          </thead>
-          <tbody>
+    <Container size={900} my="xl">
+      <Title order={1}>Settings</Title>
+      <Stack gap="md" component="section" mt="xl">
+        <Title order={2} size="h3">
+          Authors
+        </Title>
+        {error && (
+          <Alert color="red" variant="light">
+            {error.message}
+          </Alert>
+        )}
+        <Table verticalSpacing="xs">
+          <Table.Thead>
+            <Table.Tr c="dimmed">
+              <Table.Th>Kind</Table.Th>
+              <Table.Th>Name</Table.Th>
+              <Table.Th>Email</Table.Th>
+              <Table.Th>Default</Table.Th>
+              <Table.Th aria-label="Actions"></Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
             {authors.map((author) => (
               <AuthorRow
                 key={author.id}
@@ -53,11 +59,11 @@ export default function SettingsPage() {
                 onDoneEditing={() => setEditingId(null)}
               />
             ))}
-          </tbody>
-        </table>
+          </Table.Tbody>
+        </Table>
         <AddAuthorForm />
-      </section>
+      </Stack>
       <ColorSchemeSetting />
-    </div>
+    </Container>
   );
 }
