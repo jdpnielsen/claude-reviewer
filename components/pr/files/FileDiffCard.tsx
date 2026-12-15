@@ -1,9 +1,12 @@
 'use client';
 
+import { Text } from '@mantine/core';
+
 import MarkdownContent from '../../shared/markdown/MarkdownContent';
 import DiffLines from './diff/DiffLines';
 import FileDiffHeader from './diff/FileDiffHeader';
 import UnmatchedCommitComments from './diff/UnmatchedCommitComments';
+import classes from './FileDiffCard.module.css';
 import type { CommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
 import type { ContextLines } from '@/app/prs/[id]/hooks/useContextLines';
 import type {
@@ -135,13 +138,15 @@ export default function FileDiffCard({
       )}
 
       {isExpanded && isPreview && isMd && (
-        <MarkdownContent className="markdown-preview">
+        <MarkdownContent className={classes.preview}>
           {getFileContentFromDiff(diff, file.path)}
         </MarkdownContent>
       )}
 
       {isExpanded && !isPreview && diffMeta.binary && (
-        <div className="diff-notice">Binary file not shown</div>
+        <Text ta="center" p="md" fz="sm" c="dimmed">
+          Binary file not shown
+        </Text>
       )}
 
       {isExpanded && !isPreview && (

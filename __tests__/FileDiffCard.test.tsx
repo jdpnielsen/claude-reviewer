@@ -14,7 +14,7 @@ import { ChangeType, CommentResolutionMode } from '../lib/enum';
  * already-expanded lines under a colliding cache key) splices in text that
  * commit never contained.
  */
-import { render, fireEvent } from '../test-config/render';
+import { render, fireEvent, within } from '../test-config/render';
 import { WithThreadActions } from './helpers/thread-actions';
 
 const OLD_SHA = 'a'.repeat(40);
@@ -478,12 +478,12 @@ describe('FileDiffCard git header noise', () => {
         'old mode 100644\nnew mode 100755',
       ),
     });
-    expect(container.querySelector('.file-mode-change')?.textContent).toBe('100644 → 100755');
+    expect(within(container).getByTitle('File mode changed').textContent).toBe('100644 → 100755');
   });
 });
 
 describe('open in editor link', () => {
-  const link = (container: HTMLElement) => container.querySelector('a.open-in-editor');
+  const link = (container: HTMLElement) => within(container).queryByRole('link', { name: 'Open' });
 
   it('opens the file in VS Code at the first hunk', () => {
     const { container } = renderCard({ repoPath: '/work/repo' });

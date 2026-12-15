@@ -1,3 +1,4 @@
+import { Badge, Button, Group, Text } from '@mantine/core';
 import { Code, ExternalLink, Eye } from 'lucide-react';
 
 import ReviewedToggle from '../ReviewedToggle';
@@ -40,38 +41,51 @@ export default function FileDiffHeader({
         onToggle={onToggle}
         chevronSize={16}
       >
-        <span className="file-path">{file.path}</span>
-        <span className="file-badge">{file.changeType}</span>
+        <Text span ff="monospace" fz="sm">
+          {file.path}
+        </Text>
+        <Badge size="sm" variant="default" radius="sm" tt="none" fw={400} c="dimmed">
+          {file.changeType}
+        </Badge>
         {modeChange && (
-          <span className="file-mode-change" title="File mode changed">
+          <Text span ff="monospace" fz="xs" c="dimmed" title="File mode changed">
             {modeChange.from} → {modeChange.to}
-          </span>
+          </Text>
         )}
       </DisclosureRow>
-      {preview && isExpanded && (
-        <button
-          className={`preview-toggle ${preview.active ? 'active' : ''}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            preview.onToggle();
-          }}
-        >
-          {preview.active ? <Code size={14} /> : <Eye size={14} />}
-          {preview.active ? 'Raw' : 'Preview'}
-        </button>
-      )}
-      {editorUrl && (
-        <a className="open-in-editor" href={editorUrl} title="Open in VS Code, at the first change">
-          <ExternalLink size={14} />
-          Open
-        </a>
-      )}
-      <ReviewedToggle
-        subject="file"
-        isReviewed={isReviewed}
-        via={reviewedVia}
-        onToggle={onToggleReviewed}
-      />
+      <Group gap="xs" wrap="nowrap">
+        {preview && isExpanded && (
+          <Button
+            {...BUTTON_PROPS}
+            leftSection={preview.active ? <Code size={14} /> : <Eye size={14} />}
+            onClick={(e) => {
+              e.stopPropagation();
+              preview.onToggle();
+            }}
+          >
+            {preview.active ? 'Raw' : 'Preview'}
+          </Button>
+        )}
+        {editorUrl && (
+          <Button
+            {...BUTTON_PROPS}
+            component="a"
+            href={editorUrl}
+            title="Open in VS Code, at the first change"
+            leftSection={<ExternalLink size={14} />}
+          >
+            Open
+          </Button>
+        )}
+        <ReviewedToggle
+          subject="file"
+          isReviewed={isReviewed}
+          via={reviewedVia}
+          onToggle={onToggleReviewed}
+        />
+      </Group>
     </div>
   );
 }
+
+const BUTTON_PROPS = { size: 'xs', variant: 'default', c: 'dimmed' } as const;
