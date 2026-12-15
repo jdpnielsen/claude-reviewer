@@ -1,6 +1,7 @@
 'use client';
 
-import { MessageSquare } from 'lucide-react';
+import { Alert, Center, EmptyState, Group, Loader } from '@mantine/core';
+import { AlertCircle, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -8,9 +9,6 @@ import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import ConversationGroups from '@/components/browse/ConversationGroups';
 import ConversationsHeader from '@/components/browse/ConversationsHeader';
 import RepoPathPicker from '@/components/browse/RepoPathPicker';
-import EmptyState from '@/components/shared/ui/EmptyState';
-import ErrorState from '@/components/shared/ui/ErrorState';
-import LoadingState from '@/components/shared/ui/LoadingState';
 import { confirm } from '@/lib/confirm';
 import { ConversationStatus } from '@/lib/enum';
 import {
@@ -169,12 +167,26 @@ export default function ConversationsListPage() {
             onFilterChange={setFilter}
           />
 
-          {loading && <LoadingState>Loading conversations...</LoadingState>}
-          {error && <ErrorState>{error}</ErrorState>}
+          {loading && (
+            <Center py={64} c="dimmed" role="status">
+              <Group gap="xs">
+                <Loader size="sm" />
+                Loading conversations...
+              </Group>
+            </Center>
+          )}
+          {error && (
+            <Alert color="red" icon={<AlertCircle size={16} />} my="md">
+              {error}
+            </Alert>
+          )}
 
           {!loading && conversations.length === 0 && (
-            <EmptyState icon={MessageSquare}>
-              <p>No conversations found</p>
+            <EmptyState
+              py={64}
+              icon={<MessageSquare size={48} strokeWidth={1} />}
+              description="No conversations found"
+            >
               <Link href="/browse" className="browse-link">
                 Browse files to start a conversation
               </Link>

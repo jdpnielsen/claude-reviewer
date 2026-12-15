@@ -1,11 +1,11 @@
 'use client';
 
+import { Center, Group, Loader } from '@mantine/core';
 import { useState } from 'react';
 
 import AddAuthorForm from '@/components/settings/AddAuthorForm';
 import AuthorRow from '@/components/settings/AuthorRow';
 import ColorSchemeSetting from '@/components/settings/ColorSchemeSetting';
-import LoadingState from '@/components/shared/ui/LoadingState';
 import { useAuthorsQuery } from '@/lib/queries/authors';
 
 export default function SettingsPage() {
@@ -17,7 +17,12 @@ export default function SettingsPage() {
   if (isLoading)
     return (
       <div className="settings-page">
-        <LoadingState />
+        <Center py={64} c="dimmed" role="status">
+          <Group gap="xs">
+            <Loader size="sm" />
+            Loading...
+          </Group>
+        </Center>
       </div>
     );
 

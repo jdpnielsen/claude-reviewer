@@ -88,7 +88,7 @@ describe('Review scroll E2E Tests', () => {
       const el = document.querySelector('#file-alpha-ts')!;
       main.scrollTop += el.getBoundingClientRect().top - main.getBoundingClientRect().top + 400;
     });
-    await alpha.locator('.reviewed-toggle').click();
+    await alpha.getByRole('button', { name: 'Mark reviewed', exact: true }).click();
 
     await alpha.locator('.diff-content').waitFor({ state: 'detached' });
     await waitForScrolledTo('#file-beta-ts');

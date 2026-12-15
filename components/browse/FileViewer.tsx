@@ -1,14 +1,12 @@
 'use client';
 
+import { Alert, Center, EmptyState, Group, Loader } from '@mantine/core';
 import { AlertCircle, CheckCircle, File, MessageSquare, Send } from 'lucide-react';
 import { Highlight } from 'prism-react-renderer';
 
 import type { ConversationSummary, ConversationMessage } from '@/app/browse/types';
 import ConversationThread from '@/components/browse/ConversationThread';
 import CommentComposer from '@/components/shared/CommentComposer';
-import EmptyState from '@/components/shared/ui/EmptyState';
-import ErrorState from '@/components/shared/ui/ErrorState';
-import LoadingState from '@/components/shared/ui/LoadingState';
 import { ConversationStatus } from '@/lib/enum';
 import { getLanguage } from '@/lib/syntax';
 import { useSyntaxTheme } from '@/lib/syntax-theme';
@@ -55,13 +53,27 @@ export default function FileViewer({
   const syntaxTheme = useSyntaxTheme();
   return (
     <div className="browse-main">
-      {loading && <LoadingState />}
-      {error && <ErrorState>{error}</ErrorState>}
+      {loading && (
+        <Center py={64} c="dimmed" role="status">
+          <Group gap="xs">
+            <Loader size="sm" />
+            Loading...
+          </Group>
+        </Center>
+      )}
+      {error && (
+        <Alert color="red" icon={<AlertCircle size={16} />} m="md">
+          {error}
+        </Alert>
+      )}
 
       {!selectedFile && !loading && (
-        <EmptyState icon={File}>
-          <p>Select a file to view</p>
-        </EmptyState>
+        <Center h="100%">
+          <EmptyState
+            icon={<File size={48} strokeWidth={1} />}
+            description="Select a file to view"
+          />
+        </Center>
       )}
 
       {selectedFile && fileContent.length > 0 && (

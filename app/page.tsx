@@ -1,12 +1,12 @@
 'use client';
 
+import { Center, Group, Loader } from '@mantine/core';
 import { GitPullRequest } from 'lucide-react';
 import { useState } from 'react';
 
 import PRCard from '@/components/pr-list/PRCard';
 import PRListEmpty from '@/components/pr-list/PRListEmpty';
 import PRStatusFilter from '@/components/pr-list/PRStatusFilter';
-import LoadingState from '@/components/shared/ui/LoadingState';
 import { usePRsQuery } from '@/lib/queries/prs';
 import { groupStacks } from '@/lib/stack-grouping';
 
@@ -26,7 +26,12 @@ export default function Home() {
       </div>
 
       {isLoading ? (
-        <LoadingState>Loading pull requests...</LoadingState>
+        <Center py={64} c="dimmed" role="status">
+          <Group gap="xs">
+            <Loader size="sm" />
+            Loading pull requests...
+          </Group>
+        </Center>
       ) : prs.length === 0 ? (
         <PRListEmpty />
       ) : (

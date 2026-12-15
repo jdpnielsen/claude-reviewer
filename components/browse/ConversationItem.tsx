@@ -1,5 +1,6 @@
 'use client';
 
+import { Loader } from '@mantine/core';
 import {
   Bot,
   CheckCircle,
@@ -15,7 +16,6 @@ import Link from 'next/link';
 import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import ConversationThread from '@/components/browse/ConversationThread';
 import DisclosureRow from '@/components/shared/ui/DisclosureRow';
-import Spinner from '@/components/shared/ui/Spinner';
 import { ConversationStatus } from '@/lib/enum';
 import { formatDateTime } from '@/lib/format';
 
@@ -113,7 +113,7 @@ export default function ConversationItem({
                   }}
                   disabled={claudeResponding}
                 >
-                  {claudeResponding ? <Spinner /> : <Bot size={14} />}
+                  {claudeResponding ? <Loader size={14} /> : <Bot size={14} />}
                   {claudeResponding ? 'Thinking...' : 'Ask Claude'}
                 </button>
                 <button
@@ -124,7 +124,7 @@ export default function ConversationItem({
                   }}
                   disabled={claudeResponding}
                 >
-                  {claudeResponding ? <Spinner /> : <GitCommit size={14} />}
+                  {claudeResponding ? <Loader size={14} /> : <GitCommit size={14} />}
                   Ask & Commit
                 </button>
               </>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Loader } from '@mantine/core';
 import {
   Bold,
   Code,
@@ -15,7 +16,6 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import MarkdownContent from '@/components/shared/markdown/MarkdownContent';
-import Spinner from '@/components/shared/ui/Spinner';
 import { confirm } from '@/lib/confirm';
 import {
   applyEdit,
@@ -271,7 +271,7 @@ export default function MarkdownEditor({
         </span>
         <div className="comment-actions">
           <button type="button" onClick={() => void save()} disabled={saving}>
-            {saving ? <Spinner size={12} /> : null}
+            {saving ? <Loader size={12} /> : null}
             {saving ? 'Saving…' : 'Save'}
           </button>
           <button type="button" className="cancel" onClick={() => void cancel()} disabled={saving}>
