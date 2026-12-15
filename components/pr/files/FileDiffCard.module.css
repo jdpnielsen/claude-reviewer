@@ -1,0 +1,8 @@
+/* The rendered markdown in place of the diff. The bottom corners match the
+   card's, which doesn't clip its content - see .file-diff in globals.css. */
+.preview {
+  padding: 1.5rem 2rem;
+  background: var(--gh-canvas);
+  overflow: hidden;
+  border-radius: 0 0 8px 8px;
+}

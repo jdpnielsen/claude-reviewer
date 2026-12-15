@@ -1,3 +1,5 @@
+import { Paper, Text } from '@mantine/core';
+
 import CommitTaggedThread from '../CommitTaggedThread';
 import type { Comment, CommentWithReplies, CommitInfo } from '@/app/prs/[id]/types';
 
@@ -17,11 +19,11 @@ export default function UnmatchedCommitComments({
 }) {
   if (items.length === 0) return null;
   return (
-    <div className="commit-specific-comments">
-      <div className="commit-specific-comments-heading">
+    <Paper withBorder radius="md" p="sm" mx="md" mt="sm" bg="var(--gh-canvas)">
+      <Text fz="xs" c="dimmed" mb="sm">
         Comments on individual commits ({items.length}) - made against a single commit&apos;s diff,
         and their line couldn&apos;t be confidently matched to this one
-      </div>
+      </Text>
       {items.map((item) => (
         <CommitTaggedThread
           key={item.comment.uuid}
@@ -32,6 +34,6 @@ export default function UnmatchedCommitComments({
           placement="unmatched"
         />
       ))}
-    </div>
+    </Paper>
   );
 }

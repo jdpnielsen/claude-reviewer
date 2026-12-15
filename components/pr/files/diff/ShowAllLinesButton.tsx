@@ -1,3 +1,5 @@
+import { Box, Button } from '@mantine/core';
+
 // Below a diff cut short at MAX_LINES_DEFAULT lines: shows the rest.
 export default function ShowAllLinesButton({
   total,
@@ -9,10 +11,15 @@ export default function ShowAllLinesButton({
   onClick: () => void;
 }) {
   return (
-    <div className="show-all-lines">
-      <button onClick={onClick}>
+    <Box
+      ta="center"
+      p="md"
+      bg="var(--gh-canvas-subtle)"
+      style={{ borderTop: '1px solid var(--gh-border)' }}
+    >
+      <Button variant="default" c="var(--gh-accent-fg)" onClick={onClick}>
         Show all {total} lines ({hidden} more)
-      </button>
-    </div>
+      </Button>
+    </Box>
   );
 }
