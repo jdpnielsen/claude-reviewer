@@ -21,7 +21,6 @@ import type { AnchorMatch } from '@/app/prs/[id]/utils';
 import {
   contextCacheKey,
   getCrossSideRange,
-  getLanguage,
   getRangeTextFromDiff,
   linesAvailableAbove,
   linesAvailableBelow,
@@ -29,6 +28,7 @@ import {
   parseHunkRanges,
 } from '@/app/prs/[id]/utils';
 import { LineType } from '@/lib/enum';
+import { getLanguage } from '@/lib/syntax';
 
 const EXPAND_STEP = 10;
 

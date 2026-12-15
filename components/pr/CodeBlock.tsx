@@ -1,7 +1,7 @@
 import { Highlight } from 'prism-react-renderer';
 import type { ReactNode } from 'react';
 
-import { githubDarkTheme } from '@/app/prs/[id]/utils';
+import { githubDarkTheme } from '@/lib/syntax';
 
 // Shared syntax-highlighted code renderer, used both for markdown fenced
 // code blocks (via CodeBlock below) and for standalone code display outside

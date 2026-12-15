@@ -1,5 +1,5 @@
 import { CodeHighlight } from './CodeBlock';
-import { getLanguage } from '@/app/prs/[id]/utils';
+import { getLanguage } from '@/lib/syntax';
 
 // A ```suggestion fence in a comment or reply, highlighted as the file's
 // language.
