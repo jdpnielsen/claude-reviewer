@@ -1738,6 +1738,19 @@ export function moveComment(
   if (result.changes === 0) throw new Error(`Comment ${commentUuid} not found`);
 }
 
+/**
+ * Re-anchor a commit-message comment onto another commit by hand, for one
+ * relocateComments() could not follow, and set it active again.
+ */
+export function moveCommitMessageComment(commentUuid: string, commitSha: string): void {
+  const db = getDatabase();
+  const result = db
+    .prepare('UPDATE comments SET commit_sha = ?, status = ? WHERE uuid = ? AND target_type = ?')
+    .run(commitSha, CommentRelocationStatus.Active, commentUuid, CommentTargetType.CommitMessage);
+  checkpoint();
+  if (result.changes === 0) throw new Error(`Commit-message comment ${commentUuid} not found`);
+}
+
 export function getCommentsWithReplies(
   prUuid: string,
   unresolvedOnly: boolean = false,

@@ -825,7 +825,8 @@ function update(prId: string, options: UpdateOptions): void {
     for (const c of openOrphans) printComment(c, getReplies(c.uuid));
     print(
       `\n[dim]Where the code moved, run \`claude-reviewer move ${prId} <comment-uuid>` +
-        " -l FILE:LINE`. Where it's gone, reply explaining why.[/dim]",
+        ' -l FILE:LINE`, or `--commit-message REF` for a comment on a commit message.' +
+        " Where it's gone, reply explaining why.[/dim]",
     );
   }
 

@@ -17,6 +17,7 @@ import {
   getReplyByUuid,
   getReviews,
   moveComment,
+  moveCommitMessageComment,
   resolveAuthorId,
   resolveComment,
   updateCommentContent,
@@ -450,27 +451,50 @@ function comment(prId: string, message: string, options: CommentOptions): void {
 }
 
 interface MoveOptions {
-  line: string;
+  line?: string;
   old?: boolean;
   commit?: string;
+  commitMessage?: string;
 }
 
 function move(prId: string, commentUuid: string, options: MoveOptions): void {
   const pr = requirePR(prId);
+  const { line: location, commitMessage: messageRef } = options;
+  if (Boolean(location) === Boolean(messageRef)) {
+    fail('Give exactly one of --line or --commit-message');
+  }
+  if (messageRef && (options.old || options.commit)) {
+    fail('--old and --commit only apply to --line');
+  }
+
   const existing = getCommentByUuid(commentUuid);
   if (!existing || existing.pr_id !== pr.id) {
     fail(`Comment '${escape(commentUuid)}' not found on PR '${escape(prId)}'`);
   }
-  if (existing.target_type !== CommentTargetType.Line) {
-    fail('Only line comments can be moved');
+  const onMessage = existing.target_type === CommentTargetType.CommitMessage;
+  if (messageRef && !onMessage) {
+    fail('This is a line comment - move it with --line');
+  }
+  if (location && onMessage) {
+    fail("This comment is on a commit's message - move it with --commit-message");
   }
 
   const repoPath = requireRepo(pr);
+  const commits = prCommits(pr);
+  if (messageRef) {
+    moveCommitMessageComment(commentUuid, resolvePRCommit(repoPath, commits, messageRef));
+    print(
+      `[green]Comment ${escape(commentUuid)} moved to the commit message of ` +
+        `${escape(messageRef)}[/green]`,
+    );
+    return;
+  }
+
   const target = resolveLineTarget(
     pr,
     repoPath,
-    prCommits(pr),
-    options.line,
+    commits,
+    location ?? '',
     Boolean(options.old),
     options.commit,
   );
@@ -483,7 +507,7 @@ function move(prId: string, commentUuid: string, options: MoveOptions): void {
     target.commitSha,
     target.anchor,
   );
-  print(`[green]Comment ${escape(commentUuid)} moved to ${escape(options.line)}[/green]`);
+  print(`[green]Comment ${escape(commentUuid)} moved to ${escape(location ?? '')}[/green]`);
 }
 
 export function register(program: Command): void {
@@ -600,18 +624,20 @@ export function register(program: Command): void {
   program
     .command('move')
     .description(
-      'Move a line comment to where its code is now.\n\n' +
+      'Move a comment to where its code or commit is now.\n\n' +
         "For a comment `update` reported it couldn't re-anchor, once you've found " +
-        'where the code it was about went.',
+        'where the code it was about went. Move a line comment with --line, and a ' +
+        "comment on a commit's message with --commit-message.",
     )
     .argument('<pr_id>')
     .argument('<comment_uuid>')
-    .requiredOption(
+    .option(
       '-l, --line <location>',
       'Where the comment belongs now, as FILE:LINE or FILE:START-END',
     )
     .option('--old', "LINE is on the diff's old (deleted) side")
     .option('-c, --commit <ref>', "Anchor to this commit's own diff instead of the whole PR's")
+    .option('--commit-message <ref>', "Move a commit-message comment onto this commit's message")
     .action((prId: string, commentUuid: string, options: MoveOptions) =>
       move(prId, commentUuid, options),
     );
