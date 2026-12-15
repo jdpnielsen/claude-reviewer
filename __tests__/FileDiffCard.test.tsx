@@ -9,10 +9,13 @@
 import { render, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { CommentDraft } from '../app/prs/[id]/hooks/useCommentDraft';
+import type { ContextLines } from '../app/prs/[id]/hooks/useContextLines';
 import type { CommitInfo, FileInfo } from '../app/prs/[id]/types';
 import { contextCacheKey } from '../app/prs/[id]/utils';
 import FileDiffCard from '../components/pr/FileDiffCard';
 import { ChangeType, CommentResolutionMode } from '../lib/enum';
+import { WithThreadActions } from './helpers/thread-actions';
 
 const OLD_SHA = 'a'.repeat(40);
 const NEW_SHA = 'b'.repeat(40);
@@ -85,54 +88,56 @@ function renderCard(
 ) {
   const renderedFile = overrides.file ?? file;
   const noop = () => {};
+  const expandedContext = overrides.expandedContext ?? new Map<string, string[]>();
+  const contextLines: ContextLines = {
+    expandedContext,
+    loadingContext: new Set(),
+    fetchContext: overrides.fetchContext ?? noop,
+    fileLineCount: () => overrides.fileLineCount ?? null,
+    showsAllLines: () => false,
+    showAllLines: noop,
+  };
+  const draft: CommentDraft = {
+    commentingAt: null,
+    setCommentingAt: noop,
+    commentingOnCommitMessage: false,
+    lastClickedLine: null,
+    setLastClickedLine: noop,
+    isSelectingComment: false,
+    setIsSelectingComment: noop,
+    newComment: '',
+    setNewComment: noop,
+    resolutionMode: CommentResolutionMode.Fix,
+    setResolutionMode: noop,
+    openLineComment: noop,
+    closeLineComment: noop,
+    openCommitMessageComment: noop,
+    closeCommitMessageComment: noop,
+    reset: noop,
+  };
   return render(
-    <FileDiffCard
-      file={renderedFile}
-      diff={overrides.diff ?? diff}
-      fileComments={[]}
-      commitSpecificComments={[]}
-      commits={commits}
-      displayedCommitSha={overrides.displayedCommitSha ?? null}
-      fileLineCount={overrides.fileLineCount ?? null}
-      repoPath={overrides.repoPath ?? null}
-      isReviewed={false}
-      toggleReviewed={noop}
-      prId="pr1"
-      onJumpToComment={noop}
-      isExpanded
-      toggleFile={noop}
-      isPreview={false}
-      togglePreview={noop}
-      showAllLines={new Set()}
-      setShowAllLines={noop}
-      expandedContext={overrides.expandedContext ?? new Map()}
-      loadingContext={new Set()}
-      fetchContext={overrides.fetchContext ?? noop}
-      commentingAt={null}
-      setCommentingAt={noop}
-      openLineComment={noop}
-      lastClickedLine={null}
-      setLastClickedLine={noop}
-      isSelectingComment={false}
-      setIsSelectingComment={noop}
-      newComment=""
-      setNewComment={noop}
-      resolutionMode={CommentResolutionMode.Fix}
-      setResolutionMode={noop}
-      addComment={noop}
-      editingComment={null}
-      setEditingComment={noop}
-      editComment={noop}
-      replyingTo={null}
-      setReplyingTo={noop}
-      replyContent=""
-      setReplyContent={noop}
-      addReply={noop}
-      insertReplySuggestion={noop}
-      resolveComment={noop}
-      deleteComment={noop}
-      deleteReply={noop}
-    />,
+    <WithThreadActions>
+      <FileDiffCard
+        file={renderedFile}
+        diff={overrides.diff ?? diff}
+        fileComments={[]}
+        commitSpecificComments={[]}
+        commits={commits}
+        displayedCommitSha={overrides.displayedCommitSha ?? null}
+        contextLines={contextLines}
+        repoPath={overrides.repoPath ?? null}
+        isReviewed={false}
+        toggleReviewed={noop}
+        prId="pr1"
+        onJumpToComment={noop}
+        isExpanded
+        toggleFile={noop}
+        isPreview={false}
+        togglePreview={noop}
+        draft={draft}
+        addComment={noop}
+      />
+    </WithThreadActions>,
   );
 }
 

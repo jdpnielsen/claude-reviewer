@@ -1,22 +1,15 @@
 'use client';
 
-import {
-  CheckCircle,
-  ChevronDown,
-  ChevronRight,
-  GitCommit,
-  Layers,
-  MessageSquare,
-  XCircle,
-} from 'lucide-react';
-import type { Dispatch, SetStateAction } from 'react';
+import { CheckCircle, ChevronDown, ChevronRight, MessageSquare, XCircle } from 'lucide-react';
 
 import AuthorBadge from './AuthorBadge';
 import CommentLink from './CommentLink';
 import CommentThread from './CommentThread';
-import { RESOLUTION_MODE_LABELS } from './ResolutionModeSelect';
-import type { Comment, CommentWithReplies, CommitInfo, EditingComment } from '@/app/prs/[id]/types';
-import { CommentResolutionMode, CommentTargetType, ReviewAction } from '@/lib/enum';
+import CommitBadge from './CommitBadge';
+import { firstLineOf } from './firstLineOf';
+import ResolutionModeBadge from './ResolutionModeBadge';
+import type { Comment, CommentWithReplies, CommitInfo } from '@/app/prs/[id]/types';
+import { CommentTargetType, ReviewAction } from '@/lib/enum';
 
 interface ThreadRowProps {
   prId: string;
@@ -25,24 +18,10 @@ interface ThreadRowProps {
   isExpanded: boolean;
   onToggle: () => void;
   onJumpToComment: (comment: Comment) => void;
-  editingComment: EditingComment | null;
-  setEditingComment: Dispatch<SetStateAction<EditingComment | null>>;
-  editComment: () => void;
-  resolveComment: (commentUuid: string, resolved: boolean) => void;
-  deleteComment: (commentUuid: string, replyCount: number) => void;
-  deleteReply: (commentUuid: string, replyUuid: string) => void;
-  replyingTo: string | null;
-  setReplyingTo: Dispatch<SetStateAction<string | null>>;
-  replyContent: string;
-  setReplyContent: Dispatch<SetStateAction<string>>;
-  addReply: (commentUuid: string) => void;
-  insertReplySuggestion: (comment: Comment) => void;
 }
 
-function firstLineOf(content: string) {
-  return content.split('\n')[0].slice(0, 120);
-}
-
+// One thread in the Conversation tab: where it was made, with the thread
+// itself or a one-line preview below.
 export default function ThreadRow({
   prId,
   item,
@@ -50,10 +29,8 @@ export default function ThreadRow({
   isExpanded,
   onToggle,
   onJumpToComment,
-  ...commentThreadProps
 }: ThreadRowProps) {
   const { comment } = item;
-  const commitAt = comment.commit_sha ? commits.find((c) => c.sha === comment.commit_sha) : null;
   const isCommitMessage = comment.target_type === CommentTargetType.CommitMessage;
   // A review summary mirrored into a comment (see submitReview's caller) -
   // never file/line- or commit-scoped, so neither the commit badge nor "View
@@ -103,36 +80,9 @@ export default function ThreadRow({
             <span className="thread-line">:{comment.line_number}</span>
           </>
         )}
-        {!isReviewSummary && (
-          <span
-            className="thread-commit-badge"
-            title={
-              comment.commit_sha
-                ? `Commented while viewing ${commitAt?.message ?? comment.commit_sha}`
-                : 'Commented while viewing the cumulative diff (all commits)'
-            }
-          >
-            {comment.commit_sha ? <GitCommit size={12} /> : <Layers size={12} />}
-            {comment.commit_sha ? (
-              <>
-                <span className="commit-sha">
-                  {commitAt?.shortSha ?? comment.commit_sha.slice(0, 7)}
-                </span>
-                <span className="thread-commit-message">
-                  {commitAt?.message ?? 'unknown commit'}
-                </span>
-              </>
-            ) : (
-              'Cumulative diff'
-            )}
-          </span>
-        )}
+        {!isReviewSummary && <CommitBadge commitSha={comment.commit_sha} commits={commits} />}
         <AuthorBadge comment={comment} />
-        {comment.resolution_mode !== CommentResolutionMode.Fix && (
-          <span className={`resolution-mode-badge resolution-mode-${comment.resolution_mode}`}>
-            {RESOLUTION_MODE_LABELS[comment.resolution_mode]}
-          </span>
-        )}
+        <ResolutionModeBadge mode={comment.resolution_mode} />
         {Boolean(comment.resolved) && (
           <span className="thread-resolved-badge">
             <CheckCircle size={12} />
@@ -147,7 +97,7 @@ export default function ThreadRow({
       </div>
 
       {isExpanded ? (
-        <CommentThread item={item} {...commentThreadProps} />
+        <CommentThread item={item} />
       ) : (
         <div className="thread-preview">{firstLineOf(comment.content)}</div>
       )}

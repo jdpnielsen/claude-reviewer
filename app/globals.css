@@ -532,6 +532,55 @@ textarea {
   z-index: 50;
 }
 
+.pr-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+/* The PR header's action buttons. Each sets its text color with a modifier;
+   .busy marks one whose request is in flight. */
+.pr-action {
+  padding: 0.25rem 0.75rem;
+  background: #21262d;
+  font-size: 0.75rem;
+  border: 1px solid #30363d;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.pr-action:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.pr-action.busy {
+  cursor: wait;
+}
+
+.pr-action.reopen {
+  color: #3fb950;
+}
+
+.pr-action.sync {
+  color: #58a6ff;
+}
+
+.pr-action.danger {
+  color: #f85149;
+}
+
+.pr-action.primary {
+  color: #ffffff;
+  border-color: #238636;
+}
+
+.pr-action.primary:not(:disabled) {
+  background: #238636;
+}
+
 .close-menu {
   position: relative;
 }
@@ -3382,4 +3431,34 @@ div.resolution-mode-badge {
 
 .pr-tab .stack-stale-icon {
   color: #d29922;
+}
+
+/* Above the Files tab while a commit's diff loads - see LoadingBar. */
+.loading-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: #161b22;
+  border-bottom: 1px solid #30363d;
+  color: #8b949e;
+  font-size: 0.8rem;
+}
+
+/* Below a diff cut short at MAX_LINES_DEFAULT - see ShowAllLinesButton. */
+.show-all-lines {
+  padding: 1rem;
+  text-align: center;
+  background: #161b22;
+  border-top: 1px solid #30363d;
+}
+
+.show-all-lines button {
+  padding: 0.5rem 1rem;
+  background: #21262d;
+  color: #58a6ff;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.875rem;
 }

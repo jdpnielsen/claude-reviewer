@@ -5,12 +5,9 @@ import { useContext, useEffect, useState } from 'react';
 
 import CommentThread from './CommentThread';
 import type { CommentThreadProps } from './CommentThread';
+import { firstLineOf } from './firstLineOf';
 import { TargetedCommentContext } from './TargetedCommentContext';
 import { commentAnchorId } from '@/app/prs/[id]/utils';
-
-function firstLineOf(content: string) {
-  return content.split('\n')[0].slice(0, 120);
-}
 
 // Wraps CommentThread for the two inline contexts (a diff line, a commit
 // message) that render it directly rather than through ConversationTab's own
@@ -18,7 +15,7 @@ function firstLineOf(content: string) {
 // has - resolved starts collapsed, unresolved starts expanded - so a long
 // active discussion can still be tucked away without losing the ability to
 // come back to it, not just resolved ones.
-export default function CollapsibleCommentThread({ item, ...rest }: CommentThreadProps) {
+export default function CollapsibleCommentThread({ item }: CommentThreadProps) {
   const [toggled, setToggled] = useState(false);
   const { comment } = item;
   const isExpanded = comment.resolved ? toggled : !toggled;
@@ -40,7 +37,7 @@ export default function CollapsibleCommentThread({ item, ...rest }: CommentThrea
         {comment.resolved && <CheckCircle size={12} className="inline-comment-toggle-resolved" />}
         <span className="inline-comment-toggle-preview">{firstLineOf(comment.content)}</span>
       </button>
-      {isExpanded && <CommentThread item={item} {...rest} />}
+      {isExpanded && <CommentThread item={item} />}
     </div>
   );
 }

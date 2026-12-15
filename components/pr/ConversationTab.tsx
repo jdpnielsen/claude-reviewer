@@ -1,28 +1,16 @@
 'use client';
 
 import { MessageSquare } from 'lucide-react';
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useState } from 'react';
 
 import ThreadRow from './ThreadRow';
-import type { Comment, CommentWithReplies, CommitInfo, EditingComment } from '@/app/prs/[id]/types';
+import type { Comment, CommentWithReplies, CommitInfo } from '@/app/prs/[id]/types';
 
 interface ConversationTabProps {
   prId: string;
   comments: CommentWithReplies[];
   commits: CommitInfo[];
   onJumpToComment: (comment: Comment) => void;
-  editingComment: EditingComment | null;
-  setEditingComment: Dispatch<SetStateAction<EditingComment | null>>;
-  editComment: () => void;
-  resolveComment: (commentUuid: string, resolved: boolean) => void;
-  deleteComment: (commentUuid: string, replyCount: number) => void;
-  deleteReply: (commentUuid: string, replyUuid: string) => void;
-  replyingTo: string | null;
-  setReplyingTo: Dispatch<SetStateAction<string | null>>;
-  replyContent: string;
-  setReplyContent: Dispatch<SetStateAction<string>>;
-  addReply: (commentUuid: string) => void;
-  insertReplySuggestion: (comment: Comment) => void;
 }
 
 function byCreatedAtAsc(a: CommentWithReplies, b: CommentWithReplies) {
@@ -34,7 +22,6 @@ export default function ConversationTab({
   comments,
   commits,
   onJumpToComment,
-  ...commentThreadProps
 }: ConversationTabProps) {
   // Threads explicitly toggled away from their default state (expanded if
   // unresolved, collapsed if resolved). Local to this tab - nothing else
@@ -84,7 +71,6 @@ export default function ConversationTab({
               isExpanded={isThreadExpanded(item.comment)}
               onToggle={() => toggleThread(item.comment.uuid)}
               onJumpToComment={onJumpToComment}
-              {...commentThreadProps}
             />
           ))}
         </div>
@@ -102,7 +88,6 @@ export default function ConversationTab({
               isExpanded={isThreadExpanded(item.comment)}
               onToggle={() => toggleThread(item.comment.uuid)}
               onJumpToComment={onJumpToComment}
-              {...commentThreadProps}
             />
           ))}
         </div>

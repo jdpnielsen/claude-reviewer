@@ -1,26 +1,23 @@
 'use client';
 
-import { CheckCheck, Combine, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryState } from 'nuqs';
 import { useState, useEffect, useRef, use } from 'react';
 
+import { useCommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
+import { useCommentThreadActions } from '@/app/prs/[id]/hooks/useCommentThreadActions';
+import { useContextLines } from '@/app/prs/[id]/hooks/useContextLines';
+import { useFileExpansion } from '@/app/prs/[id]/hooks/useFileExpansion';
 import {
   useAddCommentMutation,
-  useAddReplyMutation,
-  useDeleteCommentMutation,
-  useDeleteReplyMutation,
   useDeletePRMutation,
-  useEditCommentMutation,
-  useEditReplyMutation,
   useMarkCommitMessageReviewedMutation,
   useMarkCommitReviewedMutation,
   useMarkFileReviewedMutation,
   usePRCommentsPollQuery,
   usePRQuery,
   useRequestAIReviewMutation,
-  useResolveCommentMutation,
   useSetPRStatusMutation,
   useSubmitReviewMutation,
   useSyncPRMutation,
@@ -29,19 +26,10 @@ import {
   useUnmarkFileReviewedMutation,
   useUpdatePRDescriptionMutation,
 } from '@/app/prs/[id]/queries';
-import type {
-  Comment,
-  CommentingAt,
-  EditingComment,
-  LastClickedLine,
-  PRData,
-} from '@/app/prs/[id]/types';
+import type { Comment, PRData } from '@/app/prs/[id]/types';
 import {
-  buildContextUrl,
   commentAnchorId,
   commentUuidFromHash,
-  commitFullMessage,
-  contextFileKey,
   findReviewedMark,
   findReviewedMessageMark,
   shouldCollapseByDefault,
@@ -49,28 +37,23 @@ import {
 } from '@/app/prs/[id]/utils';
 import { useConfirm } from '@/components/ConfirmDialog';
 import AutosquashNotice, { autosquashTooltip } from '@/components/pr/AutosquashNotice';
+import { CommentThreadContext } from '@/components/pr/CommentThreadContext';
 import CommitMessagePanel from '@/components/pr/CommitMessagePanel';
-import CommitSelector from '@/components/pr/CommitSelector';
 import ConversationTab from '@/components/pr/ConversationTab';
 import FileDiffCard from '@/components/pr/FileDiffCard';
-import FileViewControls from '@/components/pr/FileViewControls';
+import FilesToolbar from '@/components/pr/FilesToolbar';
 import PRHeader from '@/components/pr/PRHeader';
 import PRSidebar from '@/components/pr/PRSidebar';
 import PRTabs, { type PRViewTab } from '@/components/pr/PRTabs';
+import RepoGoneNotice from '@/components/pr/RepoGoneNotice';
 import ReviewPanel from '@/components/pr/ReviewPanel';
 import StackNavigator from '@/components/pr/StackNavigator';
 import { TargetedCommentContext } from '@/components/pr/TargetedCommentContext';
-import { apiClient, ApiError, buildQuery } from '@/lib/api-client';
+import LoadingBar from '@/components/ui/LoadingBar';
+import Notice from '@/components/ui/Notice';
+import { ApiError, buildQuery } from '@/lib/api-client';
 import { isFixupishSubject } from '@/lib/autosquash';
-import {
-  ChangeType,
-  CommentResolutionMode,
-  CommentTargetType,
-  PullRequestStatus,
-  ReviewAction,
-} from '@/lib/enum';
-import { useAuthorsQuery } from '@/lib/queries/authors';
-import { insertSuggestion } from '@/lib/suggestions';
+import { ChangeType, CommentTargetType, PullRequestStatus, ReviewAction } from '@/lib/enum';
 
 export default function PRPage({ params }: { params: Promise<{ id: string; tab?: string[] }> }) {
   const { id, tab } = use(params);
@@ -78,41 +61,13 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     tab?.[0] === 'conversation' ? 'conversation' : tab?.[0] === 'stack' ? 'stack' : 'files';
   const router = useRouter();
   const confirm = useConfirm();
-  const [expandedFiles, setExpandedFiles] = useState<Set<string>>(new Set());
-  // Files the user has explicitly collapsed - always wins over the
-  // comment-based or file-count-based defaults (see isFileExpanded below).
-  const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set());
   const [selectedCommit, setSelectedCommit] = useQueryState('commit');
   // 'autosquash' while previewing the branch as `rebase -i --autosquash`
   // would leave it - see the autosquash field on PRData.
   const [view, setView] = useQueryState('view');
   const autosquashOn = view === 'autosquash';
-  const [commentingAt, setCommentingAt] = useState<CommentingAt | null>(null);
-  const [commentingOnCommitMessage, setCommentingOnCommitMessage] = useState(false);
-  const [lastClickedLine, setLastClickedLine] = useState<LastClickedLine | null>(null);
-  // True from mousedown on a gutter line until mouseup, however far away that
-  // lands - suppresses the comment form while true so a drag-select doesn't
-  // shift the page layout under the pointer mid-drag (commentingAt itself
-  // still updates live, so the range highlight grows as you drag).
-  const [isSelectingComment, setIsSelectingComment] = useState(false);
-  const [newComment, setNewComment] = useState('');
-  const [resolutionMode, setResolutionMode] = useState<CommentResolutionMode>(
-    CommentResolutionMode.Fix,
-  );
-  const [editingComment, setEditingComment] = useState<EditingComment | null>(null);
-  const [replyingTo, setReplyingTo] = useState<string | null>(null);
-  const [replyContent, setReplyContent] = useState('');
   const [reviewSummary, setReviewSummary] = useState('');
   const [previewMode, setPreviewMode] = useState<Set<string>>(new Set());
-  // Track expanded context: key is contextCacheKey(...), value is array of lines
-  const [expandedContext, setExpandedContext] = useState<Map<string, string[]>>(new Map());
-  const [loadingContext, setLoadingContext] = useState<Set<string>>(new Set());
-  // Each file's total line count as reported by the context API, keyed by
-  // contextFileKey(...). A diff only describes the parts that changed, so this
-  // is the only thing that tells the expand-down control where a file ends.
-  const [fileLineCounts, setFileLineCounts] = useState<Map<string, number>>(new Map());
-  // Track which files show all lines (for large diffs)
-  const [showAllLines, setShowAllLines] = useState<Set<string>>(new Set());
   // Track collapsed folders in sidebar
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   // Set by jumpToComment so the scroll can happen once the Files tab has
@@ -133,16 +88,8 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const prQuery = usePRQuery(id, selectedCommit, view);
   // Deliberately a separate, always-polled query - see queries.ts for why.
   const commentsQuery = usePRCommentsPollQuery(id);
-  const { data: authorsData } = useAuthorsQuery();
-  const defaultAuthorName = authorsData?.authors.find((a) => a.isDefaultHuman)?.name ?? 'reviewer';
 
   const addCommentMutation = useAddCommentMutation(id);
-  const editCommentMutation = useEditCommentMutation(id);
-  const addReplyMutation = useAddReplyMutation(id);
-  const resolveCommentMutation = useResolveCommentMutation(id);
-  const deleteCommentMutation = useDeleteCommentMutation(id);
-  const editReplyMutation = useEditReplyMutation(id);
-  const deleteReplyMutation = useDeleteReplyMutation(id);
   const submitReviewMutation = useSubmitReviewMutation(id);
   const requestAIReviewMutation = useRequestAIReviewMutation(id);
   const setPRStatusMutation = useSetPRStatusMutation(id);
@@ -202,6 +149,28 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const normalizeCommitSha = (sha: string | null) =>
     soleCommit && sha === null ? soleCommit.sha : sha;
 
+  const draft = useCommentDraft();
+  const contextLines = useContextLines(id, displayedCommitSha);
+  const threadActions = useCommentThreadActions(id, labelCommits);
+  // A file with comments is always shown expanded, so reviewers never miss
+  // existing discussion - unless the user has explicitly collapsed it, which
+  // always wins (see useFileExpansion). Absent either of those, this is the
+  // same per-file default the data-load effect below seeds the expansion
+  // with. Computing it here too (rather than relying solely on that effect)
+  // matters on the very first render after data arrives: effects run after
+  // paint, and without this fallback every file would flash "collapsed" for
+  // a frame before the effect catches up.
+  const expansion = useFileExpansion((filePath) => {
+    if (getFileComments(filePath).length > 0) return true;
+    if (getCommitSpecificFileComments(filePath).length > 0) return true;
+    const file = data?.files.find((f) => f.path === filePath);
+    if (!file) return false;
+    return (
+      file.changeType !== ChangeType.Deleted &&
+      !shouldCollapseByDefault(file, isFileReviewed(filePath))
+    );
+  });
+
   // A `?commit=<sha>` link goes stale the moment a rebase/amend/force-push
   // changes that commit's SHA - the API 400s with 'Unknown commit for this
   // PR' rather than erroring the whole page. Detected here (not just inside
@@ -251,21 +220,12 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [squashedSourceShas, polledShas]);
 
-  // Ends a gutter drag-select regardless of where the pointer is released -
-  // over a diff line, off the edge of the page, wherever - so isSelectingComment
-  // never gets stuck true if the mouseup happens somewhere untracked.
-  useEffect(() => {
-    const onMouseUp = () => setIsSelectingComment(false);
-    window.addEventListener('mouseup', onMouseUp);
-    return () => window.removeEventListener('mouseup', onMouseUp);
-  }, []);
-
   // Expand every file by default so reviewers see the whole change without
   // extra clicks, except: deleted files (their whole content is just the
   // removed lines, rarely worth reading in full), and files shouldCollapseByDefault
   // flags as noisy lockfiles or large enough to hit the per-file render cap
   // (see utils.ts). A file with comments is always expanded regardless (see
-  // isFileExpanded), so a deleted/noisy/huge file that has review discussion
+  // useFileExpansion above), so a deleted/noisy/huge file that has review discussion
   // still opens. Re-runs whenever a genuinely new file list arrives (initial
   // load, or switching commits) - `prQuery.data` keeps its previous reference
   // while a refetch is in flight (`keepPreviousData`), so this doesn't fire on
@@ -284,45 +244,11 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
           !!findReviewedMark(prQuery.data!.reviewedFiles, f.path, effectiveCommitSha),
         ),
     );
-    setExpandedFiles(new Set(defaultOpen.map((f) => f.path)));
-    setCollapsedFiles(new Set());
+    expansion.reset(defaultOpen.map((f) => f.path));
     // Only re-run when the file list itself changes identity, not on every
     // render - see comment above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prQuery.data]);
-
-  const fetchContext = async (
-    filePath: string,
-    startLine: number,
-    endLine: number,
-    key: string,
-  ) => {
-    if (loadingContext.has(key)) return;
-
-    setLoadingContext((prev) => new Set(prev).add(key));
-    try {
-      const contextData = await apiClient.get<{ lines: string[]; totalLines: number }>(
-        buildContextUrl(id, filePath, startLine, endLine, displayedCommitSha),
-      );
-      setExpandedContext((prev) => {
-        const next = new Map(prev);
-        const existing = next.get(key) || [];
-        next.set(key, [...existing, ...contextData.lines]);
-        return next;
-      });
-      setFileLineCounts((prev) =>
-        new Map(prev).set(contextFileKey(displayedCommitSha, filePath), contextData.totalLines),
-      );
-    } catch (e) {
-      console.error('Failed to fetch context:', e);
-    } finally {
-      setLoadingContext((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-    }
-  };
 
   const togglePreview = (path: string) => {
     const newPreview = new Set(previewMode);
@@ -352,34 +278,12 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     }
   };
 
-  const toggleFile = (path: string) => {
-    if (isFileExpanded(path)) {
-      setCollapsedFiles((prev) => new Set(prev).add(path));
-      setExpandedFiles((prev) => {
-        const next = new Set(prev);
-        next.delete(path);
-        return next;
-      });
-    } else {
-      setExpandedFiles((prev) => new Set(prev).add(path));
-      setCollapsedFiles((prev) => {
-        const next = new Set(prev);
-        next.delete(path);
-        return next;
-      });
-    }
-  };
-
   const expandAll = () => {
-    if (!data) return;
-    setExpandedFiles(new Set(data.files.map((f) => f.path)));
-    setCollapsedFiles(new Set());
+    if (data) expansion.expandAll(data.files.map((f) => f.path));
   };
 
   const collapseAll = () => {
-    if (!data) return;
-    setExpandedFiles(new Set());
-    setCollapsedFiles(new Set(data.files.map((f) => f.path)));
+    if (data) expansion.collapseAll(data.files.map((f) => f.path));
   };
 
   // Scroll within the main container, not the whole page
@@ -417,17 +321,11 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   // Run when a "View in Files" link (see CommentLink) is followed in this
   // tab; the link itself does the navigating, to the commit the comment was
   // made against. Force-expands the comment's file (explicit override, same
-  // as toggleFile's expand branch) and defers the scroll until that commit's
+  // as expanding it by hand) and defers the scroll until that commit's
   // diff has finished loading.
   const jumpToComment = (comment: Comment) => {
     if (comment.target_type === CommentTargetType.Line) {
-      const filePath = comment.file_path;
-      setExpandedFiles((prev) => new Set(prev).add(filePath));
-      setCollapsedFiles((prev) => {
-        const next = new Set(prev);
-        next.delete(filePath);
-        return next;
-      });
+      expansion.expand(comment.file_path);
     }
     setTargetedCommentUuid(comment.uuid);
     setPendingScrollTarget(comment);
@@ -464,44 +362,16 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, pendingScrollTarget, prQuery.isFetching]);
 
-  // Only one comment box (a diff line, or the commit message) is ever
-  // drafting at a time - they share the same newComment state, so opening a
-  // new one always starts from a blank slate and closes whichever else was
-  // open, rather than leaking an unsubmitted draft (text, or a suggestion
-  // fence) into an unrelated comment.
-  const openLineComment = (target: CommentingAt) => {
-    const isSameTarget =
-      commentingAt?.file === target.file &&
-      commentingAt?.startLine === target.startLine &&
-      commentingAt?.endLine === target.endLine &&
-      commentingAt?.lineType === target.lineType;
-    if (!isSameTarget) {
-      setCommentingOnCommitMessage(false);
-      setNewComment('');
-      setResolutionMode(CommentResolutionMode.Fix);
-    }
-    setCommentingAt(target);
-  };
-
-  const openCommitMessageComment = () => {
-    setCommentingAt(null);
-    setNewComment('');
-    setResolutionMode(CommentResolutionMode.Fix);
-    setCommentingOnCommitMessage(true);
-  };
-
   // Switching commits changes which diff/commit message is even on screen -
   // an in-progress draft no longer refers to anything visible, and
   // submitting it would attach it to the wrong commit_sha.
   useEffect(() => {
-    setCommentingAt(null);
-    setCommentingOnCommitMessage(false);
-    setNewComment('');
-    setResolutionMode(CommentResolutionMode.Fix);
+    draft.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCommit]);
 
   const addComment = () => {
+    const { commentingAt, newComment, resolutionMode } = draft;
     if (!commentingAt || !newComment.trim() || !data) return;
     addCommentMutation.mutate({
       filePath: commentingAt.file,
@@ -514,95 +384,18 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
       pairedEndLineNumber: commentingAt.pairedEndLine,
       resolutionMode,
     });
-    setNewComment('');
-    setResolutionMode(CommentResolutionMode.Fix);
-    setCommentingAt(null);
-    setLastClickedLine(null);
+    draft.reset();
   };
 
   const addCommitMessageComment = () => {
-    if (!displayedCommitSha || !newComment.trim() || !data) return;
+    if (!displayedCommitSha || !draft.newComment.trim() || !data) return;
     addCommentMutation.mutate({
       targetType: CommentTargetType.CommitMessage,
       commitSha: displayedCommitSha,
-      content: newComment,
-      resolutionMode,
+      content: draft.newComment,
+      resolutionMode: draft.resolutionMode,
     });
-    setNewComment('');
-    setResolutionMode(CommentResolutionMode.Fix);
-    setCommentingOnCommitMessage(false);
-  };
-
-  const editComment = () => {
-    if (!editingComment || !editingComment.content.trim() || !data) return;
-    const { uuid, content, replyOf } = editingComment;
-    if (replyOf) editReplyMutation.mutate({ commentUuid: replyOf, uuid, content });
-    else editCommentMutation.mutate({ uuid, content });
-    setEditingComment(null);
-  };
-
-  const addReply = (commentUuid: string) => {
-    if (!replyContent.trim() || !data) return;
-    addReplyMutation.mutate({ commentUuid, content: replyContent, authorName: defaultAuthorName });
-    setReplyContent('');
-    setReplyingTo(null);
-  };
-
-  // "Insert suggestion" in a reply form, seeded - like a new comment's - with
-  // the lines a suggestion there would replace: the comment's range as it
-  // reads at the commit it was made against (head for the cumulative view),
-  // or the whole commit message. Fetched rather than read from the diff on
-  // screen, since the Conversation tab has no diff and the Files tab may be
-  // showing a different commit than the comment's.
-  const insertReplySuggestion = async (comment: Comment) => {
-    let seedLines: string[];
-    if (comment.target_type === CommentTargetType.CommitMessage) {
-      const commit = labelCommits.find((c) => c.sha === comment.commit_sha);
-      if (!commit) return;
-      seedLines = commitFullMessage(commit).split('\n');
-    } else {
-      try {
-        const context = await apiClient.get<{ lines: string[] }>(
-          buildContextUrl(
-            id,
-            comment.file_path,
-            comment.line_number,
-            comment.end_line_number,
-            comment.commit_sha,
-          ),
-        );
-        seedLines = context.lines;
-      } catch (e) {
-        // Nothing to seed with - an empty fence would read as "delete these
-        // lines", so insert nothing rather than that.
-        console.error('Failed to fetch suggestion lines:', e);
-        return;
-      }
-    }
-    setReplyContent((prev) => insertSuggestion(prev, seedLines));
-  };
-
-  const resolveComment = (commentUuid: string, resolved: boolean) => {
-    if (!data) return;
-    resolveCommentMutation.mutate({ uuid: commentUuid, resolved });
-  };
-
-  const deleteComment = async (commentUuid: string, replyCount: number) => {
-    if (!data) return;
-
-    const message =
-      replyCount > 0
-        ? `Delete this comment and its ${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}?`
-        : 'Delete this comment?';
-    if (!(await confirm(message, { danger: true }))) return;
-
-    deleteCommentMutation.mutate(commentUuid);
-  };
-
-  const deleteReply = async (commentUuid: string, replyUuid: string) => {
-    if (!data) return;
-    if (!(await confirm('Delete this reply?', { danger: true }))) return;
-    deleteReplyMutation.mutate({ commentUuid, uuid: replyUuid });
+    draft.reset();
   };
 
   const submitReview = (
@@ -661,28 +454,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     );
   };
 
-  // A file with comments is always shown expanded, so reviewers never miss
-  // existing discussion - unless the user has explicitly collapsed it, which
-  // always wins. Absent either of those, fall back to the same per-file
-  // default the data-load effect above seeds expandedFiles with. Computing
-  // it here too (rather than relying solely on that effect's setState)
-  // matters on the very first render after data arrives: expandedFiles is
-  // still empty at that point since effects run after paint, and without
-  // this fallback every file would flash "collapsed" for a frame before the
-  // effect catches up.
-  const isFileExpanded = (filePath: string) => {
-    if (collapsedFiles.has(filePath)) return false;
-    if (expandedFiles.has(filePath)) return true;
-    if (getFileComments(filePath).length > 0) return true;
-    if (getCommitSpecificFileComments(filePath).length > 0) return true;
-    const file = data?.files.find((f) => f.path === filePath);
-    if (!file) return false;
-    return (
-      file.changeType !== ChangeType.Deleted &&
-      !shouldCollapseByDefault(file, isFileReviewed(filePath))
-    );
-  };
-
   // Whether `filePath` has a current (non-stale) reviewed mark in the
   // context the Files tab is showing right now - the cumulative diff, or one
   // specific commit's own diff (including a one-commit PR's implicit
@@ -700,7 +471,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
       // pick up the new mark (see the data-load effect above) - the reviewer
       // just said they're done with this file, so there's no reason to make
       // them wait or collapse it themselves.
-      if (isFileExpanded(filePath)) toggleFile(filePath);
+      if (expansion.isExpanded(filePath)) expansion.toggle(filePath);
       scrollToNextCard('.file-diff', document.getElementById(diffCardId(filePath)));
     }
   };
@@ -756,7 +527,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
       // Same immediate-collapse feedback as toggleFileReviewed, for every
       // file this commit touches at once.
       for (const file of data.files) {
-        if (isFileExpanded(file.path)) toggleFile(file.path);
+        if (expansion.isExpanded(file.path)) expansion.toggle(file.path);
       }
     }
   };
@@ -816,7 +587,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   };
   const unresolvedCount = comments.filter((c) => !c.comment.resolved).length;
   const effectiveExpandedFiles = new Set(
-    files.filter((f) => isFileExpanded(f.path)).map((f) => f.path),
+    files.filter((f) => expansion.isExpanded(f.path)).map((f) => f.path),
   );
 
   // Preserved across tab links so switching tabs and back doesn't lose the
@@ -830,32 +601,18 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     stale: data.stack.some((e) => e.stale),
   };
 
+  const displayedCommit = displayedCommitSha
+    ? displayCommits.find((c) => c.sha === displayedCommitSha)
+    : undefined;
+
   return (
     <main className="container pr-detail">
       {commitNotice && (
-        <div className="commit-notice">
-          <span>{commitNotice}</span>
-          <button
-            type="button"
-            className="commit-notice-dismiss"
-            aria-label="Dismiss"
-            onClick={() => setCommitNotice(null)}
-          >
-            &times;
-          </button>
-        </div>
+        <Notice tone="warning" onDismiss={() => setCommitNotice(null)}>
+          {commitNotice}
+        </Notice>
       )}
-      {!data.repoAvailable && (
-        <div className="repo-gone-notice">
-          <span>
-            This PR&apos;s repository is no longer at <code>{pr.repo_path}</code> - most likely a
-            worktree that has since been removed. Showing the last stored diff; syncing, per-commit
-            views and AI review need the checkout back. If the branch is still in another checkout,{' '}
-            <code>claude-reviewer update {pr.uuid} --repo &lt;path&gt;</code> moves the PR there;
-            otherwise use <strong>Delete</strong> to clear it out.
-          </span>
-        </div>
-      )}
+      {!data.repoAvailable && <RepoGoneNotice repoPath={pr.repo_path} prUuid={pr.uuid} />}
       <PRHeader
         pr={pr}
         config={config}
@@ -883,52 +640,33 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
             stackTab={stackTab}
           />
           {activeTab === 'files' && (
-            <>
-              <CommitSelector
-                commits={displayCommits}
-                selectedCommit={selectedCommit}
-                selectCommit={selectCommit}
-                reviewedCommits={data.reviewedCommits}
-                partiallyReviewedCommits={partiallyReviewedCommits}
-              />
-              <FileViewControls
-                onExpandAll={expandAll}
-                onCollapseAll={collapseAll}
-                canExpand={effectiveExpandedFiles.size < files.length}
-              />
-              {data.repoAvailable && (hasFixupCommits || autosquashOn) && (
-                <button
-                  type="button"
-                  className={`reviewed-toggle toolbar-compact-2 ${autosquashOn ? 'active' : ''}`}
-                  onClick={toggleAutosquash}
-                  title={autosquashTooltip(autosquash, data.commits.length)}
-                  aria-label="Autosquash preview"
-                >
-                  <Combine size={14} />
-                  <span className="toolbar-label">Autosquash preview</span>
-                </button>
-              )}
-              {displayedCommitSha && (
-                <button
-                  type="button"
-                  className={`reviewed-toggle toolbar-compact-2 ${isDisplayedCommitReviewed() ? 'active' : ''}`}
-                  onClick={toggleDisplayedCommitReviewed}
-                  title={
-                    isDisplayedCommitReviewed()
-                      ? 'Marked reviewed - this commit message and every file it touches'
-                      : "Mark this commit's message and every file it touches as reviewed"
-                  }
-                  aria-label={
-                    isDisplayedCommitReviewed() ? 'Commit reviewed' : 'Mark commit reviewed'
-                  }
-                >
-                  <CheckCheck size={14} />
-                  <span className="toolbar-label">
-                    {isDisplayedCommitReviewed() ? 'Commit reviewed' : 'Mark commit reviewed'}
-                  </span>
-                </button>
-              )}
-            </>
+            <FilesToolbar
+              commits={displayCommits}
+              selectedCommit={selectedCommit}
+              selectCommit={selectCommit}
+              reviewedCommits={data.reviewedCommits}
+              partiallyReviewedCommits={partiallyReviewedCommits}
+              onExpandAll={expandAll}
+              onCollapseAll={collapseAll}
+              canExpand={effectiveExpandedFiles.size < files.length}
+              autosquash={
+                data.repoAvailable && (hasFixupCommits || autosquashOn)
+                  ? {
+                      on: autosquashOn,
+                      title: autosquashTooltip(autosquash, data.commits.length),
+                      onToggle: toggleAutosquash,
+                    }
+                  : null
+              }
+              commitReviewed={
+                displayedCommitSha
+                  ? {
+                      reviewed: isDisplayedCommitReviewed(),
+                      onToggle: toggleDisplayedCommitReviewed,
+                    }
+                  : null
+              }
+            />
           )}
         </div>
         <ReviewPanel
@@ -948,7 +686,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
             expandedFiles={effectiveExpandedFiles}
             collapsedFolders={collapsedFolders}
             setCollapsedFolders={setCollapsedFolders}
-            toggleFile={toggleFile}
+            toggleFile={expansion.toggle}
             scrollToDiff={scrollToDiff}
           />
         )}
@@ -956,151 +694,74 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
         {/* Main Diff View */}
         <div className="pr-main">
           <TargetedCommentContext value={targetedCommentUuid}>
-            {activeTab === 'files' ? (
-              <>
-                {autosquash && <AutosquashNotice view={autosquash} />}
-                {prQuery.isFetching && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.75rem 1rem',
-                      background: '#161b22',
-                      borderBottom: '1px solid #30363d',
-                      color: '#8b949e',
-                      fontSize: '0.8rem',
-                    }}
-                  >
-                    <Loader2 size={14} className="animate-spin" />
-                    Loading commit diff...
-                  </div>
-                )}
-                {displayedCommitSha &&
-                  (() => {
-                    const commit = displayCommits.find((c) => c.sha === displayedCommitSha);
-                    return commit ? (
-                      <CommitMessagePanel
-                        commit={commit}
-                        absorbed={displayedSquashed?.absorbed}
-                        messageNeedsEdit={displayedSquashed?.messageNeedsEdit}
-                        comments={getCommitMessageComments(displayedCommitSha)}
-                        isMessageReviewed={isDisplayedMessageReviewed()}
-                        messageReviewedVia={
-                          findReviewedMessageMark(data.reviewedMessages, displayedCommitSha)?.via
-                        }
-                        toggleMessageReviewed={toggleDisplayedMessageReviewed}
-                        isCommenting={commentingOnCommitMessage}
-                        setIsCommenting={setCommentingOnCommitMessage}
-                        openCommitMessageComment={openCommitMessageComment}
-                        newComment={newComment}
-                        setNewComment={setNewComment}
-                        resolutionMode={resolutionMode}
-                        setResolutionMode={setResolutionMode}
-                        addComment={addCommitMessageComment}
-                        editingComment={editingComment}
-                        setEditingComment={setEditingComment}
-                        editComment={editComment}
-                        replyingTo={replyingTo}
-                        setReplyingTo={setReplyingTo}
-                        replyContent={replyContent}
-                        setReplyContent={setReplyContent}
-                        addReply={addReply}
-                        insertReplySuggestion={insertReplySuggestion}
-                        resolveComment={resolveComment}
-                        deleteComment={deleteComment}
-                        deleteReply={deleteReply}
-                      />
-                    ) : null;
-                  })()}
-                {files.map((file) => (
-                  <FileDiffCard
-                    key={file.path}
-                    file={file}
-                    diff={diff}
-                    fileComments={getFileComments(file.path)}
-                    commitSpecificComments={getCommitSpecificFileComments(file.path)}
-                    commits={labelCommits}
-                    displayedCommitSha={displayedCommitSha}
-                    fileLineCount={
-                      fileLineCounts.get(contextFileKey(displayedCommitSha, file.path)) ?? null
-                    }
-                    repoPath={data.repoAvailable ? pr.repo_path : null}
-                    isReviewed={isFileReviewed(file.path)}
-                    reviewedVia={
-                      findReviewedMark(data.reviewedFiles, file.path, displayedCommitSha)?.via
-                    }
-                    toggleReviewed={() => toggleFileReviewed(file.path)}
-                    prId={id}
-                    onJumpToComment={jumpToComment}
-                    isExpanded={effectiveExpandedFiles.has(file.path)}
-                    toggleFile={toggleFile}
-                    isPreview={previewMode.has(file.path)}
-                    togglePreview={togglePreview}
-                    showAllLines={showAllLines}
-                    setShowAllLines={setShowAllLines}
-                    expandedContext={expandedContext}
-                    loadingContext={loadingContext}
-                    fetchContext={fetchContext}
-                    commentingAt={commentingAt}
-                    setCommentingAt={setCommentingAt}
-                    openLineComment={openLineComment}
-                    lastClickedLine={lastClickedLine}
-                    setLastClickedLine={setLastClickedLine}
-                    isSelectingComment={isSelectingComment}
-                    setIsSelectingComment={setIsSelectingComment}
-                    newComment={newComment}
-                    setNewComment={setNewComment}
-                    resolutionMode={resolutionMode}
-                    setResolutionMode={setResolutionMode}
-                    addComment={addComment}
-                    editingComment={editingComment}
-                    setEditingComment={setEditingComment}
-                    editComment={editComment}
-                    replyingTo={replyingTo}
-                    setReplyingTo={setReplyingTo}
-                    replyContent={replyContent}
-                    setReplyContent={setReplyContent}
-                    addReply={addReply}
-                    insertReplySuggestion={insertReplySuggestion}
-                    resolveComment={resolveComment}
-                    deleteComment={deleteComment}
-                    deleteReply={deleteReply}
-                  />
-                ))}
-              </>
-            ) : activeTab === 'stack' ? (
-              // A /stack link can outlive the stack (its parent merged or
-              // closed), so say so rather than showing an empty tab.
-              data.stack ? (
-                <StackNavigator stack={data.stack} currentUuid={pr.uuid} />
+            <CommentThreadContext value={threadActions}>
+              {activeTab === 'files' ? (
+                <>
+                  {autosquash && <AutosquashNotice view={autosquash} />}
+                  {prQuery.isFetching && <LoadingBar>Loading commit diff...</LoadingBar>}
+                  {displayedCommitSha && displayedCommit && (
+                    <CommitMessagePanel
+                      commit={displayedCommit}
+                      absorbed={displayedSquashed?.absorbed}
+                      messageNeedsEdit={displayedSquashed?.messageNeedsEdit}
+                      comments={getCommitMessageComments(displayedCommitSha)}
+                      isMessageReviewed={isDisplayedMessageReviewed()}
+                      messageReviewedVia={
+                        findReviewedMessageMark(data.reviewedMessages, displayedCommitSha)?.via
+                      }
+                      toggleMessageReviewed={toggleDisplayedMessageReviewed}
+                      draft={draft}
+                      addComment={addCommitMessageComment}
+                    />
+                  )}
+                  {files.map((file) => (
+                    <FileDiffCard
+                      key={file.path}
+                      file={file}
+                      diff={diff}
+                      fileComments={getFileComments(file.path)}
+                      commitSpecificComments={getCommitSpecificFileComments(file.path)}
+                      commits={labelCommits}
+                      displayedCommitSha={displayedCommitSha}
+                      contextLines={contextLines}
+                      repoPath={data.repoAvailable ? pr.repo_path : null}
+                      isReviewed={isFileReviewed(file.path)}
+                      reviewedVia={
+                        findReviewedMark(data.reviewedFiles, file.path, displayedCommitSha)?.via
+                      }
+                      toggleReviewed={() => toggleFileReviewed(file.path)}
+                      prId={id}
+                      onJumpToComment={jumpToComment}
+                      isExpanded={effectiveExpandedFiles.has(file.path)}
+                      toggleFile={expansion.toggle}
+                      isPreview={previewMode.has(file.path)}
+                      togglePreview={togglePreview}
+                      draft={draft}
+                      addComment={addComment}
+                    />
+                  ))}
+                </>
+              ) : activeTab === 'stack' ? (
+                // A /stack link can outlive the stack (its parent merged or
+                // closed), so say so rather than showing an empty tab.
+                data.stack ? (
+                  <StackNavigator stack={data.stack} currentUuid={pr.uuid} />
+                ) : (
+                  <p className="stack-panel-hint">This PR isn&apos;t part of a stack.</p>
+                )
               ) : (
-                <p className="stack-panel-hint">This PR isn&apos;t part of a stack.</p>
-              )
-            ) : (
-              // PR-wide, deliberately not filtered by selectedCommit - the
-              // Conversation tab always shows every thread regardless of which
-              // commit is selected in the sidebar (see getFileComments above,
-              // which the Files tab uses instead).
-              <ConversationTab
-                comments={comments}
-                commits={labelCommits}
-                prId={id}
-                onJumpToComment={jumpToComment}
-                editingComment={editingComment}
-                setEditingComment={setEditingComment}
-                editComment={editComment}
-                replyingTo={replyingTo}
-                setReplyingTo={setReplyingTo}
-                replyContent={replyContent}
-                setReplyContent={setReplyContent}
-                addReply={addReply}
-                insertReplySuggestion={insertReplySuggestion}
-                resolveComment={resolveComment}
-                deleteComment={deleteComment}
-                deleteReply={deleteReply}
-              />
-            )}
+                // PR-wide, deliberately not filtered by selectedCommit - the
+                // Conversation tab always shows every thread regardless of
+                // which commit is selected in the sidebar (see getFileComments
+                // above, which the Files tab uses instead).
+                <ConversationTab
+                  comments={comments}
+                  commits={labelCommits}
+                  prId={id}
+                  onJumpToComment={jumpToComment}
+                />
+              )}
+            </CommentThreadContext>
           </TargetedCommentContext>
         </div>
       </div>

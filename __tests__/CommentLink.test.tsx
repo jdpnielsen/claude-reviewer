@@ -6,6 +6,7 @@ import CollapsibleCommentThread from '../components/pr/CollapsibleCommentThread'
 import CommentLink from '../components/pr/CommentLink';
 import { TargetedCommentContext } from '../components/pr/TargetedCommentContext';
 import { AuthorKind, CommentResolutionMode, CommentTargetType, LineType } from '../lib/enum';
+import { WithThreadActions } from './helpers/thread-actions';
 
 function comment(overrides: Partial<Comment> = {}): Comment {
   return {
@@ -70,25 +71,12 @@ describe('CommentLink', () => {
 });
 
 describe('CollapsibleCommentThread as a link target', () => {
-  const noop = () => {};
   const renderThread = (item: CommentWithReplies, targeted: string | null) =>
     render(
       <TargetedCommentContext value={targeted}>
-        <CollapsibleCommentThread
-          item={item}
-          editingComment={null}
-          setEditingComment={noop}
-          editComment={noop}
-          resolveComment={noop}
-          deleteComment={noop}
-          deleteReply={noop}
-          replyingTo={null}
-          setReplyingTo={noop}
-          replyContent=""
-          setReplyContent={noop}
-          addReply={noop}
-          insertReplySuggestion={noop}
-        />
+        <WithThreadActions>
+          <CollapsibleCommentThread item={item} />
+        </WithThreadActions>
       </TargetedCommentContext>,
     );
 
