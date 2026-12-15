@@ -1,8 +1,8 @@
 'use client';
 
+import { Textarea } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import AutoGrowTextarea from '@/components/shared/ui/AutoGrowTextarea';
 import { submitOnModEnter } from '@/lib/keyboard';
 
 interface CommentComposerProps {
@@ -21,6 +21,7 @@ interface CommentComposerProps {
   // Focuses the textarea when the form opens. Off for a reply box that is
   // always shown.
   autoFocus?: boolean;
+  // The height before the textarea grows to fit its content.
   rows?: number;
   disabled?: boolean;
   // More actions, shown between the submit and Cancel buttons.
@@ -39,20 +40,26 @@ export default function CommentComposer({
   submitLabel,
   onCancel,
   autoFocus = true,
-  rows,
+  rows = 3,
   disabled = false,
   children,
 }: CommentComposerProps) {
   return (
     <div className={`comment-composer ${className}`}>
       {label && <div className="comment-range-label">{label}</div>}
-      <AutoGrowTextarea
-        focused={autoFocus}
+      <Textarea
+        // A new ref callback on each render, so the textarea is focused on
+        // every render while autoFocus is on, as soon as a form opens.
+        ref={(el) => {
+          if (autoFocus) el?.focus();
+        }}
+        autosize
+        minRows={rows}
+        mb="xs"
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={submitOnModEnter(onSubmit)}
-        rows={rows}
         disabled={disabled}
       />
       <div className="comment-actions">

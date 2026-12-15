@@ -1,10 +1,10 @@
 'use client';
 
+import { Loader } from '@mantine/core';
 import { Send } from 'lucide-react';
 
 import type { ConversationMessage } from '@/app/browse/types';
 import CommentComposer from '@/components/shared/CommentComposer';
-import Spinner from '@/components/shared/ui/Spinner';
 import { AuthorKind } from '@/lib/enum';
 import { formatDateTime } from '@/lib/format';
 
@@ -42,7 +42,7 @@ export default function ConversationThread({
       ))}
       {claudeResponding && (
         <div className="claude-thinking">
-          <Spinner />
+          <Loader size={14} />
           <span>Claude is thinking...</span>
         </div>
       )}

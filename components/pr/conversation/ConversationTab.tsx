@@ -1,11 +1,11 @@
 'use client';
 
+import { EmptyState } from '@mantine/core';
 import { MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 
 import ThreadRow from './ThreadRow';
 import type { Comment, CommentWithReplies, CommitInfo } from '@/app/prs/[id]/types';
-import EmptyState from '@/components/shared/ui/EmptyState';
 
 interface ConversationTabProps {
   prId: string;
@@ -50,9 +50,11 @@ export default function ConversationTab({
   if (comments.length === 0) {
     return (
       <div className="conversation-tab">
-        <EmptyState icon={MessageSquare}>
-          <p>No comments on this PR yet.</p>
-        </EmptyState>
+        <EmptyState
+          py={64}
+          icon={<MessageSquare size={48} strokeWidth={1} />}
+          description="No comments on this PR yet."
+        />
       </div>
     );
   }

@@ -1,5 +1,7 @@
 'use client';
 
+import { Alert, Center, Group, Loader } from '@mantine/core';
+import { AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryState } from 'nuqs';
@@ -47,10 +49,6 @@ import PRTabs, { type PRViewTab } from '@/components/pr/header/PRTabs';
 import RepoGoneNotice from '@/components/pr/header/RepoGoneNotice';
 import StackNavigator from '@/components/pr/header/StackNavigator';
 import ReviewPanel from '@/components/pr/ReviewPanel';
-import ErrorState from '@/components/shared/ui/ErrorState';
-import LoadingBar from '@/components/shared/ui/LoadingBar';
-import LoadingState from '@/components/shared/ui/LoadingState';
-import Notice from '@/components/shared/ui/Notice';
 import { ApiError, buildQuery } from '@/lib/api-client';
 import { isFixupishSubject } from '@/lib/autosquash';
 import { confirm } from '@/lib/confirm';
@@ -535,7 +533,12 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   if (prQuery.isPending || isUnknownCommitError) {
     return (
       <main className="container">
-        <LoadingState>Loading PR...</LoadingState>
+        <Center py={64} c="dimmed" role="status">
+          <Group gap="xs">
+            <Loader size="sm" />
+            Loading PR...
+          </Group>
+        </Center>
       </main>
     );
   }
@@ -543,7 +546,9 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   if (prQuery.error || !data) {
     return (
       <main className="container">
-        <ErrorState>{prQuery.error?.message || 'PR not found'}</ErrorState>
+        <Alert color="red" icon={<AlertCircle size={16} />} my="md">
+          {prQuery.error?.message || 'PR not found'}
+        </Alert>
         <Link href="/">Back to list</Link>
       </main>
     );
@@ -607,9 +612,15 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   return (
     <main className="container pr-detail">
       {commitNotice && (
-        <Notice tone="warning" onDismiss={() => setCommitNotice(null)}>
+        <Alert
+          color="yellow"
+          mb="md"
+          withCloseButton
+          closeButtonLabel="Dismiss"
+          onClose={() => setCommitNotice(null)}
+        >
           {commitNotice}
-        </Notice>
+        </Alert>
       )}
       {!data.repoAvailable && <RepoGoneNotice repoPath={pr.repo_path} prUuid={pr.uuid} />}
       <PRHeader
@@ -696,7 +707,20 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
               {activeTab === 'files' ? (
                 <>
                   {autosquash && <AutosquashNotice view={autosquash} />}
-                  {prQuery.isFetching && <LoadingBar>Loading commit diff...</LoadingBar>}
+                  {prQuery.isFetching && (
+                    <Group
+                      gap="xs"
+                      px="md"
+                      py="sm"
+                      c="dimmed"
+                      fz="sm"
+                      bg="var(--gh-canvas-subtle)"
+                      style={{ borderBottom: '1px solid var(--gh-border)' }}
+                    >
+                      <Loader size={14} />
+                      Loading commit diff...
+                    </Group>
+                  )}
                   {displayedCommitSha && displayedCommit && (
                     <CommitMessagePanel
                       commit={displayedCommit}

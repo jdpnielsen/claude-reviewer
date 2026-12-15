@@ -1,4 +1,9 @@
-import { createTheme, type CSSVariablesResolver, type MantineColorsTuple } from '@mantine/core';
+import {
+  createTheme,
+  Loader,
+  type CSSVariablesResolver,
+  type MantineColorsTuple,
+} from '@mantine/core';
 
 // GitHub's Primer colour scales, lightest to darkest, as Mantine colour
 // tuples. The light scheme uses the scales as they are; Mantine's dark scheme
@@ -119,16 +124,51 @@ export const theme = createTheme({
   fontFamilyMonospace:
     "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace",
   defaultRadius: 'sm',
+  components: {
+    // A loader takes the color of the text around it, as in a button whose
+    // label says what is in progress.
+    Loader: Loader.extend({ defaultProps: { color: 'currentColor' } }),
+  },
 });
 
 // The colours app/globals.css uses, as --gh-* CSS variables with a value per
 // colour scheme. Each name follows the Primer token it comes from.
+// Mantine's light variant (Alert, Badge, light Button) is a tinted background
+// with coloured text. Mantine's own values suit its palettes but not the
+// Primer scales: in the light scheme shade 1 is a strong pink or yellow and
+// the text is shade 9, near black; in the dark scheme the background is near
+// black and the text shade 0, near white. These follow GitHub instead: shade
+// 0 behind shade 6 text in the light scheme, and a 15% tint of shade 4 behind
+// shade 3 text in the dark scheme.
+const variantColors = ['blue', 'green', 'red', 'yellow', 'violet', 'orange'];
+const lightVariantLight = Object.fromEntries(
+  variantColors.flatMap((name) => [
+    [`--mantine-color-${name}-light`, `var(--mantine-color-${name}-0)`],
+    [`--mantine-color-${name}-light-hover`, `var(--mantine-color-${name}-1)`],
+    [`--mantine-color-${name}-light-color`, `var(--mantine-color-${name}-6)`],
+  ]),
+);
+const lightVariantDark = Object.fromEntries(
+  variantColors.flatMap((name) => [
+    [
+      `--mantine-color-${name}-light`,
+      `color-mix(in srgb, var(--mantine-color-${name}-4) 15%, transparent)`,
+    ],
+    [
+      `--mantine-color-${name}-light-hover`,
+      `color-mix(in srgb, var(--mantine-color-${name}-4) 25%, transparent)`,
+    ],
+    [`--mantine-color-${name}-light-color`, `var(--mantine-color-${name}-3)`],
+  ]),
+);
+
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {
     '--gh-claude': '#da7756',
     '--gh-claude-emphasis': '#c45e3e',
   },
   light: {
+    ...lightVariantLight,
     '--gh-canvas': '#ffffff',
     '--gh-canvas-subtle': '#f6f8fa',
     '--gh-canvas-inset': '#f6f8fa',
@@ -157,6 +197,7 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     '--gh-diff-del-line': '#ffebe9',
   },
   dark: {
+    ...lightVariantDark,
     '--gh-canvas': '#0d1117',
     '--gh-canvas-subtle': '#161b22',
     '--gh-canvas-inset': '#010409',

@@ -615,7 +615,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* The reviewed-toggle plus the sha/author line don't always fit a narrow
+  /* The ReviewedToggle plus the sha/author line don't always fit a narrow
      viewport - wrapping keeps the button reachable instead of pushing it
      off the edge. */
   flex-wrap: wrap;
@@ -638,16 +638,12 @@ textarea {
   margin-left: 0;
 }
 
+/* UnstyledButton sets its own font size. */
 .copyable-text {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0;
-  background: none;
-  border: none;
   font: inherit;
-  color: inherit;
-  cursor: pointer;
 }
 
 .copyable-text:hover {
@@ -1214,32 +1210,6 @@ textarea {
   color: white;
 }
 
-.reviewed-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  background: var(--gh-surface);
-  border: 1px solid var(--gh-border);
-  border-radius: 6px;
-  color: var(--gh-fg-muted);
-  font-size: 0.75rem;
-  cursor: pointer;
-  transition: all 0.15s;
-  white-space: nowrap;
-}
-
-.reviewed-toggle:hover {
-  background: var(--gh-border);
-  color: var(--gh-fg);
-}
-
-.reviewed-toggle.active {
-  background: rgba(35, 134, 54, 0.15);
-  border-color: var(--gh-success-emphasis);
-  color: var(--gh-success-fg);
-}
-
 /* Expand/Collapse All, in the tab bar */
 .file-view-controls {
   display: flex;
@@ -1290,8 +1260,8 @@ textarea {
     display: none;
   }
 
-  .reviewed-toggle.toolbar-compact-2 {
-    padding: 0.375rem 0.5rem;
+  button.toolbar-compact-2 {
+    padding-inline: 0.5rem;
   }
 
   .pr-tabbar .commit-selector-trigger {
@@ -2049,27 +2019,9 @@ div.resolution-mode-badge {
   margin-bottom: 0.5rem;
 }
 
-.comment-composer textarea {
-  width: 100%;
-  padding: 0.5rem;
-  border: 1px solid var(--gh-border);
-  border-radius: 4px;
-  background: var(--gh-canvas-subtle);
-  color: var(--gh-fg);
-  font-size: 0.85rem;
-  resize: vertical;
-  margin-bottom: 0.5rem;
-}
-
-.comment-composer textarea:disabled,
 .comment-composer button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-/* A floor for AutoGrowTextarea, which sets the height from the content. */
-.new-comment-form textarea {
-  min-height: 4.5rem;
 }
 
 .comment-actions {
@@ -2122,62 +2074,6 @@ div.resolution-mode-badge {
   color: var(--gh-fg-muted);
   cursor: not-allowed;
   opacity: 0.6;
-}
-
-.notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  margin-bottom: 1rem;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  font-size: 0.875rem;
-}
-
-/* warning: a one-off event the user can acknowledge. */
-.notice--warning {
-  color: var(--gh-attention-fg);
-}
-
-/* danger: a standing condition of the PR, such as its repository being gone. */
-.notice--danger {
-  color: var(--gh-danger-fg);
-}
-
-.notice code {
-  padding: 0.1rem 0.3rem;
-  border-radius: 3px;
-  background: color-mix(in srgb, currentColor 15%, transparent);
-  font-size: 0.8125rem;
-  word-break: break-all;
-}
-
-.notice__dismiss {
-  background: none;
-  border: none;
-  color: inherit;
-  font-size: 1.25rem;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 0.25rem;
-}
-
-.notice__dismiss:hover {
-  opacity: 0.7;
-}
-
-/* The autosquash preview's warnings sit inside the Files tab, not across the
-   top of the page. */
-.autosquash-notices {
-  margin: 0.75rem 1rem;
-}
-
-.autosquash-notices .notice {
-  margin-bottom: 0.5rem;
-  font-size: 0.8125rem;
 }
 
 .commit-absorbed code {
@@ -2339,12 +2235,6 @@ div.resolution-mode-badge {
   margin-bottom: 0.75rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--gh-border);
-}
-
-/* No file selected: centred in the viewer's full height. */
-.browse-main > .empty-state {
-  justify-content: center;
-  height: 100%;
 }
 
 .file-viewer {
@@ -2854,19 +2744,6 @@ div.resolution-mode-badge {
 }
 
 /* Spinner */
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.spinner {
-  animation: spin 1s linear infinite;
-}
-
 /* Settings page - Authors table */
 .settings-page {
   max-width: 900px;
@@ -3176,18 +3053,6 @@ div.resolution-mode-badge {
   color: var(--gh-attention-fg);
 }
 
-/* Above the Files tab while a commit's diff loads - see LoadingBar. */
-.loading-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  background: var(--gh-canvas-subtle);
-  border-bottom: 1px solid var(--gh-border);
-  color: var(--gh-fg-muted);
-  font-size: 0.8rem;
-}
-
 /* Below a diff cut short at MAX_LINES_DEFAULT - see ShowAllLinesButton. */
 .show-all-lines {
   padding: 1rem;
@@ -3234,44 +3099,6 @@ div.resolution-mode-badge {
   border: 1px solid var(--border-color, var(--gh-border));
   background: var(--bg-secondary, var(--gh-canvas-subtle));
   color: inherit;
-}
-
-/* LoadingState, ErrorState and EmptyState. */
-.page-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 4rem 2rem;
-  color: var(--gh-fg-muted);
-  text-align: center;
-}
-
-.page-state--error {
-  color: var(--gh-danger-fg);
-}
-
-.empty-state p {
-  margin: 0.5rem 0 0;
-}
-
-.empty-state__icon {
-  margin-bottom: 0.5rem;
-  opacity: 0.5;
-}
-
-.empty-state__title {
-  margin: 0.5rem 0 0;
-  font-size: 1.25rem;
-  color: var(--gh-fg);
-}
-
-.empty-state code {
-  display: inline-block;
-  margin-top: 1rem;
-  padding: 0.75rem 1rem;
-  background: var(--gh-canvas-subtle);
-  border-radius: 6px;
-  font-family: monospace;
 }
 
 .pr-list {

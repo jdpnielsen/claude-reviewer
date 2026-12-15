@@ -1,9 +1,9 @@
 'use client';
 
+import { Alert, Code, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 
 import type { AutosquashView } from '@/app/prs/[id]/types';
-import Notice from '@/components/shared/ui/Notice';
 
 interface AutosquashNoticeProps {
   view: AutosquashView;
@@ -54,7 +54,7 @@ export default function AutosquashNotice({ view }: AutosquashNoticeProps) {
     if (view.conflict) {
       notices.push(
         <>
-          <code>{view.conflict.message}</code> ({view.conflict.shortSha}) doesn&apos;t apply cleanly
+          <Code>{view.conflict.message}</Code> ({view.conflict.shortSha}) doesn&apos;t apply cleanly
           once moved - conflicts in {view.conflict.files.join(', ') || 'the tree'}. A real
           autosquash would stop there too; the commits from that point on aren&apos;t shown.
         </>,
@@ -71,12 +71,12 @@ export default function AutosquashNotice({ view }: AutosquashNoticeProps) {
 
   if (notices.length === 0) return null;
   return (
-    <div className="autosquash-notices">
+    <Stack gap="xs" mx="md" my="sm">
       {notices.map((notice, i) => (
-        <Notice key={i} tone="warning">
+        <Alert key={i} color="yellow" p="xs">
           {notice}
-        </Notice>
+        </Alert>
       ))}
-    </div>
+    </Stack>
   );
 }
