@@ -216,12 +216,23 @@ export default function PRHeader({
       <Group gap="md" fz="sm" c="dimmed">
         <span>#{pr.uuid}</span>
         {/* Target first, as GitHub reads it: "merge into base from head". */}
-        <Code fz="sm">
-          <CopyableText text={pr.base_ref} title="Copy branch name">
+        {/* The base branch's copy icon shows in the gap before the arrow,
+            and the head branch's widens the Code while it shows, which moves
+            nothing as the Code ends the line. */}
+        <Code
+          fz="sm"
+          px={6}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '1.5rem',
+          }}
+        >
+          <CopyableText text={pr.base_ref} title="Copy branch name" iconSpace="gap">
             {pr.base_ref}
-          </CopyableText>{' '}
-          ←{' '}
-          <CopyableText text={pr.head_ref} title="Copy branch name">
+          </CopyableText>
+          <span>←</span>
+          <CopyableText text={pr.head_ref} title="Copy branch name" iconSpace="hover">
             {pr.head_ref}
           </CopyableText>
         </Code>

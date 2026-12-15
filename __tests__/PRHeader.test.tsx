@@ -120,7 +120,7 @@ describe('PRHeader', () => {
     renderHeader(true);
 
     expect(screen.getByRole('button', { name: 'main' }).closest('code')?.textContent).toBe(
-      'main ← feature',
+      'main←feature',
     );
     fireEvent.click(screen.getByRole('button', { name: 'feature' }));
     expect(writeText).toHaveBeenCalledWith('feature');
