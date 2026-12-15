@@ -1,11 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CommentDraft } from '../app/prs/[id]/hooks/useCommentDraft';
 import type { ContextLines } from '../app/prs/[id]/hooks/useContextLines';
-import type { CommitInfo, FileInfo } from '../app/prs/[id]/types';
+import type { CommentWithReplies, CommitInfo, FileInfo } from '../app/prs/[id]/types';
 import { contextCacheKey } from '../app/prs/[id]/utils';
+import { TargetedCommentContext } from '../components/pr/comments/TargetedCommentContext';
 import FileDiffCard from '../components/pr/files/FileDiffCard';
-import { ChangeType, CommentResolutionMode } from '../lib/enum';
+import {
+  AuthorKind,
+  ChangeType,
+  CommentResolutionMode,
+  CommentTargetType,
+  LineType,
+} from '../lib/enum';
 /**
  * Tests for the diff card's "show 10 more lines" context expansion, which has
  * to stay tied to the commit whose diff is on screen. A single commit's diff
@@ -14,7 +21,7 @@ import { ChangeType, CommentResolutionMode } from '../lib/enum';
  * already-expanded lines under a colliding cache key) splices in text that
  * commit never contained.
  */
-import { render, fireEvent, within } from '../test-config/render';
+import { act, render, fireEvent, within } from '../test-config/render';
 import { WithThreadActions } from './helpers/thread-actions';
 
 const OLD_SHA = 'a'.repeat(40);
@@ -84,6 +91,8 @@ function renderCard(
     repoPath?: string | null;
     expandedContext?: Map<string, string[]>;
     fetchContext?: FetchContext;
+    fileComments?: CommentWithReplies[];
+    targetedUuid?: string | null;
   } = {},
 ) {
   const renderedFile = overrides.file ?? file;
@@ -117,26 +126,28 @@ function renderCard(
   };
   return render(
     <WithThreadActions>
-      <FileDiffCard
-        file={renderedFile}
-        diff={overrides.diff ?? diff}
-        fileComments={[]}
-        commitSpecificComments={[]}
-        commits={commits}
-        displayedCommitSha={overrides.displayedCommitSha ?? null}
-        contextLines={contextLines}
-        repoPath={overrides.repoPath ?? null}
-        isReviewed={false}
-        toggleReviewed={noop}
-        prId="pr1"
-        onJumpToComment={noop}
-        isExpanded
-        toggleFile={noop}
-        isPreview={false}
-        togglePreview={noop}
-        draft={draft}
-        addComment={noop}
-      />
+      <TargetedCommentContext value={overrides.targetedUuid ?? null}>
+        <FileDiffCard
+          file={renderedFile}
+          diff={overrides.diff ?? diff}
+          fileComments={overrides.fileComments ?? []}
+          commitSpecificComments={[]}
+          commits={commits}
+          displayedCommitSha={overrides.displayedCommitSha ?? null}
+          contextLines={contextLines}
+          repoPath={overrides.repoPath ?? null}
+          isReviewed={false}
+          toggleReviewed={noop}
+          prId="pr1"
+          onJumpToComment={noop}
+          isExpanded
+          toggleFile={noop}
+          isPreview={false}
+          togglePreview={noop}
+          draft={draft}
+          addComment={noop}
+        />
+      </TargetedCommentContext>
     </WithThreadActions>,
   );
 }
@@ -507,5 +518,94 @@ describe('open in editor link', () => {
     });
 
     expect(link(container)).toBeNull();
+  });
+});
+
+describe('FileDiffCard rendering near the visible area', () => {
+  // An IntersectionObserver stub whose observed elements intersect only when
+  // the test calls intersect().
+  let callbacks: IntersectionObserverCallback[] = [];
+  function stubObserver() {
+    callbacks = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  }
+  function intersect() {
+    act(() => {
+      for (const callback of callbacks) {
+        callback(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      }
+    });
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const thread: CommentWithReplies = {
+    comment: {
+      id: 1,
+      uuid: 'c1',
+      file_path: file.path,
+      line_number: 21,
+      end_line_number: 21,
+      commit_sha: null,
+      target_type: CommentTargetType.Line,
+      line_type: LineType.New,
+      content: 'use reduce',
+      resolved: false,
+      resolution_mode: CommentResolutionMode.Fix,
+      review_action: null,
+      created_at: '2026-09-25T00:00:00Z',
+      paired_line_number: null,
+      paired_end_line_number: null,
+      anchor_content: null,
+      anchor_context_before: null,
+      anchor_context_after: null,
+      author: null,
+      author_kind: AuthorKind.Human,
+      source_url: null,
+      edited_at: null,
+    },
+    replies: [],
+  };
+
+  it('shows a placeholder as tall as the lines until the card is near', () => {
+    stubObserver();
+    const { container } = renderCard();
+
+    expect(container.querySelector('.diff-line')).toBeNull();
+    const placeholder = container.querySelector<HTMLElement>('[class*="placeholder"]');
+    // The hunk header and its four rows, at 20px each.
+    expect(placeholder?.style.height).toBe('100px');
+
+    intersect();
+
+    expect(container.querySelectorAll('.diff-line').length).toBeGreaterThan(0);
+    expect(container.querySelector('[class*="placeholder"]')).toBeNull();
+  });
+
+  it('renders right away when it holds the comment a link jumps to', () => {
+    stubObserver();
+    const { container } = renderCard({ fileComments: [thread], targetedUuid: 'c1' });
+
+    expect(container.querySelectorAll('.diff-line').length).toBeGreaterThan(0);
+  });
+
+  it('waits for the visible area when the targeted comment is elsewhere', () => {
+    stubObserver();
+    const { container } = renderCard({ fileComments: [thread], targetedUuid: 'other' });
+
+    expect(container.querySelector('.diff-line')).toBeNull();
   });
 });
