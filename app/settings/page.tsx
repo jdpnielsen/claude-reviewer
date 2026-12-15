@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import AddAuthorForm from '@/components/settings/AddAuthorForm';
 import AuthorRow from '@/components/settings/AuthorRow';
+import ColorSchemeSetting from '@/components/settings/ColorSchemeSetting';
 import LoadingState from '@/components/shared/ui/LoadingState';
 import { useAuthorsQuery } from '@/lib/queries/authors';
 
@@ -51,6 +52,7 @@ export default function SettingsPage() {
         </table>
         <AddAuthorForm />
       </section>
+      <ColorSchemeSetting />
     </div>
   );
 }
