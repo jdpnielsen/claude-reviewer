@@ -53,8 +53,6 @@ const NOT_COMPONENTS = new Set([
   'components/pr/firstLineOf.ts',
   'components/QueryProvider.tsx',
   // Not imported anywhere.
-  'components/ReviewPage.tsx',
-  'components/DiffViewer.tsx',
 ]);
 
 function listComponentFiles(dir: string): string[] {
