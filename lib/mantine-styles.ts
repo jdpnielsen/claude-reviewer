@@ -41,6 +41,7 @@ import '@mantine/core/styles/Modal.css';
 import '@mantine/core/styles/RadioCard.css';
 import '@mantine/core/styles/Radio.css';
 import '@mantine/core/styles/SegmentedControl.css';
+import '@mantine/core/styles/Skeleton.css';
 import '@mantine/core/styles/Spoiler.css';
 import '@mantine/core/styles/Stack.css';
 import '@mantine/core/styles/Table.css';
