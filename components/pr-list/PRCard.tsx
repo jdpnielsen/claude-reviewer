@@ -1,30 +1,10 @@
-import {
-  CheckCircle,
-  Clock,
-  GitCommit,
-  GitMerge,
-  GitPullRequest,
-  MessageSquare,
-  XCircle,
-} from 'lucide-react';
+import { GitCommit, GitPullRequest, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 
+import PRStatusBadge from '@/components/PRStatusBadge';
 import StackRail from '@/components/StackRail';
-import type { PullRequestStatus } from '@/lib/enum';
 import type { PullRequest } from '@/lib/queries/prs';
 import type { TreeGuides } from '@/lib/stack-grouping';
-
-// GitHub-style status colors
-const statusConfig: Record<
-  PullRequestStatus,
-  { icon: typeof Clock; color: string; label: string }
-> = {
-  pending: { icon: Clock, color: '#d29922', label: 'Pending Review' },
-  approved: { icon: CheckCircle, color: '#238636', label: 'Approved' },
-  changes_requested: { icon: XCircle, color: '#da3633', label: 'Changes Requested' },
-  merged: { icon: GitMerge, color: '#8250df', label: 'Merged' },
-  closed: { icon: XCircle, color: '#6e7681', label: 'Closed' },
-};
 
 // "5m ago", "3h ago" or "2d ago" within a week, and the date after that.
 export function formatRelativeDate(dateStr: string, now: Date = new Date()): string {
@@ -52,9 +32,6 @@ interface PRCardProps extends TreeGuides {
 // One row of the PR list. A PR stacked on another in the list follows it,
 // indented, with tree lines back to its parent.
 export default function PRCard({ pr, depth, guides, hasChildren }: PRCardProps) {
-  const config = statusConfig[pr.status];
-  const StatusIcon = config.icon;
-
   return (
     <Link
       href={`/prs/${pr.uuid}`}
@@ -92,10 +69,7 @@ export default function PRCard({ pr, depth, guides, hasChildren }: PRCardProps) 
         </div>
       </div>
       <div className="pr-card-status">
-        <span className="status-badge" style={{ backgroundColor: config.color }}>
-          <StatusIcon size={14} />
-          {config.label}
-        </span>
+        <PRStatusBadge status={pr.status} size="small" />
         <span className="pr-time">{formatRelativeDate(pr.updated_at)}</span>
       </div>
     </Link>

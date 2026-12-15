@@ -13,18 +13,17 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
 import PRDescription from './PRDescription';
 import type { PullRequest } from '@/app/prs/[id]/types';
 import CopyableText from '@/components/CopyableText';
+import PRStatusBadge from '@/components/PRStatusBadge';
 import { PullRequestStatus } from '@/lib/enum';
 
 interface PRHeaderProps {
   pr: PullRequest;
-  config: { icon: LucideIcon; color: string; label: string };
   requestingAI: boolean;
   statusChanging: boolean;
   syncing: boolean;
@@ -45,7 +44,6 @@ interface PRHeaderProps {
 
 export default function PRHeader({
   pr,
-  config,
   requestingAI,
   statusChanging,
   syncing,
@@ -67,7 +65,6 @@ export default function PRHeader({
     onClose(merged, repoAvailable && deleteBranch);
   };
 
-  const StatusIcon = config.icon;
   const repoGoneTitle = "This PR's repository path no longer exists";
 
   return (
@@ -191,10 +188,7 @@ export default function PRHeader({
             Delete
           </button>
         </div>
-        <span className="status-badge" style={{ backgroundColor: config.color }}>
-          <StatusIcon size={14} />
-          {config.label}
-        </span>
+        <PRStatusBadge status={pr.status} />
       </div>
 
       <div className="pr-meta">

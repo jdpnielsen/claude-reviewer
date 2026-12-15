@@ -1,4 +1,3 @@
-import { CheckCircle, Clock, GitMerge, XCircle } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 
 import type {
@@ -153,14 +152,6 @@ export function buildFolderTree(files: FileInfo[]): FolderNode {
 }
 
 // GitHub-style status colors
-export const statusConfig = {
-  pending: { icon: Clock, color: '#d29922', label: 'Pending Review' },
-  approved: { icon: CheckCircle, color: '#238636', label: 'Approved' },
-  changes_requested: { icon: XCircle, color: '#da3633', label: 'Changes Requested' },
-  merged: { icon: GitMerge, color: '#8250df', label: 'Merged' },
-  closed: { icon: XCircle, color: '#6e7681', label: 'Closed' },
-};
-
 // GitHub-like dark theme for syntax highlighting
 export const githubDarkTheme = {
   plain: {
