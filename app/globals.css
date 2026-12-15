@@ -95,6 +95,23 @@ textarea {
   color: var(--gh-accent-fg);
 }
 
+.copyable-text.icon-space-gap {
+  position: relative;
+}
+
+.copyable-text.icon-space-gap .copyable-text-icon {
+  position: absolute;
+  left: calc(100% + 6px);
+}
+
+.copyable-text.icon-space-hover {
+  gap: 6px;
+}
+
+.copyable-text.icon-space-hover:not(:hover, :focus-visible, .copied) .copyable-text-icon {
+  display: none;
+}
+
 .copyable-text-icon {
   opacity: 0;
   transition: opacity 0.15s;

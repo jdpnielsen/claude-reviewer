@@ -27,3 +27,22 @@ export const CommentId: Story = {
 export const DefaultTitle: Story = {
   args: { title: undefined },
 };
+
+// The icon shows in the gap after the text, which takes no width of its own:
+// hover the branch name to see it in the gap before the arrow.
+export const IconInGap: Story = {
+  args: { text: 'main', children: 'main', title: 'Copy branch name', iconSpace: 'gap' },
+  decorators: [
+    (Story) => (
+      <span style={{ display: 'inline-flex', gap: '1.5rem' }}>
+        <Story />
+        <span>←</span>
+      </span>
+    ),
+  ],
+};
+
+// The text only takes the icon's width while the icon shows.
+export const IconOnHover: Story = {
+  args: { text: 'feature', children: 'feature', title: 'Copy branch name', iconSpace: 'hover' },
+};
