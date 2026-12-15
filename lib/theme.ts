@@ -169,6 +169,8 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
   },
   light: {
     ...lightVariantLight,
+    '--mantine-color-text': 'var(--gh-fg)',
+    '--mantine-color-dimmed': 'var(--gh-fg-muted)',
     '--gh-canvas': '#ffffff',
     '--gh-canvas-subtle': '#f6f8fa',
     '--gh-canvas-inset': '#f6f8fa',
@@ -198,6 +200,8 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
   },
   dark: {
     ...lightVariantDark,
+    '--mantine-color-text': 'var(--gh-fg)',
+    '--mantine-color-dimmed': 'var(--gh-fg-muted)',
     '--gh-canvas': '#0d1117',
     '--gh-canvas-subtle': '#161b22',
     '--gh-canvas-inset': '#010409',
