@@ -64,7 +64,7 @@ export default function FileTree({
     >
       <File size={14} />
       <span className="file-name">{node.name}</span>
-      {node.conversationCount && node.conversationCount > 0 && (
+      {(node.conversationCount ?? 0) > 0 && (
         <span className="conversation-badge">
           <MessageSquare size={10} />
           {node.conversationCount}
