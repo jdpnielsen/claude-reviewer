@@ -1,9 +1,9 @@
 'use client';
 
-import { useClickOutside, useHotkeys } from '@mantine/hooks';
+import { ActionIcon, Badge, Button, Group, Menu, Text } from '@mantine/core';
 import { ChevronDown, ChevronLeft, ChevronRight, GitCommit, Layers } from 'lucide-react';
-import { useState } from 'react';
 
+import classes from './CommitSelector.module.css';
 import type { CommitInfo } from '@/app/prs/[id]/types';
 import type { AbsorbedCommit } from '@/lib/git';
 
@@ -32,10 +32,6 @@ export default function CommitSelector({
   reviewedCommits,
   partiallyReviewedCommits,
 }: CommitSelectorProps) {
-  const [open, setOpen] = useState(false);
-  const ref = useClickOutside(() => setOpen(false));
-  useHotkeys([['Escape', () => setOpen(false)]]);
-
   if (commits.length === 0) return null;
 
   // `commits` is oldest-first (see lib/git.ts listCommits) so index order
@@ -69,84 +65,111 @@ export default function CommitSelector({
   const goNext = () => canGoNext && selectCommit(commits[selectedIndex + 1].sha);
 
   return (
-    <div className="commit-selector" ref={ref}>
+    <Group gap={4} wrap="nowrap" miw={0}>
       {current && (
-        <button
-          className="commit-nav-btn"
+        <ActionIcon
+          variant="default"
+          size="input-xs"
           onClick={goPrev}
           disabled={!canGoPrev}
           title="Previous commit"
+          aria-label="Previous commit"
         >
           <ChevronLeft size={14} />
-        </button>
+        </ActionIcon>
       )}
 
-      <button className="commit-selector-trigger" onClick={() => setOpen((o) => !o)}>
-        {current ? (
-          <>
-            <GitCommit size={14} color={reviewColor(current.sha)} />
-            <span className="commit-selector-label">{current.message}</span>
-            <span className="commit-sha">{current.shortSha}</span>
-          </>
-        ) : (
-          <>
-            <Layers size={14} />
-            <span className="commit-selector-label">All commits ({commits.length})</span>
-          </>
-        )}
-        <ChevronDown size={14} />
-      </button>
+      <Menu
+        position="bottom-start"
+        width={360}
+        classNames={{ item: classes.item, itemLabel: classes.itemLabel }}
+      >
+        <Menu.Target>
+          <Button
+            size="xs"
+            variant="default"
+            classNames={{ root: classes.trigger, inner: classes.inner, label: classes.label }}
+            leftSection={
+              current ? (
+                <GitCommit size={14} color={reviewColor(current.sha)} />
+              ) : (
+                <Layers size={14} />
+              )
+            }
+            rightSection={<ChevronDown size={14} />}
+          >
+            {current ? (
+              <Group gap="xs" wrap="nowrap" miw={0}>
+                <Text span inherit truncate>
+                  {current.message}
+                </Text>
+                <Text span ff="monospace" fz="xs" c="dimmed" className={classes.sha}>
+                  {current.shortSha}
+                </Text>
+              </Group>
+            ) : (
+              <Text span inherit truncate>
+                All commits ({commits.length})
+              </Text>
+            )}
+          </Button>
+        </Menu.Target>
+
+        <Menu.Dropdown mah={320} style={{ overflowY: 'auto' }}>
+          {commits.length > 1 && (
+            <Menu.Item
+              leftSection={<Layers size={14} />}
+              aria-current={selectedCommit === null}
+              onClick={() => selectCommit(null)}
+            >
+              All commits ({commits.length})
+            </Menu.Item>
+          )}
+          {commits.map((commit) => (
+            <Menu.Item
+              key={commit.sha}
+              leftSection={<GitCommit size={14} color={reviewColor(commit.sha)} />}
+              rightSection={
+                <Group gap="xs" wrap="nowrap">
+                  {commit.absorbed && commit.absorbed.length > 0 && (
+                    <Badge
+                      size="xs"
+                      variant="light"
+                      radius="xl"
+                      title={`Folds in:\n${commit.absorbed.map((a) => a.message).join('\n')}`}
+                    >
+                      +{commit.absorbed.length}
+                    </Badge>
+                  )}
+                  <Text span ff="monospace" fz="xs" c="dimmed">
+                    {commit.shortSha}
+                  </Text>
+                </Group>
+              }
+              aria-current={current?.sha === commit.sha}
+              onClick={() => selectCommit(commit.sha)}
+              title={`${commit.shortSha} by ${commit.author}${reviewTitle(commit.sha)}`}
+            >
+              <Text span inherit truncate display="block">
+                {commit.message}
+              </Text>
+            </Menu.Item>
+          ))}
+        </Menu.Dropdown>
+      </Menu>
 
       {current && (
-        <button
-          className="commit-nav-btn"
+        <ActionIcon
+          variant="default"
+          size="input-xs"
           onClick={goNext}
           disabled={!canGoNext}
           title="Next commit"
+          aria-label="Next commit"
         >
           <ChevronRight size={14} />
-        </button>
+        </ActionIcon>
       )}
-
-      {open && (
-        <div className="commit-selector-panel">
-          {commits.length > 1 && (
-            <button
-              className={`file-item commit-item ${selectedCommit === null ? 'active' : ''}`}
-              onClick={() => {
-                selectCommit(null);
-                setOpen(false);
-              }}
-            >
-              <Layers size={14} />
-              <span className="file-name">All commits ({commits.length})</span>
-            </button>
-          )}
-          {commits.map((commit) => (
-            <button
-              key={commit.sha}
-              className={`file-item commit-item ${current?.sha === commit.sha ? 'active' : ''}`}
-              onClick={() => {
-                selectCommit(commit.sha);
-                setOpen(false);
-              }}
-              title={`${commit.shortSha} by ${commit.author}${reviewTitle(commit.sha)}`}
-            >
-              <GitCommit size={14} color={reviewColor(commit.sha)} />
-              <span className="file-name">{commit.message}</span>
-              {commit.absorbed && commit.absorbed.length > 0 && (
-                <span
-                  className="commit-absorbed-badge"
-                  title={`Folds in:\n${commit.absorbed.map((a) => a.message).join('\n')}`}
-                >
-                  +{commit.absorbed.length}
-                </span>
-              )}
-              <span className="commit-sha">{commit.shortSha}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    </Group>
   );
 }

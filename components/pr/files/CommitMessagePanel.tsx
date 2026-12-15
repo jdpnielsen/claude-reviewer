@@ -1,10 +1,12 @@
 'use client';
 
+import { Button, Group, Paper, Text } from '@mantine/core';
 import { GitCommit, MessageSquarePlus } from 'lucide-react';
 
 import CollapsibleCommentThread from '../comments/CollapsibleCommentThread';
 import CommentForm from '../comments/CommentForm';
 import AbsorbedCommits from './AbsorbedCommits';
+import classes from './CommitMessagePanel.module.css';
 import ReviewedToggle from './ReviewedToggle';
 import type { CommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
 import type { CommentWithReplies, CommitInfo, ReviewedVia } from '@/app/prs/[id]/types';
@@ -44,23 +46,42 @@ export default function CommitMessagePanel({
   const fullMessage = commitFullMessage(commit);
 
   return (
-    <div className="commit-message-panel">
-      <div className="commit-message-header">
-        <div className="commit-message-meta">
+    <Paper
+      className={classes.panel}
+      withBorder
+      radius="md"
+      mb="md"
+      px="md"
+      py="sm"
+      bg="var(--gh-canvas)"
+    >
+      <Group justify="space-between" gap="xs" c="dimmed" fz="xs" mb="xs">
+        <Group gap="xs" wrap="nowrap" miw={0}>
           <GitCommit size={14} />
-          <CopyableText text={commit.sha} className="commit-sha" title="Copy full SHA">
-            {commit.shortSha}
-          </CopyableText>
+          <Text span ff="monospace" inherit>
+            <CopyableText text={commit.sha} title="Copy full SHA">
+              {commit.shortSha}
+            </CopyableText>
+          </Text>
           <span>{commit.author}</span>
-        </div>
+        </Group>
         <ReviewedToggle
           subject="message"
           isReviewed={isMessageReviewed}
           via={messageReviewedVia}
           onToggle={toggleMessageReviewed}
         />
-      </div>
-      <pre className="commit-message-body">{fullMessage}</pre>
+      </Group>
+      <Text
+        component="pre"
+        ff="monospace"
+        fz="sm"
+        m={0}
+        mb="xs"
+        style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+      >
+        {fullMessage}
+      </Text>
 
       <AbsorbedCommits absorbed={absorbed} messageNeedsEdit={messageNeedsEdit} />
 
@@ -80,11 +101,16 @@ export default function CommitMessagePanel({
           suggestionLines={fullMessage.split('\n')}
         />
       ) : (
-        <button className="commit-message-comment-btn" onClick={draft.openCommitMessageComment}>
-          <MessageSquarePlus size={14} />
+        <Button
+          size="xs"
+          variant="default"
+          c="dimmed"
+          leftSection={<MessageSquarePlus size={14} />}
+          onClick={draft.openCommitMessageComment}
+        >
           Comment on commit message
-        </button>
+        </Button>
       )}
-    </div>
+    </Paper>
   );
 }

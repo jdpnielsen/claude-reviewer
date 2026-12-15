@@ -1,0 +1,35 @@
+/* The trigger narrows with the tab bar, a container (see .pr-tabbar in
+   globals.css). */
+.trigger {
+  max-width: 280px;
+}
+
+.inner,
+.label {
+  min-width: 0;
+}
+
+.itemLabel {
+  min-width: 0;
+}
+
+.item[aria-current='true'] {
+  background: var(--mantine-color-default-hover);
+}
+
+@container (max-width: 1255px) {
+  .trigger {
+    max-width: 220px;
+  }
+}
+
+@container (max-width: 900px) {
+  .trigger {
+    max-width: 180px;
+  }
+
+  /* The menu's rows keep their sha; only the trigger drops it. */
+  .trigger .sha {
+    display: none;
+  }
+}

@@ -1,3 +1,5 @@
+import { Box, Code, Group, Stack, Text } from '@mantine/core';
+
 import type { AbsorbedCommit } from '@/lib/git';
 
 // For a commit in the autosquash preview: the fixup!/squash!/amend! commits
@@ -12,23 +14,27 @@ export default function AbsorbedCommits({
 }) {
   if (absorbed.length === 0) return null;
   return (
-    <div className="commit-absorbed">
+    <Box c="dimmed" fz="xs" mb="xs">
       Folds in:
-      <ul>
+      <Stack component="ul" gap={2} mt={4} mb={0} pl="lg">
         {absorbed.map((a) => (
-          <li key={a.sha}>
-            <code>{a.kind}</code>
-            <span className="commit-sha">{a.shortSha}</span>
-            <span>{a.message}</span>
-          </li>
+          <Group component="li" key={a.sha} gap="xs" wrap="nowrap">
+            <Code fz="xs">{a.kind}</Code>
+            <Text span inherit ff="monospace">
+              {a.shortSha}
+            </Text>
+            <Text span inherit>
+              {a.message}
+            </Text>
+          </Group>
         ))}
-      </ul>
+      </Stack>
       {messageNeedsEdit && (
-        <p>
+        <Text inherit mt={4}>
           A squash! is folded in, so git would stop here for the message to be edited - it&apos;s
           shown as it would be saved unchanged.
-        </p>
+        </Text>
       )}
-    </div>
+    </Box>
   );
 }

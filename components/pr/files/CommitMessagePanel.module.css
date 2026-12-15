@@ -1,0 +1,4 @@
+/* CommentForm's own class sets the 60px gutter offset a diff line needs. */
+.panel :global(.new-comment-form) {
+  margin: 0.5rem 0;
+}

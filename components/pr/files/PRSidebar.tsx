@@ -1,5 +1,6 @@
 'use client';
 
+import { Paper, Stack, Text, Title } from '@mantine/core';
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { FileInfo } from '@/app/prs/[id]/types';
@@ -37,9 +38,11 @@ export default function PRSidebar({
 
   return (
     <aside className="pr-sidebar">
-      <div className="sidebar-section">
-        <h3>Files Changed ({files.length})</h3>
-        <div className="file-list">
+      <Paper withBorder radius="md" p="md" mb="md" bg="var(--gh-canvas-subtle)">
+        <Title order={3} fz="sm" c="dimmed" mb="sm">
+          Files Changed ({files.length})
+        </Title>
+        <Stack gap={0}>
           <FileTree
             entries={fileTreeFromPaths(files)}
             isFolderOpen={(path) => !collapsedFolders.has(path)}
@@ -52,14 +55,18 @@ export default function PRSidebar({
               scrollToDiff(path);
             }}
             renderFileMeta={(file) => (
-              <span className="file-stats">
-                <span className="additions">+{file.additions}</span>
-                <span className="deletions">-{file.deletions}</span>
-              </span>
+              <Text span ff="monospace" fz="xs">
+                <Text span inherit c="var(--gh-success-fg)">
+                  +{file.additions}
+                </Text>
+                <Text span inherit c="var(--gh-danger-fg)" ml={4}>
+                  -{file.deletions}
+                </Text>
+              </Text>
             )}
           />
-        </div>
-      </div>
+        </Stack>
+      </Paper>
     </aside>
   );
 }

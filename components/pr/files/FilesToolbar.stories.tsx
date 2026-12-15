@@ -21,7 +21,8 @@ const meta = {
   // FilesToolbar renders a fragment of controls that PRTabs' row lays out.
   decorators: [
     (Story) => (
-      <div className="pr-tabs">
+      // The tab bar's left group, as the PR page lays it out.
+      <div className="pr-tabbar-left">
         <Story />
       </div>
     ),

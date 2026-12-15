@@ -1,12 +1,13 @@
 'use client';
 
+import { Button, Group } from '@mantine/core';
 import { Maximize2, Minimize2 } from 'lucide-react';
 
 interface FileViewControlsProps {
   onExpandAll: () => void;
   onCollapseAll: () => void;
   // Whether any file is currently collapsed - i.e. "Expand All" would
-  // actually change something. Drives the button's highlight so it doesn't
+  // actually change something. Sets the button's highlight so it doesn't
   // read as an available action when every file is already open.
   canExpand: boolean;
 }
@@ -21,27 +22,36 @@ export default function FileViewControls({
   canExpand,
 }: FileViewControlsProps) {
   return (
-    <div className="file-view-controls">
-      <button
-        type="button"
-        className={`file-view-btn toolbar-compact-1 ${canExpand ? 'can-expand' : ''}`}
+    <Group gap="xs" wrap="nowrap">
+      <Button
+        {...BUTTON_PROPS}
+        c={canExpand ? 'var(--gh-accent-fg)' : 'dimmed'}
         onClick={onExpandAll}
         title="Expand All"
         aria-label="Expand All"
       >
         <Maximize2 size={12} />
         <span className="toolbar-label">Expand All</span>
-      </button>
-      <button
-        type="button"
-        className="file-view-btn toolbar-compact-1"
+      </Button>
+      <Button
+        {...BUTTON_PROPS}
+        c="dimmed"
         onClick={onCollapseAll}
         title="Collapse All"
         aria-label="Collapse All"
       >
         <Minimize2 size={12} />
         <span className="toolbar-label">Collapse All</span>
-      </button>
-    </div>
+      </Button>
+    </Group>
   );
 }
+
+// The icon goes in the label rather than in leftSection, so no gap is left
+// beside it when .toolbar-compact-1 hides the label text.
+const BUTTON_PROPS = {
+  size: 'xs',
+  variant: 'default',
+  className: 'toolbar-compact-1',
+  styles: { label: { gap: 4 } },
+} as const;
