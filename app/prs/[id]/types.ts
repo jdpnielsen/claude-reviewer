@@ -162,13 +162,6 @@ export interface PRData {
 export type AutosquashView = ({ error: null } & AutosquashResult) | { error: string };
 
 // Folder tree structure for sidebar
-export interface FolderNode {
-  name: string;
-  path: string;
-  files: FileInfo[];
-  children: Map<string, FolderNode>;
-}
-
 // In-progress line-range selection for a not-yet-submitted comment.
 // `pairedStartLine`/`pairedEndLine` (always Old-side, since `lineType` is
 // always New whenever they're set) are populated by a shift-click across an

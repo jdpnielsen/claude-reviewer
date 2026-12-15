@@ -1,7 +1,10 @@
 'use client';
 
+import { MessageSquare } from 'lucide-react';
+
 import type { TreeNode } from '@/app/browse/types';
-import FileTree from '@/components/browse/FileTree';
+import FileTree from '@/components/FileTree';
+import type { FileTreeEntry } from '@/lib/file-tree';
 
 interface BrowseSidebarProps {
   repoPath: string;
@@ -11,6 +14,18 @@ interface BrowseSidebarProps {
   onToggleFolder: (path: string) => void;
   onSelectFile: (path: string) => void;
   onChangeRepo: () => void;
+}
+
+// Keeps the order the file API returns.
+function toFileTreeEntry(node: TreeNode): FileTreeEntry<TreeNode> {
+  return node.type === 'directory'
+    ? {
+        kind: 'folder',
+        name: node.name,
+        path: node.path,
+        children: node.children?.map(toFileTreeEntry),
+      }
+    : { kind: 'file', name: node.name, path: node.path, file: node };
 }
 
 export default function BrowseSidebar({
@@ -35,11 +50,19 @@ export default function BrowseSidebar({
         <div className="file-list">
           {tree && (
             <FileTree
-              node={tree}
-              expandedFolders={expandedFolders}
-              selectedFile={selectedFile}
+              entries={[toFileTreeEntry(tree)]}
+              isFolderOpen={(path) => expandedFolders.has(path)}
               onToggleFolder={onToggleFolder}
-              onSelectFile={onSelectFile}
+              isFileActive={(path) => path === selectedFile}
+              onSelectFile={({ path }) => onSelectFile(path)}
+              renderFileMeta={(node) =>
+                (node.conversationCount ?? 0) > 0 && (
+                  <span className="conversation-badge">
+                    <MessageSquare size={10} />
+                    {node.conversationCount}
+                  </span>
+                )
+              }
             />
           )}
         </div>

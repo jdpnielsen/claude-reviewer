@@ -4,7 +4,6 @@ import type {
   Comment,
   CommitInfo,
   FileInfo,
-  FolderNode,
   ReviewedMark,
   ReviewedMessageMark,
   ReviewedVia,
@@ -120,36 +119,6 @@ export const getLanguage = (filePath: string): string => {
   };
   return langMap[ext] || 'plaintext';
 };
-
-export function buildFolderTree(files: FileInfo[]): FolderNode {
-  const root: FolderNode = { name: '', path: '', files: [], children: new Map() };
-
-  for (const file of files) {
-    const parts = file.path.split('/');
-    let current = root;
-
-    // Navigate/create folder structure
-    for (let i = 0; i < parts.length - 1; i++) {
-      const folderName = parts[i];
-      const folderPath = parts.slice(0, i + 1).join('/');
-
-      if (!current.children.has(folderName)) {
-        current.children.set(folderName, {
-          name: folderName,
-          path: folderPath,
-          files: [],
-          children: new Map(),
-        });
-      }
-      current = current.children.get(folderName)!;
-    }
-
-    // Add file to current folder
-    current.files.push(file);
-  }
-
-  return root;
-}
 
 // GitHub-style status colors
 // GitHub-like dark theme for syntax highlighting
