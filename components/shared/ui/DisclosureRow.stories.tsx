@@ -1,3 +1,4 @@
+import { Paper, Text } from '@mantine/core';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
@@ -7,10 +8,14 @@ import DisclosureRow from './DisclosureRow';
 const meta = {
   component: DisclosureRow,
   args: {
-    className: 'thread-location',
+    className: 'file-header-left',
     expanded: false,
     onToggle: fn(),
-    children: <span className="thread-file">lib/total.ts</span>,
+    children: (
+      <Text span ff="monospace" fz="sm">
+        lib/total.ts
+      </Text>
+    ),
   },
 } satisfies Meta<typeof DisclosureRow>;
 
@@ -26,10 +31,14 @@ export const Interactive: Story = {
   render: function Render(args) {
     const [expanded, setExpanded] = useState(false);
     return (
-      <div className="thread-row">
+      <Paper withBorder p="sm">
         <DisclosureRow {...args} expanded={expanded} onToggle={() => setExpanded((e) => !e)} />
-        {expanded && <div className="thread-preview">The section below the row.</div>}
-      </div>
+        {expanded && (
+          <Text fz="sm" c="dimmed" mt="sm">
+            The section below the row.
+          </Text>
+        )}
+      </Paper>
     );
   },
 };

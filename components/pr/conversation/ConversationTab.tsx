@@ -1,6 +1,6 @@
 'use client';
 
-import { EmptyState } from '@mantine/core';
+import { EmptyState, Stack, Title } from '@mantine/core';
 import { MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 
@@ -49,21 +49,21 @@ export default function ConversationTab({
 
   if (comments.length === 0) {
     return (
-      <div className="conversation-tab">
-        <EmptyState
-          py={64}
-          icon={<MessageSquare size={48} strokeWidth={1} />}
-          description="No comments on this PR yet."
-        />
-      </div>
+      <EmptyState
+        py={64}
+        icon={<MessageSquare size={48} strokeWidth={1} />}
+        description="No comments on this PR yet."
+      />
     );
   }
 
   return (
-    <div className="conversation-tab">
+    <Stack gap={24}>
       {unresolved.length > 0 && (
-        <div className="thread-group">
-          <h3 className="thread-group-heading">Unresolved ({unresolved.length})</h3>
+        <Stack component="section" gap="sm">
+          <Title order={3} fz="sm" c="dimmed" px={4}>
+            Unresolved ({unresolved.length})
+          </Title>
           {unresolved.map((item) => (
             <ThreadRow
               key={item.comment.uuid}
@@ -75,12 +75,14 @@ export default function ConversationTab({
               onJumpToComment={onJumpToComment}
             />
           ))}
-        </div>
+        </Stack>
       )}
 
       {resolved.length > 0 && (
-        <div className="thread-group">
-          <h3 className="thread-group-heading">Resolved ({resolved.length})</h3>
+        <Stack component="section" gap="sm">
+          <Title order={3} fz="sm" c="dimmed" px={4}>
+            Resolved ({resolved.length})
+          </Title>
           {resolved.map((item) => (
             <ThreadRow
               key={item.comment.uuid}
@@ -92,8 +94,8 @@ export default function ConversationTab({
               onJumpToComment={onJumpToComment}
             />
           ))}
-        </div>
+        </Stack>
       )}
-    </div>
+    </Stack>
   );
 }
