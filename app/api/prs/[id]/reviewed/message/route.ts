@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getPRByUuid, setReviewedCommitMessage, unsetReviewedCommitMessage } from '@/lib/database';
-import { getCommitMessageHash, isPRCommit } from '@/lib/git';
+import { getPRByUuid, unsetReviewedCommitMessage } from '@/lib/database';
+import { isPRCommit } from '@/lib/git';
 import { cascadeGroups, unmarkMessageCascade } from '@/lib/reviewed-cascade';
+import { markCommitMessageReviewed } from '@/lib/reviewed-marks';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -30,12 +31,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Unknown commit for this PR' }, { status: 400 });
     }
 
-    const contentHash = getCommitMessageHash(pr.repo_path, commitSha);
-    if (contentHash === null) {
+    if (!markCommitMessageReviewed(pr, commitSha)) {
       return NextResponse.json({ error: 'Could not read that commit message' }, { status: 400 });
     }
-
-    setReviewedCommitMessage(id, commitSha, contentHash);
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';

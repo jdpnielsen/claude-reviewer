@@ -151,8 +151,24 @@ describe('reviewed marks across a rebase', () => {
 
     for (const mark of getReviewedFiles(pr)) {
       expect(mark.content_hash).toMatch(/^patch:/);
+      expect(mark.diff).toContain('+changed');
       expect(isMarkCurrent(repoDir, newBase, newHead, mark)).toBe(true);
     }
+  });
+
+  test('keeps the diff a mark was made on when it moves the mark', () => {
+    runGit(repoDir, ['checkout', '-q', '-b', 'feature']);
+    const oldHead = commit({ 'f.txt': lines(20, { 15: 'changed' }) }, 'change f');
+    const pr = createPR(repoDir, 'PR', 'main', 'feature', base, oldHead, 'd');
+    setReviewedFile(pr, 'f.txt', oldHead, 'patch:x', 'the diff when marked');
+
+    runGit(repoDir, ['commit', '-q', '--amend', '-m', 'change f, reworded']);
+    const newHead = runGit(repoDir, ['rev-parse', 'HEAD']);
+
+    relocateComments(pr, repoDir, base, oldHead, base, newHead);
+
+    const [mark] = getReviewedFiles(pr);
+    expect([mark.commit_sha, mark.diff]).toEqual([newHead, 'the diff when marked']);
   });
 
   test('leaves a mark not current when the changes in the file differ', () => {

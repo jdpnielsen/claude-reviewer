@@ -2,19 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import {
   getPRByUuid,
-  setReviewedCommitMessage,
-  setReviewedFile,
   unsetReviewedCommitMessage,
   unsetReviewedFilesForCommit,
 } from '@/lib/database';
-import { getCommitMessageHash, isPRCommit } from '@/lib/git';
+import { isPRCommit } from '@/lib/git';
 import {
   cascadeGroups,
   commitFilePaths,
   unmarkFileCascade,
   unmarkMessageCascade,
 } from '@/lib/reviewed-cascade';
-import { commitFileHashes } from '@/lib/reviewed-marks';
+import { markCommitReviewed } from '@/lib/reviewed-marks';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -45,15 +43,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Unknown commit for this PR' }, { status: 400 });
     }
 
-    const hashes = commitFileHashes(pr.repo_path, commitSha);
-    for (const [filePath, contentHash] of hashes) {
-      setReviewedFile(id, filePath, commitSha, contentHash);
-    }
-
-    const messageHash = getCommitMessageHash(pr.repo_path, commitSha);
-    if (messageHash !== null) setReviewedCommitMessage(id, commitSha, messageHash);
-
-    return NextResponse.json({ success: true, fileCount: hashes.size });
+    const files = markCommitReviewed(pr, commitSha);
+    return NextResponse.json({ success: true, fileCount: files.length });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });

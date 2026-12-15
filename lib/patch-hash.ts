@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 
-import { splitDiffFiles, type DiffFileSection } from './diff';
+import { fileDiffText, splitDiffFiles, type DiffFileSection } from './diff';
 import { ChangeType } from './enum';
 
 /**
@@ -53,6 +53,22 @@ export function filePatchHashes(diff: string, keepWhitespace = false): Map<strin
     splitDiffFiles(diff).map((section) => [
       section.info.path,
       sectionHash(section, keepWhitespace),
+    ]),
+  );
+}
+
+/** One file's changes in a diff: their patch hash, ignoring whitespace, and their diff text. */
+export interface FileChange {
+  hash: string;
+  diff: string;
+}
+
+/** Each file in a unified diff, by its (new) path, with its patch hash and diff text. */
+export function fileChanges(diff: string): Map<string, FileChange> {
+  return new Map(
+    splitDiffFiles(diff).map((section) => [
+      section.info.path,
+      { hash: sectionHash(section), diff: fileDiffText(section) },
     ]),
   );
 }
