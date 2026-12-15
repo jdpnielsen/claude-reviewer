@@ -383,6 +383,36 @@ describe('stack commands', () => {
     expect(git(repo, ['rev-parse', '--abbrev-ref', 'HEAD'])).toBe('main');
   });
 
+  test('close --merged keeps an approval when main also changed a file the child edits', async () => {
+    const lines = (edit: Record<number, string> = {}) =>
+      Array.from({ length: 20 }, (_, i) => edit[i + 1] ?? `line ${i + 1}`).join('\n') + '\n';
+    git(repo, ['checkout', '-q', 'main']);
+    writeFile(repo, 'shared.txt', lines());
+    git(repo, ['add', 'shared.txt']);
+    git(repo, ['commit', '-q', '-m', 'add shared']);
+    git(repo, ['rebase', '-q', '--update-refs', 'main', 'c']);
+    git(repo, ['checkout', '-q', 'b']);
+    writeFile(repo, 'shared.txt', lines({ 15: 'b changed this' }));
+    git(repo, ['commit', '-q', '-am', 'b edits shared']);
+    git(repo, ['checkout', '-q', 'c']);
+    git(repo, ['rebase', '-q', 'b']);
+    git(repo, ['checkout', '-q', 'main']);
+
+    const [a, b] = await createStack();
+    approve(b);
+    const before = getLatestDiff(b.uuid);
+    squashMergeA();
+    writeFile(repo, 'shared.txt', lines({ 1: 'main changed this' }));
+    git(repo, ['commit', '-q', '-am', 'main edits shared']);
+
+    const result = await runCli(['close', a.uuid, '--merged', '--yes']);
+
+    expect(result.code).toBe(0);
+    // The diff text changed (blob hashes and line numbers), its changes didn't.
+    expect(getLatestDiff(b.uuid)).not.toBe(before);
+    expect(pr(b.uuid).status).toBe(PullRequestStatus.Approved);
+  });
+
   test('close --merged mid-stack moves children onto its parent', async () => {
     const [a, b, c] = await createStack();
     // b merged into a, squashed.

@@ -14,7 +14,7 @@ process.env.DATABASE_PATH = path.join(testDbDir, 'test.db');
 import { relocateComments } from '../lib/comment-relocation';
 import { closeDatabase, createPR, getReviewedFiles, setReviewedFile } from '../lib/database';
 import { getBlobHash } from '../lib/git';
-import { filePatchHashes } from '../lib/patch-hash';
+import { filePatchHashes, sameChanges } from '../lib/patch-hash';
 import { isMarkCurrent, markHash } from '../lib/reviewed-marks';
 
 function runGit(cwd: string, args: string[]): string {
@@ -48,6 +48,31 @@ describe('filePatchHashes', () => {
     const a = diff('@@ -1,3 +1,3 @@', ' one\n-two\n+TWO\n three');
     const b = diff('@@ -1,3 +1,3 @@', ' one\n-two\n+2\n three');
     expect(filePatchHashes(a).get('f.txt')).not.toBe(filePatchHashes(b).get('f.txt'));
+  });
+});
+
+describe('sameChanges', () => {
+  const a = diff('@@ -1,3 +1,3 @@', ' one\n-two\n+TWO\n three');
+
+  test('ignores line numbers and blob hashes', () => {
+    const moved = diff('@@ -10,3 +10,3 @@ fn', ' one\n-two\n+TWO\n three').replace(
+      '1111111..2222222',
+      '3333333..4444444',
+    );
+    expect(sameChanges(a, moved)).toBe(true);
+    expect(sameChanges(a, `${a}\n`)).toBe(true);
+  });
+
+  test('tells a whitespace change apart', () => {
+    expect(sameChanges(a, diff('@@ -1,3 +1,3 @@', ' one\n-two\n+  TWO\n three'))).toBe(false);
+  });
+
+  test('tells different changes apart', () => {
+    expect(sameChanges(a, diff('@@ -1,3 +1,3 @@', ' one\n-two\n+2\n three'))).toBe(false);
+  });
+
+  test('tells a diff with another file apart', () => {
+    expect(sameChanges(a, `${a}\n${a.replaceAll('f.txt', 'g.txt')}`)).toBe(false);
   });
 });
 

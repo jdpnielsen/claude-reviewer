@@ -13,6 +13,7 @@ import {
   listPRs,
   resolveComment,
   updatePRMetadata,
+  updatePRStatus,
   type PullRequest,
 } from '../../lib/database';
 import { AuthorKind, LineType, PullRequestStatus } from '../../lib/enum';
@@ -390,6 +391,49 @@ describe('update', () => {
   test('update resets the status to pending', async () => {
     const uuid = createUpdatePR();
     await runCli(['close', uuid, '--merged', '-y']);
+
+    await runCli(['update', uuid]);
+
+    expect(pr(uuid).status).toBe(PullRequestStatus.Pending);
+  });
+
+  test('update keeps an approval when a rebase leaves the changes the same', async () => {
+    const uuid = createUpdatePR();
+    await runCli(['update', uuid]);
+    updatePRStatus(uuid, PullRequestStatus.Approved);
+
+    git(repo, ['checkout', '-q', 'main']);
+    writeFile(repo, 'main.txt', 'main moves on\n');
+    commitAll(repo, 'main commit');
+    git(repo, ['checkout', '-q', 'feature']);
+    git(repo, ['rebase', '-q', 'main']);
+
+    const result = await runCli(['update', uuid]);
+
+    expect(result.code).toBe(0);
+    expect(flat(result.output)).toContain('Status kept at approved: the changes are the same');
+    expect(pr(uuid).status).toBe(PullRequestStatus.Approved);
+    expect(pr(uuid).head_commit).toBe(git(repo, ['rev-parse', 'feature']));
+  });
+
+  test('update resets an approval when the changes differ', async () => {
+    const uuid = createUpdatePR();
+    await runCli(['update', uuid]);
+    updatePRStatus(uuid, PullRequestStatus.Approved);
+
+    writeFile(repo, 'feature.txt', 'feature work, changed\n');
+    commitAll(repo, 'feature fixup');
+
+    const result = await runCli(['update', uuid]);
+
+    expect(flat(result.output)).toContain('Status reset to pending for re-review');
+    expect(pr(uuid).status).toBe(PullRequestStatus.Pending);
+  });
+
+  test('update resets changes_requested even when the changes are the same', async () => {
+    const uuid = createUpdatePR();
+    await runCli(['update', uuid]);
+    updatePRStatus(uuid, PullRequestStatus.ChangesRequested);
 
     await runCli(['update', uuid]);
 

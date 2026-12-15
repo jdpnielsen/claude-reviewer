@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getPRByUuid, updatePRStatus } from '@/lib/database';
+import { getLatestDiff, getPRByUuid, updatePRStatus } from '@/lib/database';
 import { PullRequestStatus } from '@/lib/enum';
 import { isRepoAvailable } from '@/lib/git';
-import { rediffPR } from '@/lib/pr-sync';
+import { rediffPR, statusAfterUpdate } from '@/lib/pr-sync';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -13,7 +13,8 @@ interface RouteParams {
 // branch changed (new commits, amend, rebase, or the base branch advancing).
 // Web-UI equivalent of the CLI's `claude-reviewer update`: append a fresh diff
 // snapshot, refresh head_commit and base_commit, and reset status to pending
-// for re-review.
+// for re-review - unless the PR was approved and its changes are the same
+// (see statusAfterUpdate).
 export async function POST(_req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
@@ -39,15 +40,12 @@ export async function POST(_req: NextRequest, { params }: RouteParams) {
       );
     }
 
+    const beforeDiff = getLatestDiff(id) ?? '';
     const { revision, headCommit } = rediffPR(pr);
-    updatePRStatus(id, PullRequestStatus.Pending);
+    const status = statusAfterUpdate(pr.status, beforeDiff, getLatestDiff(id) ?? '');
+    updatePRStatus(id, status);
 
-    return NextResponse.json({
-      success: true,
-      revision,
-      headCommit,
-      status: PullRequestStatus.Pending,
-    });
+    return NextResponse.json({ success: true, revision, headCommit, status });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });
