@@ -1,8 +1,10 @@
 'use client';
 
+import { UnstyledButton } from '@mantine/core';
 import { ChevronDown, File, Folder, FolderOpen } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import classes from './FileTree.module.css';
 import type { FileTreeEntry, FileTreeFile } from '@/lib/file-tree';
 
 interface FileTreeProps<F> {
@@ -31,30 +33,32 @@ export default function FileTree<F>({
       if (entry.kind === 'folder') {
         const open = isFolderOpen(entry.path);
         return [
-          <button
+          <UnstyledButton
             key={`folder-${entry.path}`}
-            className={`folder-item${open ? '' : ' collapsed'}`}
+            className={classes.folder}
+            aria-expanded={open}
             onClick={() => onToggleFolder(entry.path)}
             style={{ paddingLeft }}
           >
-            <ChevronDown size={12} className="folder-icon" />
+            <ChevronDown size={12} className={classes.chevron} />
             {open ? <FolderOpen size={14} /> : <Folder size={14} />}
             <span>{entry.name}</span>
-          </button>,
+          </UnstyledButton>,
           ...(open && entry.children ? rows(entry.children, depth + 1) : []),
         ];
       }
       return [
-        <button
+        <UnstyledButton
           key={entry.path}
-          className={`file-item${isFileActive(entry.path) ? ' active' : ''}`}
+          className={classes.file}
+          aria-current={isFileActive(entry.path) || undefined}
           onClick={() => onSelectFile(entry)}
           style={{ paddingLeft }}
         >
           <File size={14} />
-          <span className="file-name">{entry.name}</span>
+          <span className={classes.name}>{entry.name}</span>
           {renderFileMeta?.(entry.file)}
-        </button>,
+        </UnstyledButton>,
       ];
     });
 

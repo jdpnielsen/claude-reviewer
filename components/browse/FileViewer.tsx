@@ -138,7 +138,7 @@ export default function FileViewer({
                         {/* Comment Form */}
                         {commentingAt === lineNumber && (
                           <CommentComposer
-                            className="new-comment-form"
+                            variant="new"
                             placeholder="Add a comment..."
                             value={newComment}
                             onChange={onNewCommentChange}

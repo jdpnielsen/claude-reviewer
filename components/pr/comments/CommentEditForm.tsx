@@ -17,7 +17,7 @@ export default function CommentEditForm({
 }) {
   return (
     <CommentComposer
-      className="edit-comment-form"
+      variant="edit"
       value={editing.content}
       onChange={(content) => setEditing({ ...editing, content })}
       onSubmit={save}

@@ -1,0 +1,42 @@
+/* The padding-left of each row is set inline from its depth. */
+.folder,
+.file {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  font-size: 0.8rem;
+}
+
+.folder {
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+  color: var(--gh-fg-muted);
+
+  &:hover {
+    color: var(--gh-fg);
+    background: var(--gh-surface);
+  }
+
+  &[aria-expanded='false'] .chevron {
+    transform: rotate(-90deg);
+  }
+}
+
+.file {
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 4px;
+  color: var(--gh-fg);
+
+  &:hover,
+  &[aria-current] {
+    background: var(--gh-surface);
+  }
+}
+
+.name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
