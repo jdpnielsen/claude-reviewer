@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, CheckCircle, File, Loader2, MessageSquare, Send } from 'lucide-react';
+import { AlertCircle, CheckCircle, File, MessageSquare, Send } from 'lucide-react';
 import { Highlight, themes } from 'prism-react-renderer';
 
 import type { Conversation, ConversationMessage } from '@/app/browse/types';
@@ -8,6 +8,7 @@ import { getLanguage, githubDarkTheme } from '@/app/browse/utils';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import LoadingState from '@/components/ui/LoadingState';
+import Spinner from '@/components/ui/Spinner';
 import { AuthorKind, ConversationStatus } from '@/lib/enum';
 
 interface FileViewerProps {
@@ -168,7 +169,7 @@ export default function FileViewer({
                             {/* Claude thinking indicator */}
                             {claudeResponding.has(conv.uuid) && (
                               <div className="claude-thinking">
-                                <Loader2 size={14} className="spinning" />
+                                <Spinner />
                                 <span>Claude is thinking...</span>
                               </div>
                             )}

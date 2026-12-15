@@ -6,7 +6,6 @@ import {
   ChevronDown,
   GitMerge,
   GitPullRequest,
-  Loader2,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -20,6 +19,7 @@ import PRDescription from './PRDescription';
 import type { PullRequest } from '@/app/prs/[id]/types';
 import CopyableText from '@/components/CopyableText';
 import PRStatusBadge from '@/components/PRStatusBadge';
+import Spinner from '@/components/ui/Spinner';
 import { PullRequestStatus } from '@/lib/enum';
 
 interface PRHeaderProps {
@@ -86,11 +86,7 @@ export default function PRHeader({
                 title="Reopen this PR for review"
                 className={`pr-action reopen${statusChanging ? ' busy' : ''}`}
               >
-                {statusChanging ? (
-                  <Loader2 size={12} className="animate-spin" />
-                ) : (
-                  <RotateCcw size={12} />
-                )}
+                {statusChanging ? <Spinner size={12} /> : <RotateCcw size={12} />}
                 Reopen
               </button>
             ) : (
@@ -105,11 +101,7 @@ export default function PRHeader({
                   }
                   className={`pr-action sync${syncing ? ' busy' : ''}`}
                 >
-                  {syncing ? (
-                    <Loader2 size={12} className="animate-spin" />
-                  ) : (
-                    <RefreshCw size={12} />
-                  )}
+                  {syncing ? <Spinner size={12} /> : <RefreshCw size={12} />}
                   {syncing ? 'Syncing...' : 'Sync'}
                 </button>
                 <div className="close-menu" ref={closeMenuRef}>
@@ -121,11 +113,7 @@ export default function PRHeader({
                     title="Close this PR, as merged or not"
                     className={`pr-action danger${statusChanging ? ' busy' : ''}`}
                   >
-                    {statusChanging ? (
-                      <Loader2 size={12} className="animate-spin" />
-                    ) : (
-                      <XCircle size={12} />
-                    )}
+                    {statusChanging ? <Spinner size={12} /> : <XCircle size={12} />}
                     Close
                     <ChevronDown size={12} />
                   </button>
@@ -172,7 +160,7 @@ export default function PRHeader({
             }
             className={`pr-action primary${requestingAI ? ' busy' : ''}`}
           >
-            {requestingAI ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+            {requestingAI ? <Spinner size={12} /> : <Sparkles size={12} />}
             {requestingAI ? 'Reviewing...' : 'AI Review'}
           </button>
           {/* Database-only, so it stays enabled in every status and whether or
@@ -184,7 +172,7 @@ export default function PRHeader({
             title="Permanently delete this PR and all its review data"
             className={`pr-action danger${deleting ? ' busy' : ''}`}
           >
-            {deleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+            {deleting ? <Spinner size={12} /> : <Trash2 size={12} />}
             Delete
           </button>
         </div>
