@@ -416,12 +416,6 @@ textarea {
   font-size: 0.75rem;
 }
 
-.md-editor-footer .comment-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
 .pr-tabbar {
   display: flex;
   align-items: center;
@@ -2047,24 +2041,6 @@ div.resolution-mode-badge {
   border-top: 1px solid #30363d;
 }
 
-.reply-form textarea {
-  width: 100%;
-  padding: 0.5rem;
-  border: 1px solid #30363d;
-  border-radius: 4px;
-  background: #161b22;
-  color: #c9d1d9;
-  resize: vertical;
-  margin-bottom: 0.5rem;
-  font-size: 0.85rem;
-}
-
-.reply-form textarea:disabled,
-.reply-form button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .claude-thinking {
   display: flex;
   align-items: center;
@@ -2076,17 +2052,6 @@ div.resolution-mode-badge {
   border-radius: 6px;
   color: #da7756;
   font-size: 0.85rem;
-}
-
-.edit-comment-form textarea {
-  width: 100%;
-  padding: 0.5rem;
-  border: 1px solid #30363d;
-  border-radius: 4px;
-  background: #161b22;
-  color: #c9d1d9;
-  resize: vertical;
-  margin-bottom: 0.5rem;
 }
 
 .new-comment-form {
@@ -2104,17 +2069,26 @@ div.resolution-mode-badge {
   margin-bottom: 0.5rem;
 }
 
-.new-comment-form textarea {
+.comment-composer textarea {
   width: 100%;
   padding: 0.5rem;
   border: 1px solid #30363d;
   border-radius: 4px;
   background: #161b22;
   color: #c9d1d9;
+  font-size: 0.85rem;
   resize: vertical;
   margin-bottom: 0.5rem;
-  /* Floor matching the old rows={3} look - the height itself is now driven
-     by NewCommentForm's auto-resize effect, growing past this as needed. */
+}
+
+.comment-composer textarea:disabled,
+.comment-composer button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* A floor for AutoGrowTextarea, which sets the height from the content. */
+.new-comment-form textarea {
   min-height: 4.5rem;
 }
 
@@ -2124,6 +2098,9 @@ div.resolution-mode-badge {
 }
 
 .comment-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   padding: 0.375rem 0.75rem;
   border-radius: 4px;
   border: none;
@@ -2491,33 +2468,6 @@ div.resolution-mode-badge {
 .inline-comment.orphaned {
   border-color: #d29922;
   opacity: 0.8;
-}
-
-.comment-form-actions {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
-}
-
-.comment-form-actions button {
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  border: none;
-  cursor: pointer;
-  font-size: 0.875rem;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.comment-form-actions button:first-child {
-  background: #21262d;
-  color: #8b949e;
-}
-
-.comment-form-actions button.primary {
-  background: #238636;
-  color: white;
 }
 
 /* Conversations List Page */
@@ -2944,47 +2894,6 @@ div.resolution-mode-badge {
   border-radius: 6px;
   font-size: 0.75rem;
   color: #8b949e;
-}
-
-/* Reply form in conversations list */
-.reply-form-inline {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid #30363d;
-}
-
-.reply-form-inline textarea {
-  flex: 1;
-  min-height: 60px;
-  padding: 0.5rem;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  border-radius: 6px;
-  color: #c9d1d9;
-  font-size: 0.875rem;
-  resize: vertical;
-}
-
-.reply-form-inline textarea:focus {
-  outline: none;
-  border-color: #58a6ff;
-}
-
-.send-reply-btn {
-  align-self: flex-end;
-  padding: 0.5rem 1rem;
-  background: #238636;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.875rem;
-}
-
-.send-reply-btn:hover {
-  background: #2ea043;
 }
 
 /* Recent Repos */

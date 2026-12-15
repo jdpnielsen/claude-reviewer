@@ -5,6 +5,7 @@ import { Highlight, themes } from 'prism-react-renderer';
 
 import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import { getLanguage, githubDarkTheme } from '@/app/browse/utils';
+import CommentComposer from '@/components/CommentComposer';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import LoadingState from '@/components/ui/LoadingState';
@@ -109,21 +110,20 @@ export default function FileViewer({
 
                         {/* Comment Form */}
                         {commentingAt === lineNumber && (
-                          <div className="new-comment-form">
-                            <textarea
-                              placeholder="Add a comment..."
-                              value={newComment}
-                              onChange={(e) => onNewCommentChange(e.target.value)}
-                              ref={(el) => el?.focus()}
-                            />
-                            <div className="comment-form-actions">
-                              <button onClick={onCancelComment}>Cancel</button>
-                              <button className="primary" onClick={onAddComment}>
+                          <CommentComposer
+                            className="new-comment-form"
+                            placeholder="Add a comment..."
+                            value={newComment}
+                            onChange={onNewCommentChange}
+                            onSubmit={onAddComment}
+                            submitLabel={
+                              <>
                                 <Send size={14} />
                                 Comment
-                              </button>
-                            </div>
-                          </div>
+                              </>
+                            }
+                            onCancel={onCancelComment}
+                          />
                         )}
 
                         {/* Existing Conversations */}
@@ -176,27 +176,21 @@ export default function FileViewer({
 
                             {/* Reply form - always visible for active conversations */}
                             {conv.status !== ConversationStatus.Resolved && (
-                              <div className="reply-form">
-                                <textarea
-                                  placeholder="Reply..."
-                                  value={replyContent}
-                                  onChange={(e) => onReplyChange(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' && !e.shiftKey) {
-                                      e.preventDefault();
-                                      onAddReply(conv.uuid);
-                                    }
-                                  }}
-                                  disabled={claudeResponding.has(conv.uuid)}
-                                />
-                                <button
-                                  onClick={() => onAddReply(conv.uuid)}
-                                  disabled={claudeResponding.has(conv.uuid)}
-                                >
-                                  <Send size={14} />
-                                  Reply
-                                </button>
-                              </div>
+                              <CommentComposer
+                                className="reply-form"
+                                placeholder="Reply..."
+                                value={replyContent}
+                                onChange={onReplyChange}
+                                onSubmit={() => onAddReply(conv.uuid)}
+                                submitLabel={
+                                  <>
+                                    <Send size={14} />
+                                    Reply
+                                  </>
+                                }
+                                autoFocus={false}
+                                disabled={claudeResponding.has(conv.uuid)}
+                              />
                             )}
                           </div>
                         ))}

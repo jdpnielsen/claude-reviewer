@@ -3,8 +3,7 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 
 import ResolutionModeSelect from './ResolutionModeSelect';
-import { submitOnModEnter } from '@/app/prs/[id]/utils';
-import AutoGrowTextarea from '@/components/ui/AutoGrowTextarea';
+import CommentComposer from '@/components/CommentComposer';
 import type { CommentResolutionMode } from '@/lib/enum';
 import { insertSuggestion } from '@/lib/suggestions';
 
@@ -40,39 +39,34 @@ export default function CommentForm({
   noSuggestionReason,
 }: CommentFormProps) {
   return (
-    <div className="new-comment-form">
-      {label && <div className="comment-range-label">{label}</div>}
-      <AutoGrowTextarea
-        focused
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={submitOnModEnter(onSubmit)}
-      />
-      <div className="comment-actions">
-        <button onClick={onSubmit}>Add Comment</button>
-        <ResolutionModeSelect value={resolutionMode} onChange={setResolutionMode} />
-        {suggestionLines ? (
-          <button
-            className="suggest-change-btn"
-            onClick={() => setValue((prev) => insertSuggestion(prev, suggestionLines))}
-          >
+    <CommentComposer
+      className="new-comment-form"
+      label={label}
+      placeholder={placeholder}
+      value={value}
+      onChange={setValue}
+      onSubmit={onSubmit}
+      submitLabel="Add Comment"
+      onCancel={onCancel}
+    >
+      <ResolutionModeSelect value={resolutionMode} onChange={setResolutionMode} />
+      {suggestionLines ? (
+        <button
+          className="suggest-change-btn"
+          onClick={() => setValue((prev) => insertSuggestion(prev, suggestionLines))}
+        >
+          Insert suggestion
+        </button>
+      ) : (
+        // Wrapped in a span rather than putting title directly on the
+        // disabled button - disabled elements don't reliably fire the
+        // hover needed to show a native tooltip in every browser.
+        <span title={noSuggestionReason}>
+          <button className="suggest-change-btn" disabled>
             Insert suggestion
           </button>
-        ) : (
-          // Wrapped in a span rather than putting title directly on the
-          // disabled button - disabled elements don't reliably fire the
-          // hover needed to show a native tooltip in every browser.
-          <span title={noSuggestionReason}>
-            <button className="suggest-change-btn" disabled>
-              Insert suggestion
-            </button>
-          </span>
-        )}
-        <button className="cancel" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </div>
+        </span>
+      )}
+    </CommentComposer>
   );
 }

@@ -15,6 +15,7 @@ import {
 import Link from 'next/link';
 
 import type { Conversation, ConversationMessage } from '@/app/browse/conversations/types';
+import CommentComposer from '@/components/CommentComposer';
 import Spinner from '@/components/ui/Spinner';
 import { AuthorKind, ConversationStatus } from '@/lib/enum';
 import { formatDateTime } from '@/lib/format';
@@ -111,29 +112,15 @@ export default function ConversationItem({
             </div>
           ))}
           {conv.status !== ConversationStatus.Resolved && (
-            <div className="reply-form-inline">
-              <textarea
-                placeholder="Write a reply..."
-                value={replyContent}
-                onChange={(e) => onReplyChange(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    onAddReply(conv.uuid);
-                  }
-                }}
-                onClick={(e) => e.stopPropagation()}
-              />
-              <button
-                className="send-reply-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAddReply(conv.uuid);
-                }}
-              >
-                Send
-              </button>
-            </div>
+            <CommentComposer
+              className="reply-form"
+              placeholder="Write a reply..."
+              value={replyContent}
+              onChange={onReplyChange}
+              onSubmit={() => onAddReply(conv.uuid)}
+              submitLabel="Send"
+              autoFocus={false}
+            />
           )}
           {claudeError && isExpanded && <div className="claude-status-message">{claudeError}</div>}
           <div className="conversation-actions">
