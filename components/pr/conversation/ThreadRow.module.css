@@ -1,0 +1,30 @@
+/* The 0.6 opacity matches a resolved CommentThread's. */
+.row[data-resolved] {
+  opacity: 0.6;
+}
+
+.location {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+  background: var(--gh-canvas-subtle);
+
+  &:hover {
+    background: var(--gh-hover);
+  }
+
+  & :global(.comment-link) {
+    margin-left: auto;
+  }
+}
+
+/* CommentThread sits in a diff's line gutter by default; inside a row it
+   drops that offset and its own border, keeping a rule above it. */
+.row :global(.inline-comment) {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--gh-border);
+}

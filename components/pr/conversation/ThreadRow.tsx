@@ -1,5 +1,6 @@
 'use client';
 
+import { Badge, Group, Paper, Text } from '@mantine/core';
 import { CheckCircle, MessageSquare, XCircle } from 'lucide-react';
 
 import AuthorBadge from '../comments/AuthorBadge';
@@ -8,6 +9,7 @@ import CommentThread from '../comments/CommentThread';
 import CommitBadge from '../comments/CommitBadge';
 import { firstLineOf } from '../comments/firstLineOf';
 import ResolutionModeBadge from '../comments/ResolutionModeBadge';
+import classes from './ThreadRow.module.css';
 import type { Comment, CommentWithReplies, CommitInfo } from '@/app/prs/[id]/types';
 import DisclosureRow from '@/components/shared/ui/DisclosureRow';
 import { CommentTargetType, ReviewAction } from '@/lib/enum';
@@ -45,15 +47,26 @@ export default function ThreadRow({
   // a GitHub conversation comment or "Comment" review.
   const isPlainSummary = isReviewSummary && comment.review_action === ReviewAction.Comment;
 
+  const summaryColor = isApprovalSummary
+    ? 'var(--gh-success-fg)'
+    : isPlainSummary
+      ? 'dimmed'
+      : 'var(--gh-danger-fg)';
+
   return (
-    <div className={`thread-row ${comment.resolved ? 'resolved' : ''}`}>
-      <DisclosureRow className="thread-location" expanded={isExpanded} onToggle={onToggle}>
+    <Paper
+      className={classes.row}
+      withBorder
+      radius="md"
+      data-resolved={comment.resolved || undefined}
+    >
+      <DisclosureRow className={classes.location} expanded={isExpanded} onToggle={onToggle}>
         {isCommitMessage ? (
-          <span className="thread-file">Commit message</span>
+          <Text span ff="monospace" fz="sm">
+            Commit message
+          </Text>
         ) : isReviewSummary ? (
-          <span
-            className={`thread-file thread-file-review-summary ${isApprovalSummary ? 'approved' : ''} ${isPlainSummary ? 'comment' : ''}`}
-          >
+          <Group component="span" gap={6} wrap="nowrap" c={summaryColor} fz="sm" fw={500}>
             {isApprovalSummary ? (
               <CheckCircle size={14} />
             ) : isPlainSummary ? (
@@ -62,21 +75,29 @@ export default function ThreadRow({
               <XCircle size={14} />
             )}
             {isApprovalSummary ? 'Approved' : isPlainSummary ? 'Comment' : 'Changes requested'}
-          </span>
+          </Group>
         ) : (
-          <>
-            <span className="thread-file">{comment.file_path}</span>
-            <span className="thread-line">:{comment.line_number}</span>
-          </>
+          <Text span ff="monospace" fz="sm">
+            {comment.file_path}
+            <Text span inherit fz="xs" c="dimmed">
+              :{comment.line_number}
+            </Text>
+          </Text>
         )}
         {!isReviewSummary && <CommitBadge commitSha={comment.commit_sha} commits={commits} />}
         <AuthorBadge comment={comment} />
         <ResolutionModeBadge mode={comment.resolution_mode} />
         {Boolean(comment.resolved) && (
-          <span className="thread-resolved-badge">
-            <CheckCircle size={12} />
+          <Badge
+            size="sm"
+            variant="light"
+            color="green"
+            radius="xl"
+            tt="none"
+            leftSection={<CheckCircle size={12} />}
+          >
             Resolved
-          </span>
+          </Badge>
         )}
         {!isReviewSummary && (
           <CommentLink prId={prId} comment={comment} onJumpToComment={onJumpToComment}>
@@ -88,8 +109,10 @@ export default function ThreadRow({
       {isExpanded ? (
         <CommentThread item={item} />
       ) : (
-        <div className="thread-preview">{firstLineOf(comment.content)}</div>
+        <Text px="sm" py={10} fz="sm" c="dimmed" truncate>
+          {firstLineOf(comment.content)}
+        </Text>
       )}
-    </div>
+    </Paper>
   );
 }
