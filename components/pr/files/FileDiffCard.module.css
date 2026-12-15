@@ -6,3 +6,9 @@
   overflow: hidden;
   border-radius: 0 0 8px 8px;
 }
+
+/* Holds the place of the diff until the card comes near the visible area. */
+.placeholder {
+  background: var(--gh-canvas);
+  border-radius: 0 0 8px 8px;
+}

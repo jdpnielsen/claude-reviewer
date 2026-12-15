@@ -1,14 +1,17 @@
 'use client';
 
 import { Text } from '@mantine/core';
+import { use, useRef } from 'react';
 
 import MarkdownContent from '../../shared/markdown/MarkdownContent';
+import { TargetedCommentContext } from '../comments/TargetedCommentContext';
 import DiffLines from './diff/DiffLines';
 import FileDiffHeader from './diff/FileDiffHeader';
 import UnmatchedCommitComments from './diff/UnmatchedCommitComments';
 import classes from './FileDiffCard.module.css';
 import type { CommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
 import type { ContextLines } from '@/app/prs/[id]/hooks/useContextLines';
+import { useNearViewport } from '@/app/prs/[id]/hooks/useNearViewport';
 import type {
   Comment,
   CommentWithReplies,
@@ -21,6 +24,7 @@ import {
   findAnchorMatchInDiff,
   getFileContentFromDiff,
   isMarkdownFile,
+  MAX_LINES_DEFAULT,
   parseFileDiff,
   parseFileDiffMeta,
   parseHunkRanges,
@@ -64,7 +68,14 @@ interface FileDiffCardProps {
   addComment: () => void;
 }
 
-// One file's diff on the Files tab.
+// The height of a .diff-line in globals.css.
+const LINE_HEIGHT_PX = 20;
+
+// One file's diff on the Files tab. The part below the header renders once
+// the card comes near the visible area, or when it holds the comment a link
+// jumps to (see TargetedCommentContext): a large PR's Files tab would
+// otherwise render every file's lines on load. Until then a placeholder of
+// about the same height keeps the cards below in place.
 export default function FileDiffCard({
   file,
   diff,
@@ -89,6 +100,13 @@ export default function FileDiffCard({
   const diffLines = parseFileDiff(diff, file.path);
   const diffMeta = parseFileDiffMeta(diff, file.path);
   const isMd = isMarkdownFile(file.path);
+
+  const cardRef = useRef<HTMLDivElement>(null);
+  const targetedUuid = use(TargetedCommentContext);
+  const holdsTarget =
+    targetedUuid !== null &&
+    [...fileComments, ...commitSpecificComments].some((c) => c.comment.uuid === targetedUuid);
+  const nearViewport = useNearViewport(cardRef, holdsTarget);
 
   // A commit-specific comment renders inline, right at its matched line,
   // when its anchor content still uniquely identifies a line in THIS
@@ -115,7 +133,7 @@ export default function FileDiffCard({
       : null;
 
   return (
-    <div id={`file-${file.path.replace(/[^a-zA-Z0-9]/g, '-')}`} className="file-diff">
+    <div ref={cardRef} id={`file-${file.path.replace(/[^a-zA-Z0-9]/g, '-')}`} className="file-diff">
       <FileDiffHeader
         file={file}
         modeChange={diffMeta.modeChange}
@@ -128,7 +146,18 @@ export default function FileDiffCard({
         onToggleReviewed={toggleReviewed}
       />
 
-      {isExpanded && (
+      {isExpanded && !nearViewport && (
+        <div
+          className={classes.placeholder}
+          style={{
+            height:
+              placeholderLines(diffLines.length, contextLines.showsAllLines(file.path)) *
+              LINE_HEIGHT_PX,
+          }}
+        />
+      )}
+
+      {isExpanded && nearViewport && (
         <UnmatchedCommitComments
           items={unmatched}
           commits={commits}
@@ -137,19 +166,19 @@ export default function FileDiffCard({
         />
       )}
 
-      {isExpanded && isPreview && isMd && (
+      {isExpanded && nearViewport && isPreview && isMd && (
         <MarkdownContent className={classes.preview}>
           {getFileContentFromDiff(diff, file.path)}
         </MarkdownContent>
       )}
 
-      {isExpanded && !isPreview && diffMeta.binary && (
+      {isExpanded && nearViewport && !isPreview && diffMeta.binary && (
         <Text ta="center" p="md" fz="sm" c="dimmed">
           Binary file not shown
         </Text>
       )}
 
-      {isExpanded && !isPreview && (
+      {isExpanded && nearViewport && !isPreview && (
         <DiffLines
           filePath={file.path}
           diffLines={diffLines}
@@ -168,3 +197,8 @@ export default function FileDiffCard({
     </div>
   );
 }
+
+// The number of lines DiffLines shows at first: all of them, or
+// MAX_LINES_DEFAULT of a larger diff until all are shown.
+const placeholderLines = (lineCount: number, showsAllLines: boolean) =>
+  showsAllLines ? lineCount : Math.min(lineCount, MAX_LINES_DEFAULT);
