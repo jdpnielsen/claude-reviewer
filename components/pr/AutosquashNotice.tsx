@@ -1,6 +1,9 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import type { AutosquashView } from '@/app/prs/[id]/types';
+import Notice from '@/components/ui/Notice';
 
 interface AutosquashNoticeProps {
   view: AutosquashView;
@@ -34,38 +37,46 @@ export function autosquashTooltip(view: AutosquashView | null, originalCount: nu
 // doesn't end where the PR does. What the preview is lives in the button's
 // tooltip (autosquashTooltip) instead of taking up room here.
 export default function AutosquashNotice({ view }: AutosquashNoticeProps) {
+  const notices: ReactNode[] = [];
   if (view.error !== null) {
-    return (
-      <div className="autosquash-notice">
-        Can&apos;t preview the autosquashed history: {view.error}. Showing the branch as it is.
-      </div>
+    notices.push(
+      <>Can&apos;t preview the autosquashed history: {view.error}. Showing the branch as it is.</>,
     );
-  }
-
-  const unmatched = view.commits.filter((c) => c.unmatchedMarker).length;
-
-  return (
-    <>
-      {unmatched > 0 && (
-        <div className="autosquash-notice">
-          {unmatched === 1
-            ? '1 fixup!/amend!/squash! commit matches no earlier commit, so it stays as it is.'
-            : `${unmatched} fixup!/amend!/squash! commits match no earlier commit, so they stay as they are.`}
-        </div>
-      )}
-      {view.conflict && (
-        <div className="autosquash-notice">
+  } else {
+    const unmatched = view.commits.filter((c) => c.unmatchedMarker).length;
+    if (unmatched > 0) {
+      notices.push(
+        unmatched === 1
+          ? '1 fixup!/amend!/squash! commit matches no earlier commit, so it stays as it is.'
+          : `${unmatched} fixup!/amend!/squash! commits match no earlier commit, so they stay as they are.`,
+      );
+    }
+    if (view.conflict) {
+      notices.push(
+        <>
           <code>{view.conflict.message}</code> ({view.conflict.shortSha}) doesn&apos;t apply cleanly
           once moved - conflicts in {view.conflict.files.join(', ') || 'the tree'}. A real
           autosquash would stop there too; the commits from that point on aren&apos;t shown.
-        </div>
-      )}
-      {!view.conflict && !view.matchesHead && (
-        <div className="autosquash-notice">
+        </>,
+      );
+    } else if (!view.matchesHead) {
+      notices.push(
+        <>
           The squashed branch doesn&apos;t end with the same content as the PR&apos;s head - the
           reordering changed the end result, not just how it&apos;s split into commits.
-        </div>
-      )}
-    </>
+        </>,
+      );
+    }
+  }
+
+  if (notices.length === 0) return null;
+  return (
+    <div className="autosquash-notices">
+      {notices.map((notice, i) => (
+        <Notice key={i} tone="warning">
+          {notice}
+        </Notice>
+      ))}
+    </div>
   );
 }

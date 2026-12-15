@@ -12,15 +12,10 @@ interface NoticeProps {
 // A banner across the top of a page.
 export default function Notice({ tone, children, onDismiss }: NoticeProps) {
   return (
-    <div className={tone === 'warning' ? 'commit-notice' : 'repo-gone-notice'} role="status">
+    <div className={`notice notice--${tone}`} role="status">
       <span>{children}</span>
       {onDismiss && (
-        <button
-          type="button"
-          className="commit-notice-dismiss"
-          aria-label="Dismiss"
-          onClick={onDismiss}
-        >
+        <button type="button" className="notice__dismiss" aria-label="Dismiss" onClick={onDismiss}>
           &times;
         </button>
       )}
