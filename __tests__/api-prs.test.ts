@@ -262,6 +262,33 @@ describe('POST /api/prs/[id]/sync', () => {
     expect(pr?.base_commit).toBe(baseCommit);
   });
 
+  test('keeps an approval when a rebase leaves the changes the same', async () => {
+    const uuid = createPR(
+      repoDir,
+      'rebased sync',
+      'main',
+      'feature',
+      baseCommit,
+      headCommitBefore,
+      'diff',
+    );
+    await syncRoute({} as never, routeParams(uuid));
+    updatePRStatus(uuid, PullRequestStatus.Approved);
+
+    runGit(repoDir, ['checkout', 'main']);
+    fs.writeFileSync(path.join(repoDir, 'main.txt'), 'main moves on\n');
+    runGit(repoDir, ['add', 'main.txt']);
+    runGit(repoDir, ['commit', '-m', 'main moves on']);
+    runGit(repoDir, ['checkout', 'feature']);
+    runGit(repoDir, ['rebase', 'main']);
+
+    const json = await (await syncRoute({} as never, routeParams(uuid))).json();
+
+    expect(json.status).toBe(PullRequestStatus.Approved);
+    expect(getPRByUuid(uuid)?.status).toBe(PullRequestStatus.Approved);
+    expect(getPRByUuid(uuid)?.head_commit).toBe(runGit(repoDir, ['rev-parse', 'feature']));
+  });
+
   test('refuses to sync a merged PR with 409', async () => {
     const uuid = createPR(
       repoDir,

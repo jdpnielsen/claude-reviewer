@@ -549,7 +549,7 @@ export function useUnmarkCommitReviewedMutation(id: string) {
 }
 
 // Re-pull the branch diff (web-UI equivalent of the CLI's `update`). This
-// rewrites the diff/files/commits *and* resets status to pending, so it
+// rewrites the diff/files/commits *and* may reset status to pending, so it
 // invalidates both the main PR query (all commit-filtered variants, matched by
 // the `['pr', id]` key prefix) and the polled comments/status query.
 export function useSyncPRMutation(id: string) {

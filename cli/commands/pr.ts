@@ -33,6 +33,8 @@ import {
   resolveRefSha,
   worktreeForBranch,
 } from '../../lib/git';
+import { sameChanges } from '../../lib/patch-hash';
+import { statusAfterUpdate } from '../../lib/pr-sync';
 import { getStack, type StackEntry } from '../../lib/stack';
 import { findChildren, findParent, groupStacks } from '../../lib/stack-grouping';
 import { printComment } from '../comment-format';
@@ -237,15 +239,14 @@ function rediffPR(pr: PullRequest, repoPath: string): { revision: number; orphan
 /**
  * Re-diff a PR that moved without its own changes changing: restacked onto
  * its parent, or moved to the base branch after its parent closed. Keeps its
- * review status when the diff is identical, otherwise sets it to pending.
+ * review status when its changes are the same (see sameChanges), otherwise
+ * sets it to pending.
  * Returns whether the diff changed.
  */
 function rediffKeepingReview(pr: PullRequest, repoPath: string): boolean {
   const previousDiff = getLatestDiff(pr.uuid) ?? '';
   rediffPR(pr, repoPath);
-  // Trailing whitespace is ignored: the web UI's diffs keep git's final
-  // newline and the CLI's don't, and either side may have taken the last one.
-  if ((getLatestDiff(pr.uuid) ?? '').trimEnd() === previousDiff.trimEnd()) return false;
+  if (sameChanges(previousDiff, getLatestDiff(pr.uuid) ?? '')) return false;
   updatePRStatus(pr.uuid, PullRequestStatus.Pending);
   return true;
 }
@@ -783,6 +784,7 @@ function update(prId: string, options: UpdateOptions): void {
 
   // Diffing comes first (it can still fail), so nothing is written until it
   // has succeeded.
+  const previousDiff = getLatestDiff(prId) ?? '';
   const { revision, orphaned } = rediffPR(
     { ...pr, base_ref: baseRef, head_ref: headRef },
     repoPath,
@@ -795,8 +797,10 @@ function update(prId: string, options: UpdateOptions): void {
     repo_path: newRepoPath,
   });
 
-  // Reset status to pending for re-review
-  updatePRStatus(prId, PullRequestStatus.Pending);
+  // Back to pending for re-review, unless an approval still covers the same
+  // changes.
+  const status = statusAfterUpdate(pr.status, previousDiff, getLatestDiff(prId) ?? '');
+  updatePRStatus(prId, status);
 
   let changes = '';
   if (title) changes += `Title: ${escape(title)}\n`;
@@ -811,7 +815,9 @@ function update(prId: string, options: UpdateOptions): void {
   panel(
     `[green]PR #${prId} updated to revision ${revision}[/green]\n\n` +
       changes +
-      'Status reset to [yellow]pending[/yellow] for re-review',
+      (status === PullRequestStatus.Approved
+        ? `Status kept at ${statusMarkup(status)}: the changes are the same`
+        : 'Status reset to [yellow]pending[/yellow] for re-review'),
     'PR Updated',
   );
 

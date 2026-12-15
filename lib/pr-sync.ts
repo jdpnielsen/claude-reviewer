@@ -2,6 +2,7 @@ import { relocateComments } from './comment-relocation';
 import { getLatestDiff, updatePRDiff, updatePRStatus, type PullRequest } from './database';
 import { PullRequestStatus } from './enum';
 import { getRefDiff, resolveRefSha } from './git';
+import { sameChanges } from './patch-hash';
 
 export interface RediffResult {
   revision: number;
@@ -27,17 +28,29 @@ export function rediffPR(pr: PullRequest): RediffResult {
   return { revision, headCommit, baseCommit };
 }
 
-// Re-diff `pr` and keep its review status only if the diff came out
-// unchanged - after its parent was closed as merged and it was rebased onto
-// the base branch, its own commits usually produce the same diff. Returns
-// whether it was reset to pending. Mirrors the CLI's `_rediff_keeping_review`.
+// The status a PR gets when it is updated from `beforeDiff` to `afterDiff`:
+// an approval stays when the changes are the same (a rebase or a reworded
+// commit message), and every other status goes back to pending for
+// re-review.
+export function statusAfterUpdate(
+  status: PullRequestStatus,
+  beforeDiff: string,
+  afterDiff: string,
+): PullRequestStatus {
+  return status === PullRequestStatus.Approved && sameChanges(beforeDiff, afterDiff)
+    ? PullRequestStatus.Approved
+    : PullRequestStatus.Pending;
+}
+
+// Re-diff `pr` and keep its review status only if its changes came out the
+// same - after its parent was closed as merged and it was rebased onto the
+// base branch, its own commits usually make the same changes. Returns whether
+// it was reset to pending. Mirrors the CLI's `rediffKeepingReview`.
 export function rediffKeepingReview(pr: PullRequest): boolean {
   const before = getLatestDiff(pr.uuid) ?? '';
   rediffPR(pr);
   const after = getLatestDiff(pr.uuid) ?? '';
-  // Trailing whitespace is ignored: these diffs keep git's final newline and
-  // the CLI's don't, and either side may have taken the last snapshot.
-  if (before.trimEnd() === after.trimEnd() || pr.status === PullRequestStatus.Pending) {
+  if (sameChanges(before, after) || pr.status === PullRequestStatus.Pending) {
     return false;
   }
   updatePRStatus(pr.uuid, PullRequestStatus.Pending);
