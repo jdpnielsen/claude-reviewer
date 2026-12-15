@@ -1,11 +1,16 @@
 import { Button } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import classes from './ToggleButton.module.css';
+
 interface ToggleButtonProps {
   active: boolean;
   onClick: () => void;
   icon: ReactNode;
   children: ReactNode;
+  // Every label the button switches between. It keeps the widest one's
+  // width, so the buttons beside it don't move when it is toggled.
+  labels?: string[];
   title?: string;
   ariaLabel?: string;
   // Drops the label to its icon on a narrow tab bar - see .toolbar-compact-2
@@ -25,11 +30,25 @@ export default function ToggleButton({
   onClick,
   icon,
   children,
+  labels,
   title,
   ariaLabel,
   compact = false,
   stopPropagation = false,
 }: ToggleButtonProps) {
+  const label = labels ? (
+    <span className={classes.labels}>
+      <span>{children}</span>
+      {labels.map((l) => (
+        <span key={l} aria-hidden className={classes.reserved}>
+          {l}
+        </span>
+      ))}
+    </span>
+  ) : (
+    children
+  );
+
   return (
     <Button
       size="xs"
@@ -46,7 +65,7 @@ export default function ToggleButton({
       aria-label={ariaLabel}
     >
       {icon}
-      {compact ? <span className="toolbar-label">{children}</span> : children}
+      {compact ? <span className="toolbar-label">{label}</span> : label}
     </Button>
   );
 }

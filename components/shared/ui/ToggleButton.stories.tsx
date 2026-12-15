@@ -35,7 +35,9 @@ export const Compact: Story = {
   },
 };
 
+// Keeps the width of "Mark reviewed" while showing "Reviewed".
 export const Interactive: Story = {
+  args: { labels: ['Mark reviewed', 'Reviewed'] },
   render: function Render(args) {
     const [active, setActive] = useState(false);
     return (
