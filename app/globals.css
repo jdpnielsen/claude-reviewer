@@ -210,111 +210,6 @@ textarea {
   min-width: 0;
 }
 
-.commit-selector {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.commit-nav-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.375rem;
-  border: 1px solid var(--gh-border);
-  border-radius: 6px;
-  background: var(--gh-surface);
-  color: var(--gh-fg);
-  cursor: pointer;
-}
-
-.commit-nav-btn:hover:not(:disabled) {
-  background: var(--gh-border);
-}
-
-.commit-nav-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.commit-selector-trigger {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--gh-border);
-  border-radius: 6px;
-  background: var(--gh-surface);
-  color: var(--gh-fg);
-  font-size: 0.8rem;
-  cursor: pointer;
-  min-width: 0;
-  max-width: 280px;
-}
-
-.commit-selector-trigger:hover {
-  background: var(--gh-border);
-}
-
-.commit-selector-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.commit-selector-panel {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  left: 0;
-  width: 360px;
-  max-width: calc(100vw - 2rem);
-  max-height: 320px;
-  overflow-y: auto;
-  background: var(--gh-canvas-subtle);
-  border: 1px solid var(--gh-border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
-  padding: 0.5rem;
-  z-index: 50;
-}
-
-.commit-message-panel {
-  border: 1px solid var(--gh-border);
-  border-radius: 8px;
-  margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
-  background: var(--gh-canvas);
-}
-
-.commit-message-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  /* The ReviewedToggle plus the sha/author line don't always fit a narrow
-     viewport - wrapping keeps the button reachable instead of pushing it
-     off the edge. */
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  color: var(--gh-fg-muted);
-  font-size: 0.8rem;
-  margin-bottom: 0.5rem;
-}
-
-.commit-message-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-/* .commit-sha right-aligns itself for the file/thread rows it's used in;
-   here it sits in a left-aligned group. */
-.commit-message-meta .commit-sha {
-  margin-left: 0;
-}
-
 /* UnstyledButton sets its own font size. */
 .copyable-text {
   display: inline-flex;
@@ -342,37 +237,6 @@ textarea {
   color: var(--gh-success-fg);
 }
 
-.commit-message-body {
-  font-family: monospace;
-  font-size: 0.85rem;
-  color: var(--gh-fg);
-  white-space: pre-wrap;
-  word-break: break-word;
-  margin: 0 0 0.5rem;
-}
-
-.commit-message-panel .new-comment-form {
-  margin: 0.5rem 0;
-}
-
-.commit-message-comment-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  border: 1px solid var(--gh-border);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--gh-fg-muted);
-  cursor: pointer;
-  font-size: 0.75rem;
-}
-
-.commit-message-comment-btn:hover {
-  background: var(--gh-surface);
-  color: var(--gh-fg);
-}
-
 .pr-layout {
   display: grid;
   grid-template-columns: 280px 1fr;
@@ -396,26 +260,6 @@ textarea {
   height: 100%;
   overflow-y: auto;
   background: var(--gh-canvas);
-}
-
-.sidebar-section {
-  background: var(--gh-canvas-subtle);
-  border: 1px solid var(--gh-border);
-  border-radius: 8px;
-  padding: 1rem;
-  margin-bottom: 1rem;
-}
-
-.sidebar-section h3 {
-  font-size: 0.875rem;
-  margin: 0 0 0.75rem;
-  color: var(--gh-fg-muted);
-}
-
-.file-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
 }
 
 .folder-item {
@@ -479,28 +323,6 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.file-stats {
-  font-family: monospace;
-  font-size: 0.75rem;
-}
-
-.additions {
-  color: var(--gh-success-fg);
-}
-
-.deletions {
-  color: var(--gh-danger-fg);
-  margin-left: 0.25rem;
-}
-
-.commit-sha {
-  font-family: monospace;
-  font-size: 0.75rem;
-  color: var(--gh-fg-muted);
-  margin-left: auto;
-  flex-shrink: 0;
 }
 
 .review-dropdown {
@@ -730,62 +552,6 @@ textarea {
   margin-bottom: 0.75rem;
 }
 
-.commit-specific-comment-row {
-  margin-bottom: 0.75rem;
-}
-
-.commit-specific-comment-row:last-child {
-  margin-bottom: 0;
-}
-
-.commit-specific-comment-row .thread-commit-badge {
-  padding-bottom: 0.4rem;
-  border-bottom: 1px solid var(--gh-border);
-}
-
-.commit-specific-comment-row .thread-commit-badge .comment-link {
-  margin-left: auto;
-}
-
-.commit-specific-comment-row .inline-comment-toggle {
-  width: 100%;
-  margin-left: 0;
-}
-
-.commit-specific-comment-row .inline-comment {
-  margin: 0;
-  margin-left: 0;
-  border-top: none;
-  border-radius: 6px;
-}
-
-/* A commit-specific comment whose anchor matched a line in this diff -
-   rendered right in the diff flow instead of the commit-specific-comments
-   fallback list, so it needs the same 60px gutter offset .inline-comment
-   normally provides for itself - reset here since it's nested inside this
-   wrapper instead. */
-.matched-commit-comment {
-  margin: 0.5rem 1rem;
-  margin-left: 60px;
-}
-
-.matched-commit-comment .thread-commit-badge {
-  padding-bottom: 0.4rem;
-}
-
-.matched-commit-comment .thread-commit-badge .comment-link {
-  margin-left: auto;
-}
-
-.matched-commit-comment .inline-comment-toggle {
-  width: 100%;
-  margin-left: 0;
-}
-
-.matched-commit-comment .inline-comment {
-  margin: 0;
-}
-
 .file-path {
   font-family: monospace;
   font-size: 0.875rem;
@@ -843,30 +609,6 @@ textarea {
   color: white;
 }
 
-/* Expand/Collapse All, in the tab bar */
-.file-view-controls {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.file-view-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem 0.5rem;
-  background: var(--gh-surface);
-  color: var(--gh-fg-muted);
-  font-size: 0.75rem;
-  border: 1px solid var(--gh-border);
-  border-radius: 4px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.file-view-btn.can-expand {
-  color: var(--gh-accent-fg);
-}
-
 /* The Files Changed tab bar stays on one line as it narrows by dropping
    button labels in stages - Expand/Collapse All first (.toolbar-compact-1),
    then Autosquash preview, Mark commit reviewed and the Approved badge
@@ -883,8 +625,8 @@ textarea {
     display: none;
   }
 
-  .file-view-btn.toolbar-compact-1 {
-    padding: 0.375rem;
+  button.toolbar-compact-1 {
+    padding-inline: 0.5rem;
   }
 }
 
@@ -896,24 +638,11 @@ textarea {
   button.toolbar-compact-2 {
     padding-inline: 0.5rem;
   }
-
-  .pr-tabbar .commit-selector-trigger {
-    max-width: 220px;
-  }
 }
 
 @container (max-width: 900px) {
   .pr-tabbar-left {
     flex-wrap: wrap;
-  }
-
-  .pr-tabbar .commit-selector-trigger {
-    max-width: 180px;
-  }
-
-  /* The dropdown's rows keep their sha - only the trigger drops it. */
-  .pr-tabbar .commit-selector-trigger .commit-sha {
-    display: none;
   }
 }
 
@@ -1395,44 +1124,6 @@ textarea {
 .comment-actions button.cancel {
   background: var(--gh-surface);
   color: var(--gh-fg-muted);
-}
-
-.commit-absorbed code {
-  padding: 0.1rem 0.3rem;
-  border-radius: 3px;
-  background: rgba(110, 118, 129, 0.2);
-  font-size: 0.75rem;
-}
-
-/* The count of commits a squashed commit folds in, in the commit selector. */
-.commit-absorbed-badge {
-  flex-shrink: 0;
-  padding: 0 0.375rem;
-  border-radius: 10px;
-  background: rgba(31, 111, 235, 0.2);
-  color: var(--gh-accent-fg-strong);
-  font-size: 0.7rem;
-}
-
-.commit-absorbed {
-  margin: 0 0 0.5rem;
-  color: var(--gh-fg-muted);
-  font-size: 0.8rem;
-}
-
-.commit-absorbed ul {
-  margin: 0.25rem 0 0;
-  padding-left: 1.25rem;
-}
-
-.commit-absorbed li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.commit-absorbed .commit-sha {
-  margin-left: 0;
 }
 
 @media (max-width: 900px) {

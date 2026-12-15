@@ -1,0 +1,50 @@
+/* A comment whose anchor matched no line, listed above the diff. */
+.unmatched {
+  margin-bottom: 0.75rem;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  & :global(.thread-commit-badge) {
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--gh-border);
+  }
+
+  & :global(.inline-comment) {
+    margin: 0;
+    border-top: none;
+    border-radius: 6px;
+  }
+}
+
+/* A comment whose anchor matched a line in this diff, rendered in the diff
+   flow. It needs the 60px gutter offset that .inline-comment gives itself,
+   so the thread inside resets its own margin. The font resets the diff's
+   monospace. */
+.matched {
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-sm);
+  margin: 0.5rem 1rem;
+  margin-left: 60px;
+
+  & :global(.thread-commit-badge) {
+    padding-bottom: 0.4rem;
+  }
+
+  & :global(.inline-comment) {
+    margin: 0;
+  }
+}
+
+.unmatched,
+.matched {
+  & :global(.thread-commit-badge .comment-link) {
+    margin-left: auto;
+  }
+
+  & :global(.inline-comment-toggle) {
+    width: 100%;
+    margin-left: 0;
+  }
+}

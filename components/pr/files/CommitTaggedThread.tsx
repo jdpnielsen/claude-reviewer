@@ -3,6 +3,7 @@
 import CollapsibleCommentThread from '../comments/CollapsibleCommentThread';
 import CommentLink from '../comments/CommentLink';
 import CommitBadge from '../comments/CommitBadge';
+import classes from './CommitTaggedThread.module.css';
 import type { Comment, CommentWithReplies, CommitInfo } from '@/app/prs/[id]/types';
 
 interface CommitTaggedThreadProps {
@@ -26,9 +27,7 @@ export default function CommitTaggedThread({
   placement,
 }: CommitTaggedThreadProps) {
   return (
-    <div
-      className={placement === 'matched' ? 'matched-commit-comment' : 'commit-specific-comment-row'}
-    >
+    <div className={placement === 'matched' ? classes.matched : classes.unmatched}>
       <CommitBadge commitSha={item.comment.commit_sha} commits={commits} block>
         <CommentLink prId={prId} comment={item.comment} onJumpToComment={onJumpToComment}>
           View in commit

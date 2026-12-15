@@ -1,3 +1,4 @@
+import { Box } from '@mantine/core';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
@@ -16,9 +17,9 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="pr-tabs" style={{ minHeight: 220, alignItems: 'flex-start' }}>
+      <Box mih={220}>
         <Story />
-      </div>
+      </Box>
     ),
   ],
   // Keeps selectedCommit in state so the prev/next buttons and the menu work.

@@ -101,7 +101,7 @@ describe('Diff Viewer E2E Tests', () => {
       }
 
       await prLink.click();
-      await page.waitForSelector('.file-list', { timeout: 10000 });
+      await page.waitForSelector('.pr-sidebar', { timeout: 10000 });
 
       // Check that file items are anchor links with href
       const fileLinks = await page.$$eval('.file-item', (elements) =>
@@ -159,7 +159,7 @@ describe('Diff Viewer E2E Tests', () => {
       }
 
       await prLink.click();
-      await page.waitForSelector('.file-list', { timeout: 10000 });
+      await page.waitForSelector('.pr-sidebar', { timeout: 10000 });
 
       // Get the second file link if available (to test scrolling)
       const fileLinks = await page.$$('.file-item');
