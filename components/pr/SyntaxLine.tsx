@@ -1,6 +1,6 @@
 import { Highlight } from 'prism-react-renderer';
 
-import { githubDarkTheme } from '@/app/prs/[id]/utils';
+import { githubDarkTheme } from '@/lib/syntax';
 
 // Component to render a syntax-highlighted line
 export default function SyntaxLine({ code, language }: { code: string; language: string }) {

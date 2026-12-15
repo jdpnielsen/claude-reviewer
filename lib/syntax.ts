@@ -1,4 +1,4 @@
-// Language detection for syntax highlighting
+// Map file extensions to Prism language identifiers
 export const getLanguage = (filePath: string): string => {
   const ext = filePath.split('.').pop()?.toLowerCase() || '';
   const langMap: Record<string, string> = {
@@ -31,27 +31,34 @@ export const getLanguage = (filePath: string): string => {
     sh: 'bash',
     bash: 'bash',
     zsh: 'bash',
+    toml: 'toml',
+    dockerfile: 'docker',
   };
-  return langMap[ext] || 'text';
+  return langMap[ext] || 'plaintext';
 };
 
-// GitHub-like dark theme
+// GitHub-like dark theme for syntax highlighting
 export const githubDarkTheme = {
   plain: {
     color: '#e6edf3',
-    backgroundColor: '#0d1117',
+    backgroundColor: 'transparent',
   },
   styles: [
     { types: ['comment', 'prolog', 'doctype', 'cdata'], style: { color: '#8b949e' } },
-    { types: ['punctuation'], style: { color: '#c9d1d9' } },
+    { types: ['punctuation'], style: { color: '#e6edf3' } },
+    { types: ['namespace'], style: { opacity: 0.7 } },
     {
-      types: ['property', 'tag', 'boolean', 'number', 'constant', 'symbol'],
+      types: ['property', 'tag', 'boolean', 'number', 'constant', 'symbol', 'deleted'],
       style: { color: '#79c0ff' },
     },
-    { types: ['selector', 'attr-name', 'string', 'char', 'builtin'], style: { color: '#a5d6ff' } },
-    { types: ['operator', 'entity', 'url'], style: { color: '#c9d1d9' } },
+    {
+      types: ['selector', 'attr-name', 'char', 'builtin', 'inserted'],
+      style: { color: '#a5d6ff' },
+    },
+    { types: ['operator', 'entity', 'url'], style: { color: '#e6edf3' } },
     { types: ['atrule', 'attr-value', 'keyword'], style: { color: '#ff7b72' } },
     { types: ['function', 'class-name'], style: { color: '#d2a8ff' } },
     { types: ['regex', 'important', 'variable'], style: { color: '#ffa657' } },
+    { types: ['string'], style: { color: '#a5d6ff' } },
   ],
 };

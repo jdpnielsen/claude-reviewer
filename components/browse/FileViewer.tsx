@@ -1,16 +1,16 @@
 'use client';
 
 import { AlertCircle, CheckCircle, File, MessageSquare, Send } from 'lucide-react';
-import { Highlight, themes } from 'prism-react-renderer';
+import { Highlight } from 'prism-react-renderer';
 
 import type { Conversation, ConversationMessage } from '@/app/browse/types';
-import { getLanguage, githubDarkTheme } from '@/app/browse/utils';
 import CommentComposer from '@/components/CommentComposer';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import LoadingState from '@/components/ui/LoadingState';
 import Spinner from '@/components/ui/Spinner';
 import { AuthorKind, ConversationStatus } from '@/lib/enum';
+import { getLanguage, githubDarkTheme } from '@/lib/syntax';
 
 interface FileViewerProps {
   selectedFile: string | null;
@@ -70,7 +70,7 @@ export default function FileViewer({
           </div>
           <div className="file-content">
             <Highlight
-              theme={githubDarkTheme as typeof themes.dracula}
+              theme={githubDarkTheme}
               code={fileContent.join('\n')}
               language={getLanguage(selectedFile)}
             >
