@@ -37,12 +37,21 @@ export interface CommentDraft {
   reset: () => void;
 }
 
-export function useCommentDraft(): CommentDraft {
-  const [commentingAt, setCommentingAt] = useState<CommentingAt | null>(null);
-  const [commentingOnCommitMessage, setCommentingOnCommitMessage] = useState(false);
+// The state a draft starts in; the PR page starts with every box closed.
+export type InitialCommentDraft = Partial<
+  Pick<CommentDraft, 'commentingAt' | 'commentingOnCommitMessage' | 'newComment'>
+>;
+
+export function useCommentDraft(initial: InitialCommentDraft = {}): CommentDraft {
+  const [commentingAt, setCommentingAt] = useState<CommentingAt | null>(
+    initial.commentingAt ?? null,
+  );
+  const [commentingOnCommitMessage, setCommentingOnCommitMessage] = useState(
+    initial.commentingOnCommitMessage ?? false,
+  );
   const [lastClickedLine, setLastClickedLine] = useState<LastClickedLine | null>(null);
   const [isSelectingComment, setIsSelectingComment] = useState(false);
-  const [newComment, setNewComment] = useState('');
+  const [newComment, setNewComment] = useState(initial.newComment ?? '');
   const [resolutionMode, setResolutionMode] = useState<CommentResolutionMode>(
     CommentResolutionMode.Fix,
   );
