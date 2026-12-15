@@ -3,8 +3,8 @@
 import { Send } from 'lucide-react';
 
 import type { ConversationMessage } from '@/app/browse/types';
-import CommentComposer from '@/components/CommentComposer';
-import Spinner from '@/components/ui/Spinner';
+import CommentComposer from '@/components/shared/CommentComposer';
+import Spinner from '@/components/shared/ui/Spinner';
 import { AuthorKind } from '@/lib/enum';
 import { formatDateTime } from '@/lib/format';
 

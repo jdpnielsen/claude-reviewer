@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import {
   CommentThreadContext,
   type CommentThreadActions,
-} from '../../components/pr/CommentThreadContext';
+} from '../../components/pr/comments/CommentThreadContext';
 
 // Thread actions that do nothing, for rendering a thread outside the PR page.
 export const noopThreadActions: CommentThreadActions = {

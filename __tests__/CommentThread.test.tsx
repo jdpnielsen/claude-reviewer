@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
 import type { Comment, CommentReply } from '../app/prs/[id]/types';
-import CommentThread from '../components/pr/CommentThread';
-import type { CommentThreadActions } from '../components/pr/CommentThreadContext';
+import CommentThread from '../components/pr/comments/CommentThread';
+import type { CommentThreadActions } from '../components/pr/comments/CommentThreadContext';
 import { AuthorKind, CommentResolutionMode, CommentTargetType, LineType } from '../lib/enum';
 import { WithThreadActions } from './helpers/thread-actions';
 

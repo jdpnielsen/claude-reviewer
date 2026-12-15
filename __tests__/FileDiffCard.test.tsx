@@ -13,7 +13,7 @@ import type { CommentDraft } from '../app/prs/[id]/hooks/useCommentDraft';
 import type { ContextLines } from '../app/prs/[id]/hooks/useContextLines';
 import type { CommitInfo, FileInfo } from '../app/prs/[id]/types';
 import { contextCacheKey } from '../app/prs/[id]/utils';
-import FileDiffCard from '../components/pr/FileDiffCard';
+import FileDiffCard from '../components/pr/files/FileDiffCard';
 import { ChangeType, CommentResolutionMode } from '../lib/enum';
 import { WithThreadActions } from './helpers/thread-actions';
 

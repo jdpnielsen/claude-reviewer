@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { useState } from 'react';
 
-import { ConfirmProvider, useConfirm } from '@/components/ConfirmDialog';
+import { ConfirmProvider, useConfirm } from '@/components/shared/ui/ConfirmDialog';
 
 function TestHarness() {
   const confirm = useConfirm();

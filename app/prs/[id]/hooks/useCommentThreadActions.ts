@@ -12,8 +12,8 @@ import {
 } from '@/app/prs/[id]/queries';
 import type { Comment, CommitInfo, EditingComment } from '@/app/prs/[id]/types';
 import { buildContextUrl, commitFullMessage } from '@/app/prs/[id]/utils';
-import { useConfirm } from '@/components/ConfirmDialog';
-import type { CommentThreadActions } from '@/components/pr/CommentThreadContext';
+import type { CommentThreadActions } from '@/components/pr/comments/CommentThreadContext';
+import { useConfirm } from '@/components/shared/ui/ConfirmDialog';
 import { apiClient } from '@/lib/api-client';
 import { CommentTargetType } from '@/lib/enum';
 import { useAuthorsQuery } from '@/lib/queries/authors';

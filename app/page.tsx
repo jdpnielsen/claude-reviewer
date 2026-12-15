@@ -6,7 +6,7 @@ import { useState } from 'react';
 import PRCard from '@/components/pr-list/PRCard';
 import PRListEmpty from '@/components/pr-list/PRListEmpty';
 import PRStatusFilter from '@/components/pr-list/PRStatusFilter';
-import LoadingState from '@/components/ui/LoadingState';
+import LoadingState from '@/components/shared/ui/LoadingState';
 import { usePRsQuery } from '@/lib/queries/prs';
 import { groupStacks } from '@/lib/stack-grouping';
 

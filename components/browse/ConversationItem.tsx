@@ -14,8 +14,8 @@ import Link from 'next/link';
 
 import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import ConversationThread from '@/components/browse/ConversationThread';
-import DisclosureRow from '@/components/ui/DisclosureRow';
-import Spinner from '@/components/ui/Spinner';
+import DisclosureRow from '@/components/shared/ui/DisclosureRow';
+import Spinner from '@/components/shared/ui/Spinner';
 import { ConversationStatus } from '@/lib/enum';
 import { formatDateTime } from '@/lib/format';
 

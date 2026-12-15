@@ -2,9 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Comment, CommentWithReplies } from '../app/prs/[id]/types';
-import CollapsibleCommentThread from '../components/pr/CollapsibleCommentThread';
-import CommentLink from '../components/pr/CommentLink';
-import { TargetedCommentContext } from '../components/pr/TargetedCommentContext';
+import CollapsibleCommentThread from '../components/pr/comments/CollapsibleCommentThread';
+import CommentLink from '../components/pr/comments/CommentLink';
+import { TargetedCommentContext } from '../components/pr/comments/TargetedCommentContext';
 import { AuthorKind, CommentResolutionMode, CommentTargetType, LineType } from '../lib/enum';
 import { WithThreadActions } from './helpers/thread-actions';
 

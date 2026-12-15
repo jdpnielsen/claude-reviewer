@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import AddAuthorForm from '@/components/settings/AddAuthorForm';
 import AuthorRow from '@/components/settings/AuthorRow';
-import LoadingState from '@/components/ui/LoadingState';
+import LoadingState from '@/components/shared/ui/LoadingState';
 import { useAuthorsQuery } from '@/lib/queries/authors';
 
 export default function SettingsPage() {

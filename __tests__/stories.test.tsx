@@ -11,6 +11,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import preview from '../.storybook/preview';
+import { sections } from '../.storybook/sections';
 
 setProjectAnnotations(preview);
 
@@ -48,11 +49,10 @@ describe.each(Object.entries(storyModules))('%s', (_file, module) => {
 // Files under components/ that render nothing of their own: contexts and
 // helpers.
 const NOT_COMPONENTS = new Set([
-  'components/pr/CommentThreadContext.tsx',
-  'components/pr/TargetedCommentContext.ts',
-  'components/pr/firstLineOf.ts',
-  'components/QueryProvider.tsx',
-  // Not imported anywhere.
+  'components/pr/comments/CommentThreadContext.tsx',
+  'components/pr/comments/TargetedCommentContext.ts',
+  'components/pr/comments/firstLineOf.ts',
+  'components/app-shell/QueryProvider.tsx',
 ]);
 
 function listComponentFiles(dir: string): string[] {
@@ -73,5 +73,23 @@ describe('story coverage', () => {
 
   it.each(components)('%s has a story file', (file) => {
     expect(storyFiles).toContain(file.replace(/\.tsx?$/, '.stories.tsx'));
+  });
+});
+
+// .storybook/sections.ts lists each folder that Storybook loads stories from, so a
+// story in a folder missing from that list is not shown.
+describe('storybook folders', () => {
+  const root = path.resolve(__dirname, '..');
+  const configured = new Set(sections.map(([directory]) => `components/${directory}`));
+  const folders = [
+    ...new Set(
+      Object.keys(storyModules).map((p) =>
+        path.dirname(path.relative(root, path.resolve(__dirname, p))),
+      ),
+    ),
+  ];
+
+  it.each(folders)('%s is listed in .storybook/sections.ts', (folder) => {
+    expect(configured).toContain(folder);
   });
 });

@@ -1,6 +1,6 @@
 import { GitPullRequest } from 'lucide-react';
 
-import EmptyState from '@/components/ui/EmptyState';
+import EmptyState from '@/components/shared/ui/EmptyState';
 
 // Shown in place of the PR list when there are no PRs.
 export default function PRListEmpty() {

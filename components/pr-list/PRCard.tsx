@@ -1,8 +1,8 @@
 import { GitCommit, GitPullRequest, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 
-import PRStatusBadge from '@/components/PRStatusBadge';
-import StackRail from '@/components/StackRail';
+import PRStatusBadge from '@/components/shared/PRStatusBadge';
+import StackRail from '@/components/shared/StackRail';
 import { formatRelativeDate } from '@/lib/format';
 import type { PullRequest } from '@/lib/queries/prs';
 import type { TreeGuides } from '@/lib/stack-grouping';
