@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle, ChevronDown, ChevronRight, MessageSquare, XCircle } from 'lucide-react';
+import { CheckCircle, MessageSquare, XCircle } from 'lucide-react';
 
 import AuthorBadge from './AuthorBadge';
 import CommentLink from './CommentLink';
@@ -9,6 +9,7 @@ import CommitBadge from './CommitBadge';
 import { firstLineOf } from './firstLineOf';
 import ResolutionModeBadge from './ResolutionModeBadge';
 import type { Comment, CommentWithReplies, CommitInfo } from '@/app/prs/[id]/types';
+import DisclosureRow from '@/components/ui/DisclosureRow';
 import { CommentTargetType, ReviewAction } from '@/lib/enum';
 
 interface ThreadRowProps {
@@ -46,19 +47,7 @@ export default function ThreadRow({
 
   return (
     <div className={`thread-row ${comment.resolved ? 'resolved' : ''}`}>
-      <div
-        className="thread-location"
-        role="button"
-        tabIndex={0}
-        onClick={onToggle}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onToggle();
-          }
-        }}
-      >
-        {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+      <DisclosureRow className="thread-location" expanded={isExpanded} onToggle={onToggle}>
         {isCommitMessage ? (
           <span className="thread-file">Commit message</span>
         ) : isReviewSummary ? (
@@ -94,7 +83,7 @@ export default function ThreadRow({
             {isCommitMessage ? 'View commit' : 'View in Files'}
           </CommentLink>
         )}
-      </div>
+      </DisclosureRow>
 
       {isExpanded ? (
         <CommentThread item={item} />

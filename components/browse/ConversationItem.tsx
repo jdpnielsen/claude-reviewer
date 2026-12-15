@@ -3,8 +3,6 @@
 import {
   Bot,
   CheckCircle,
-  ChevronDown,
-  ChevronRight,
   Clock,
   AlertCircle,
   File,
@@ -16,6 +14,7 @@ import Link from 'next/link';
 
 import type { Conversation, ConversationMessage } from '@/app/browse/conversations/types';
 import CommentComposer from '@/components/CommentComposer';
+import DisclosureRow from '@/components/ui/DisclosureRow';
 import Spinner from '@/components/ui/Spinner';
 import { AuthorKind, ConversationStatus } from '@/lib/enum';
 import { formatDateTime } from '@/lib/format';
@@ -63,20 +62,8 @@ export default function ConversationItem({
 }: ConversationItemProps) {
   return (
     <div className={`conversation-item ${conv.status} ${isExpanded ? 'expanded' : ''}`}>
-      <div
-        className="conversation-summary"
-        role="button"
-        tabIndex={0}
-        onClick={onToggle}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onToggle();
-          }
-        }}
-      >
+      <DisclosureRow className="conversation-summary" expanded={isExpanded} onToggle={onToggle}>
         <div className="summary-left">
-          {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           {getStatusIcon(conv)}
           <span className="line-number">Line {conv.current_line_number || conv.line_number}</span>
           {conv.current_line_number && conv.current_line_number !== conv.line_number && (
@@ -90,7 +77,7 @@ export default function ConversationItem({
           </span>
           <span className="date">{formatDateTime(conv.created_at)}</span>
         </div>
-      </div>
+      </DisclosureRow>
 
       {conv.latest_message && !isExpanded && (
         <div className="conversation-preview">
