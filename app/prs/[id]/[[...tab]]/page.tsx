@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Group, Loader } from '@mantine/core';
+import { Alert } from '@mantine/core';
 import { AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -10,6 +10,7 @@ import { useState, useEffect, useRef, use } from 'react';
 import { useCommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
 import { useCommentThreadActions } from '@/app/prs/[id]/hooks/useCommentThreadActions';
 import { useContextLines } from '@/app/prs/[id]/hooks/useContextLines';
+import { useFetchProgress } from '@/app/prs/[id]/hooks/useFetchProgress';
 import { useFileExpansion } from '@/app/prs/[id]/hooks/useFileExpansion';
 import { useHeightVariable } from '@/app/prs/[id]/hooks/useHeightVariable';
 import {
@@ -92,6 +93,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   // Deliberately a separate, always-polled query - see queries.ts for why.
   const commentsQuery = usePRCommentsPollQuery(id);
   usePrefetchAdjacentPRs(prQuery.data?.adjacentPRs);
+  useFetchProgress(prQuery.isFetching);
 
   const addCommentMutation = useAddCommentMutation(id);
   const submitReviewMutation = useSubmitReviewMutation(id);
@@ -711,20 +713,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
               {activeTab === 'files' ? (
                 <>
                   {autosquash && <AutosquashNotice view={autosquash} />}
-                  {prQuery.isFetching && (
-                    <Group
-                      gap="xs"
-                      px="md"
-                      py="sm"
-                      c="dimmed"
-                      fz="sm"
-                      bg="var(--gh-canvas-subtle)"
-                      style={{ borderBottom: '1px solid var(--gh-border)' }}
-                    >
-                      <Loader size={14} />
-                      Loading commit diff...
-                    </Group>
-                  )}
                   {displayedCommitSha && displayedCommit && (
                     <CommitMessagePanel
                       commit={displayedCommit}
