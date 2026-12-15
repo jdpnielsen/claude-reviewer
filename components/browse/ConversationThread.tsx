@@ -1,8 +1,9 @@
 'use client';
 
-import { Loader } from '@mantine/core';
+import { Group, Loader, Paper, Stack, Text } from '@mantine/core';
 import { Send } from 'lucide-react';
 
+import classes from './ConversationThread.module.css';
 import type { ConversationMessage } from '@/app/browse/types';
 import CommentComposer from '@/components/shared/CommentComposer';
 import { AuthorKind } from '@/lib/enum';
@@ -29,22 +30,31 @@ export default function ConversationThread({
   reply,
 }: ConversationThreadProps) {
   return (
-    <div className="conversation-thread">
+    <Stack gap="xs" fz="sm">
       {messages?.map((msg) => (
-        <div
+        <Paper
           key={msg.uuid}
-          className={`message ${msg.author_kind === AuthorKind.Agent ? 'message-claude' : 'message-user'}`}
+          withBorder
+          px="sm"
+          py="xs"
+          bg={msg.author_kind === AuthorKind.Agent ? 'var(--gh-surface)' : 'var(--gh-canvas)'}
         >
-          <span className="message-author">{msg.author}</span>
-          <span className="message-content">{msg.content}</span>
-          <span className="message-time">{formatDateTime(msg.created_at)}</span>
-        </div>
+          <Text span inherit fw={600} mr="xs">
+            {msg.author}
+          </Text>
+          <Text span inherit className={classes.content}>
+            {msg.content}
+          </Text>
+          <Text fz="xs" c="dimmed" mt={4}>
+            {formatDateTime(msg.created_at)}
+          </Text>
+        </Paper>
       ))}
       {claudeResponding && (
-        <div className="claude-thinking">
+        <Group className={classes.thinking} gap="xs" p="sm">
           <Loader size={14} />
-          <span>Claude is thinking...</span>
-        </div>
+          Claude is thinking...
+        </Group>
       )}
       {reply && (
         <CommentComposer
@@ -63,6 +73,6 @@ export default function ConversationThread({
           disabled={claudeResponding}
         />
       )}
-    </div>
+    </Stack>
   );
 }

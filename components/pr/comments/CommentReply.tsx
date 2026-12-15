@@ -2,13 +2,13 @@
 
 import { Anchor, Box, Button, Group, Text } from '@mantine/core';
 
-import { ACTION_PROPS, DELETE_PROPS } from './actionProps';
 import CommentBody from './CommentBody';
 import CommentEditForm from './CommentEditForm';
 import classes from './CommentReply.module.css';
 import { useCommentThreadContext } from './CommentThreadContext';
 import EditedMark from './EditedMark';
 import type { Comment, CommentReply as Reply } from '@/app/prs/[id]/types';
+import { ACTION_PROPS, DELETE_PROPS } from '@/components/shared/ui/actionProps';
 import CopyableText from '@/components/shared/ui/CopyableText';
 import { AuthorKind } from '@/lib/enum';
 

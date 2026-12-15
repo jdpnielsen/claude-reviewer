@@ -1,0 +1,46 @@
+/* A conversation in its file's card, ruled off from the one above. */
+.item {
+  background: var(--gh-canvas);
+
+  & + & {
+    border-top: 1px solid var(--gh-surface);
+  }
+
+  &[data-status='orphaned'] {
+    background: color-mix(in srgb, var(--gh-attention-fg) 5%, var(--gh-canvas));
+  }
+
+  &[data-status='resolved'] {
+    opacity: 0.6;
+  }
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gh-canvas-subtle);
+  }
+}
+
+/* The preview and the messages line up with the text after the chevron and
+   status icon. */
+.preview {
+  padding: 0.5rem 1rem 0.75rem 2.75rem;
+}
+
+.messages {
+  padding: 0.75rem 1rem 1rem 2.75rem;
+  border-top: 1px solid var(--gh-surface);
+  background: var(--gh-canvas-subtle);
+}
+
+.actions {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--gh-border);
+}

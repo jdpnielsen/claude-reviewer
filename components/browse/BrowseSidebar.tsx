@@ -1,5 +1,6 @@
 'use client';
 
+import { Badge, Button, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { MessageSquare } from 'lucide-react';
 
 import type { TreeNode } from '@/app/browse/types';
@@ -39,15 +40,20 @@ export default function BrowseSidebar({
 }: BrowseSidebarProps) {
   return (
     <aside className="browse-sidebar">
-      <div className="sidebar-section">
-        <div className="sidebar-header">
-          <h3>Files</h3>
-          <button className="change-repo-btn" onClick={onChangeRepo}>
+      <Paper withBorder radius="md" p="md" bg="var(--gh-canvas-subtle)">
+        <Group justify="space-between" mb="xs">
+          <Title order={3} fz="sm" c="dimmed">
+            Files
+          </Title>
+          <Button size="compact-xs" variant="default" c="dimmed" onClick={onChangeRepo}>
             Change
-          </button>
-        </div>
-        <div className="repo-path-display">{repoPath.split('/').pop()}</div>
-        <div className="file-list">
+          </Button>
+        </Group>
+        <Text fz="sm" c="var(--gh-accent-fg)">
+          {repoPath.split('/').pop()}
+        </Text>
+        <Divider my="sm" />
+        <Stack gap={0}>
           {tree && (
             <FileTree
               entries={[toFileTreeEntry(tree)]}
@@ -57,16 +63,22 @@ export default function BrowseSidebar({
               onSelectFile={({ path }) => onSelectFile(path)}
               renderFileMeta={(node) =>
                 (node.conversationCount ?? 0) > 0 && (
-                  <span className="conversation-badge">
-                    <MessageSquare size={10} />
+                  <Badge
+                    size="xs"
+                    color="green"
+                    radius="xl"
+                    ml="auto"
+                    leftSection={<MessageSquare size={10} />}
+                    aria-label={`${node.conversationCount} conversations`}
+                  >
                     {node.conversationCount}
-                  </span>
+                  </Badge>
                 )
               }
             />
           )}
-        </div>
-      </div>
+        </Stack>
+      </Paper>
     </aside>
   );
 }

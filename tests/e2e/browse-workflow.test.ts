@@ -31,6 +31,8 @@ import {
 } from '../../lib/database';
 import { AuthorKind, ConversationStatus } from '../../lib/enum';
 
+const REPO_INPUT = 'input[placeholder="/path/to/your/repo"]';
+
 function git(args: string[], cwd: string): string {
   return execFileSync('git', args, { cwd, encoding: 'utf-8' }).trim();
 }
@@ -105,10 +107,11 @@ describe('Browse Workflow E2E Tests', () => {
     }
   });
 
-  // Scoped to .repo-input-form specifically - the header nav also has a
-  // "Browse" link, and a bare `text=Browse` click matches that instead of
-  // the actual submit button, silently no-oping instead of submitting the
-  // repo path.
+  // Scoped to the button role - the header nav also has a "Browse" link,
+  // and a bare `text=Browse` click matches that instead of the actual
+  // submit button, silently no-oping instead of submitting the repo path.
+  // /browse labels the button "Browse", /browse/conversations "View
+  // Conversations".
   //
   // The single retry below is a safety net, not the primary fix. The real
   // bug (confirmed via a targeted repro: 5/180 failures with
@@ -123,10 +126,10 @@ describe('Browse Workflow E2E Tests', () => {
   // possibility that CI is slower/weirder than what was reproduced locally.
   async function enterRepoPath() {
     for (let attempt = 0; attempt < 2; attempt++) {
-      await page.fill('input[placeholder="/path/to/your/repo"]', testRepoDir);
-      await page.click('.repo-input-form button');
+      await page.fill(REPO_INPUT, testRepoDir);
+      await page.getByRole('button', { name: /^(Browse|View Conversations)$/ }).click();
       try {
-        await page.waitForSelector('.repo-input-form', { state: 'detached', timeout: 3000 });
+        await page.waitForSelector(REPO_INPUT, { state: 'detached', timeout: 3000 });
         return;
       } catch {
         // Still on the picker screen - the submit didn't register, retry.
@@ -185,14 +188,14 @@ describe('Browse Workflow E2E Tests', () => {
   async function clickConversationSummaryForLine(lineNumber: number) {
     await page.waitForFunction(
       (line) =>
-        Array.from(document.querySelectorAll('.conversation-summary')).some((el) =>
+        Array.from(document.querySelectorAll('[role="button"][aria-expanded]')).some((el) =>
           el.textContent?.includes(`Line ${line}`),
         ),
       lineNumber,
       { timeout: 20000 },
     );
     await page.evaluate((line) => {
-      const el = Array.from(document.querySelectorAll('.conversation-summary')).find((s) =>
+      const el = Array.from(document.querySelectorAll('[role="button"][aria-expanded]')).find((s) =>
         s.textContent?.includes(`Line ${line}`),
       ) as HTMLElement | undefined;
       el?.click();
@@ -207,8 +210,8 @@ describe('Browse Workflow E2E Tests', () => {
     // 2s-polled conversations list can re-render at an unlucky moment and
     // silently swallow a manually dispatched click.
     await page
-      .locator('.filter-tab', { hasText: new RegExp(`^${label}`) })
-      .first()
+      .getByRole('radiogroup', { name: 'Filter conversations' })
+      .locator('label', { hasText: new RegExp(`^${label}`) })
       .click();
   }
 
@@ -285,7 +288,7 @@ describe('Browse Workflow E2E Tests', () => {
       await waitForText(page, () => document.body.textContent?.includes('hello') ?? false, 20000);
 
       // Line 3 ("export { hello, foo };") has no existing conversation.
-      await page.click('.code-line >> nth=2');
+      await page.locator('pre [role="button"]').nth(2).click();
       await page.waitForSelector('.new-comment-form', { timeout: 5000 });
       const textarea = await page.$('.new-comment-form textarea');
       expect(textarea).not.toBeNull();
@@ -319,7 +322,10 @@ describe('Browse Workflow E2E Tests', () => {
           resp.request().method() === 'PATCH' && resp.url().includes('/browse/conversations'),
         { timeout: 20000 },
       );
-      await page.click('.inline-comment >> text=Resolve');
+      await page
+        .getByRole('region', { name: /^Conversation on line/ })
+        .getByRole('button', { name: 'Resolve' })
+        .click();
       await resolveRequestPromise;
 
       await waitForText(
@@ -449,7 +455,7 @@ describe('Browse Workflow E2E Tests', () => {
 
       // The resolved conversation from beforeAll is the one being deleted
       // here - expand it, then delete it.
-      const summaries = await page.$$('.conversation-summary');
+      const summaries = await page.$$('[role="button"][aria-expanded]');
       let resolvedSummary = null;
       for (const summary of summaries) {
         const text = await summary.textContent();
@@ -460,14 +466,15 @@ describe('Browse Workflow E2E Tests', () => {
       }
       expect(resolvedSummary).not.toBeNull();
       await resolvedSummary!.click();
-      await page.waitForSelector('.delete-btn', { timeout: 5000 });
+      const deleteButton = page.getByRole('button', { name: 'Delete' });
+      await deleteButton.waitFor({ timeout: 5000 });
 
       const deleteRequestPromise = page.waitForResponse(
         (resp) =>
           resp.request().method() === 'DELETE' && resp.url().includes('/browse/conversations'),
         { timeout: 20000 },
       );
-      await page.click('.delete-btn');
+      await deleteButton.click();
       await page.getByRole('dialog').waitFor({ timeout: 5000 });
       await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
       await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5000 });
