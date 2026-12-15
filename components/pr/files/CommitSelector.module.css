@@ -1,12 +1,23 @@
-/* The trigger narrows with the tab bar, a container (see .pr-tabbar in
+/* A fixed width, so the next button doesn't move as the commit's message
+   changes. It narrows with the tab bar, a container (see .pr-tabbar in
    globals.css). */
 .trigger {
-  max-width: 280px;
+  width: 280px;
+}
+
+/* The icon and message sit on the left and the sha and chevron on the
+   right, rather than centred in the fixed width. */
+.inner {
+  justify-content: flex-start;
 }
 
 .inner,
 .label {
   min-width: 0;
+}
+
+.label {
+  flex: 1;
 }
 
 .itemLabel {
@@ -19,13 +30,13 @@
 
 @container (max-width: 1255px) {
   .trigger {
-    max-width: 220px;
+    width: 220px;
   }
 }
 
 @container (max-width: 900px) {
   .trigger {
-    max-width: 180px;
+    width: 180px;
   }
 
   /* The menu's rows keep their sha; only the trigger drops it. */

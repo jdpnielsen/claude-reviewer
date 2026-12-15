@@ -30,11 +30,7 @@ export default function PRTabs({
       <NavTab href={filesHref} active={activeTab === 'files'} count={filesCount}>
         Files changed
       </NavTab>
-      <NavTab
-        href={conversationHref}
-        active={activeTab === 'conversation'}
-        count={unresolvedCount > 0 ? unresolvedCount : undefined}
-      >
+      <NavTab href={conversationHref} active={activeTab === 'conversation'} count={unresolvedCount}>
         Conversation
       </NavTab>
       {stackTab && (

@@ -84,23 +84,25 @@ export default function CommitSelector({
   const goPrev = () => canGoPrev && selectCommit(commits[selectedIndex - 1].sha);
   const goNext = () => canGoNext && selectCommit(commits[selectedIndex + 1].sha);
 
+  // The buttons stay in place in the "All commits" view, disabled, and the
+  // trigger has a fixed width (see CommitSelector.module.css), so nothing
+  // in the tab bar moves while stepping through commits and PRs.
   return (
     <Group gap={4} wrap="nowrap" miw={0}>
-      {current &&
-        (!canGoPrev && previousPR ? (
-          <StackLinkButton link={previousPR} direction="previous" />
-        ) : (
-          <ActionIcon
-            variant="default"
-            size="input-xs"
-            onClick={goPrev}
-            disabled={!canGoPrev}
-            title="Previous commit"
-            aria-label="Previous commit"
-          >
-            <ChevronLeft size={14} />
-          </ActionIcon>
-        ))}
+      {current && !canGoPrev && previousPR ? (
+        <StackLinkButton link={previousPR} direction="previous" />
+      ) : (
+        <ActionIcon
+          variant="default"
+          size="input-xs"
+          onClick={goPrev}
+          disabled={!canGoPrev}
+          title="Previous commit"
+          aria-label="Previous commit"
+        >
+          <ChevronLeft size={14} />
+        </ActionIcon>
+      )}
 
       <Menu
         position="bottom-start"
@@ -122,7 +124,7 @@ export default function CommitSelector({
             rightSection={<ChevronDown size={14} />}
           >
             {current ? (
-              <Group gap="xs" wrap="nowrap" miw={0}>
+              <Group gap="xs" wrap="nowrap" miw={0} w="100%" justify="space-between">
                 <Text span inherit truncate>
                   {current.message}
                 </Text>
@@ -181,21 +183,20 @@ export default function CommitSelector({
         </Menu.Dropdown>
       </Menu>
 
-      {current &&
-        (!canGoNext && nextPR ? (
-          <StackLinkButton link={nextPR} direction="next" />
-        ) : (
-          <ActionIcon
-            variant="default"
-            size="input-xs"
-            onClick={goNext}
-            disabled={!canGoNext}
-            title="Next commit"
-            aria-label="Next commit"
-          >
-            <ChevronRight size={14} />
-          </ActionIcon>
-        ))}
+      {current && !canGoNext && nextPR ? (
+        <StackLinkButton link={nextPR} direction="next" />
+      ) : (
+        <ActionIcon
+          variant="default"
+          size="input-xs"
+          onClick={goNext}
+          disabled={!canGoNext}
+          title="Next commit"
+          aria-label="Next commit"
+        >
+          <ChevronRight size={14} />
+        </ActionIcon>
+      )}
     </Group>
   );
 }

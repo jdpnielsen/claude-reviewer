@@ -1,0 +1,13 @@
+/* The labels share one grid cell: the hidden ones only give the cell the
+   widest label's width. */
+.labels {
+  display: inline-grid;
+}
+
+.labels > * {
+  grid-area: 1 / 1;
+}
+
+.reserved {
+  visibility: hidden;
+}

@@ -43,6 +43,7 @@ export default function ReviewedToggle({
       onClick={onToggle}
       stopPropagation
       icon={<Check size={14} />}
+      labels={[text.mark, text.reviewed]}
       title={
         isReviewed
           ? via

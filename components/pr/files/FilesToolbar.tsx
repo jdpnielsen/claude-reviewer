@@ -79,6 +79,7 @@ export default function FilesToolbar({
           }
           ariaLabel={commitReviewed.reviewed ? 'Commit reviewed' : 'Mark commit reviewed'}
           icon={<CheckCheck size={14} />}
+          labels={['Mark commit reviewed', 'Commit reviewed']}
         >
           {commitReviewed.reviewed ? 'Commit reviewed' : 'Mark commit reviewed'}
         </ToggleButton>

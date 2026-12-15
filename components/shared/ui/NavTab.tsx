@@ -8,7 +8,8 @@ interface NavTabProps {
   href: string;
   active: boolean;
   icon?: ReactNode;
-  // Shown in a badge after the label.
+  // Shown in a badge after the label, wide enough for three digits so the
+  // tabs after it don't move when the count changes.
   count?: number;
   // Shown after the count, e.g. a warning icon.
   extra?: ReactNode;
@@ -43,6 +44,8 @@ export default function NavTab({ href, active, icon, count, extra, title, childr
             size="sm"
             bg={active ? 'var(--gh-border-strong)' : 'var(--gh-border)'}
             c="var(--gh-fg)"
+            miw="4em"
+            style={{ fontVariantNumeric: 'tabular-nums' }}
           >
             {count}
           </Badge>
