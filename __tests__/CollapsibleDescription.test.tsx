@@ -1,15 +1,18 @@
 /**
- * Tests for the PR description's two-line clamp. The clamp itself is CSS, so
+ * Tests for the PR description's two-line clamp. Spoiler does the clamping, so
  * what's verifiable here is the decision around it: whether the toggle is
- * offered at all (only when something is actually hidden), that toggling swaps
- * the clamp class both ways, and that collapsing hides nothing from the DOM.
+ * offered at all (only when something is actually hidden), that toggling
+ * expands and collapses it, and that collapsing hides nothing from the DOM.
  *
- * jsdom does no layout, so scrollHeight/clientHeight are both 0 and every
- * description would look like it fits. Each test stubs those two to stand in
- * for "content taller than the clamp" or "content that fits".
+ * jsdom does no layout, and Spoiler measures its content through
+ * ResizeObserver. Each test replaces ResizeObserver with one that reports a
+ * fixed content height, standing in for "content taller than the clamp" or
+ * "content that fits".
  */
 import { render, screen, fireEvent } from '../test-config/render';
-import CollapsibleDescription from '@/components/pr/header/CollapsibleDescription';
+import CollapsibleDescription, {
+  CLAMP_HEIGHT,
+} from '@/components/pr/header/CollapsibleDescription';
 
 const LONG_DESCRIPTION = [
   'A one-line summary that survives the clamp.',
@@ -19,87 +22,90 @@ const LONG_DESCRIPTION = [
   'Everything under here is what the toggle reveals.',
 ].join('\n');
 
-/** Stand in for layout: how tall the body is vs. how much of it the clamp shows. */
-function stubHeights(scrollHeight: number, clientHeight: number) {
-  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(scrollHeight);
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(clientHeight);
+/** Stand in for layout: every observed element reports this height. */
+function stubContentHeight(height: number) {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        const size = [{ blockSize: height, inlineSize: 600 }];
+        this.callback(
+          [{ target, contentRect: { height, width: 600 }, borderBoxSize: size } as never],
+          this as never,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
 }
 
-const body = (container: HTMLElement) => container.querySelector('.markdown-body');
-const toggle = () => screen.queryByRole('button');
+const region = () => screen.getByRole('region');
+// Whether the region is cut to CLAMP_HEIGHT. Spoiler sets max-height to
+// calc(<rem> * var(--mantine-scale)), which toHaveStyle does not parse.
+const clamped = () => region().style.maxHeight.includes(`${CLAMP_HEIGHT / 16}rem`);
 
 afterEach(() => {
-  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('CollapsibleDescription', () => {
-  test('a description that fits gets no toggle and is not faded', () => {
-    stubHeights(40, 40);
+  test('a description that fits gets no toggle and is not faded', async () => {
+    stubContentHeight(CLAMP_HEIGHT - 10);
 
     const { container } = render(<CollapsibleDescription description="Short and done." />);
+    await screen.findByText('Short and done.');
 
-    expect(toggle()).toBeNull();
-    // The clamp stays on - dropping it would make clientHeight report the full
-    // height and oscillate - but the cut-off fade must not dim a body that's
-    // entirely visible.
-    expect(body(container)).toHaveClass('pr-description-clamped');
-    expect(body(container)).not.toHaveClass('is-truncated');
+    expect(screen.queryByRole('button')).toBeNull();
+    // The fade applies only under data-has-spoiler.
+    expect(container.querySelector('[data-has-spoiler]')).toBeNull();
   });
 
-  test('a taller description starts collapsed behind a Show more toggle', () => {
-    stubHeights(200, 51);
+  test('a taller description starts collapsed behind a Show more toggle', async () => {
+    stubContentHeight(200);
 
-    const { container } = render(<CollapsibleDescription description={LONG_DESCRIPTION} />);
+    render(<CollapsibleDescription description={LONG_DESCRIPTION} />);
 
-    expect(body(container)).toHaveClass('pr-description-clamped', 'is-truncated');
-    expect(screen.getByRole('button', { name: /show more/i })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: /show more/i })).toHaveAttribute(
       'aria-expanded',
       'false',
     );
+    expect(clamped()).toBe(true);
   });
 
-  test('Show more drops the clamp and turns into Show less', () => {
-    stubHeights(200, 51);
+  test('Show more expands it and turns into Show less', async () => {
+    stubContentHeight(200);
 
-    const { container } = render(<CollapsibleDescription description={LONG_DESCRIPTION} />);
-    fireEvent.click(screen.getByRole('button', { name: /show more/i }));
+    render(<CollapsibleDescription description={LONG_DESCRIPTION} />);
+    fireEvent.click(await screen.findByRole('button', { name: /show more/i }));
 
-    expect(body(container)).not.toHaveClass('pr-description-clamped');
-    expect(body(container)).not.toHaveClass('is-truncated');
     expect(screen.getByRole('button', { name: /show less/i })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
+    expect(clamped()).toBe(false);
   });
 
-  test('Show less puts the clamp back', () => {
-    stubHeights(200, 51);
-
-    const { container } = render(<CollapsibleDescription description={LONG_DESCRIPTION} />);
-    fireEvent.click(screen.getByRole('button', { name: /show more/i }));
-    fireEvent.click(screen.getByRole('button', { name: /show less/i }));
-
-    expect(body(container)).toHaveClass('pr-description-clamped');
-    expect(screen.getByRole('button', { name: /show more/i })).toBeInTheDocument();
-  });
-
-  test('collapsing hides the overflow visually, not from the DOM', () => {
-    stubHeights(200, 51);
+  test('Show less collapses it again', async () => {
+    stubContentHeight(200);
 
     render(<CollapsibleDescription description={LONG_DESCRIPTION} />);
+    fireEvent.click(await screen.findByRole('button', { name: /show more/i }));
+    fireEvent.click(screen.getByRole('button', { name: /show less/i }));
+
+    expect(screen.getByRole('button', { name: /show more/i })).toBeInTheDocument();
+    expect(clamped()).toBe(true);
+  });
+
+  test('collapsing hides the overflow visually, not from the DOM', async () => {
+    stubContentHeight(200);
+
+    render(<CollapsibleDescription description={LONG_DESCRIPTION} />);
+    await screen.findByRole('button', { name: /show more/i });
 
     // Never unmounted, so find-in-page and screen readers still reach it.
     expect(screen.getByRole('heading', { name: 'Details' })).toBeInTheDocument();
     expect(screen.getByText(/what the toggle reveals/)).toBeInTheDocument();
-  });
-
-  test('a clamp that only just fits the content is not treated as overflow', () => {
-    // One sub-pixel taller than the clamp - rounding, not hidden content.
-    stubHeights(51, 50);
-
-    const { container } = render(<CollapsibleDescription description={LONG_DESCRIPTION} />);
-
-    expect(toggle()).toBeNull();
-    expect(body(container)).not.toHaveClass('is-truncated');
   });
 });

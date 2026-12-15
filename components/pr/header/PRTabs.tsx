@@ -1,7 +1,8 @@
 'use client';
 
 import { AlertTriangle } from 'lucide-react';
-import Link from 'next/link';
+
+import NavTab, { NavTabList } from '@/components/shared/ui/NavTab';
 
 export type PRViewTab = 'files' | 'conversation' | 'stack';
 
@@ -25,31 +26,32 @@ export default function PRTabs({
   stackTab,
 }: PRTabsProps) {
   return (
-    <div className="pr-tabs">
-      <Link href={filesHref} className={`pr-tab ${activeTab === 'files' ? 'active' : ''}`}>
+    <NavTabList aria-label="PR views">
+      <NavTab href={filesHref} active={activeTab === 'files'} count={filesCount}>
         Files changed
-        <span className="count">{filesCount}</span>
-      </Link>
-      <Link
+      </NavTab>
+      <NavTab
         href={conversationHref}
-        className={`pr-tab ${activeTab === 'conversation' ? 'active' : ''}`}
+        active={activeTab === 'conversation'}
+        count={unresolvedCount > 0 ? unresolvedCount : undefined}
       >
         Conversation
-        {unresolvedCount > 0 && <span className="count">{unresolvedCount}</span>}
-      </Link>
+      </NavTab>
       {stackTab && (
-        <Link
+        <NavTab
           href={stackTab.href}
-          className={`pr-tab ${activeTab === 'stack' ? 'active' : ''}`}
+          active={activeTab === 'stack'}
+          count={stackTab.size}
           title={stackTab.stale ? 'A PR in this stack needs restacking' : undefined}
+          extra={
+            stackTab.stale && (
+              <AlertTriangle size={14} color="var(--gh-attention-fg)" aria-label="Needs restack" />
+            )
+          }
         >
           Stack
-          <span className="count">{stackTab.size}</span>
-          {stackTab.stale && (
-            <AlertTriangle size={14} className="stack-stale-icon" aria-label="Needs restack" />
-          )}
-        </Link>
+        </NavTab>
       )}
-    </div>
+    </NavTabList>
   );
 }

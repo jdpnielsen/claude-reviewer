@@ -1,7 +1,17 @@
 'use client';
 
-import { Loader } from '@mantine/core';
-import { useClickOutside, useHotkeys } from '@mantine/hooks';
+import {
+  Anchor,
+  Box,
+  Button,
+  Checkbox,
+  Code,
+  Group,
+  Loader,
+  Menu,
+  Text,
+  Title,
+} from '@mantine/core';
 import {
   ArrowLeft,
   ChevronDown,
@@ -12,6 +22,7 @@ import {
   Sparkles,
   Trash2,
   XCircle,
+  type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -56,42 +67,54 @@ export default function PRHeader({
   onDelete,
   onSaveDescription,
 }: PRHeaderProps) {
-  const [closeMenuOpen, setCloseMenuOpen] = useState(false);
-  const closeMenuRef = useClickOutside(() => setCloseMenuOpen(false));
-  useHotkeys([['Escape', () => setCloseMenuOpen(false)]]);
   const [deleteBranch, setDeleteBranch] = useState(true);
-  const close = (merged: boolean) => {
-    setCloseMenuOpen(false);
-    onClose(merged, repoAvailable && deleteBranch);
-  };
+  const close = (merged: boolean) => onClose(merged, repoAvailable && deleteBranch);
 
   const repoGoneTitle = "This PR's repository path no longer exists";
+  // A request in flight shows a loader in place of the button's icon.
+  const icon = (busy: boolean, Icon: LucideIcon) =>
+    busy ? <Loader size={12} /> : <Icon size={12} />;
 
   return (
-    <div className="pr-header">
-      <Link href="/" className="back-link">
+    <Box mb="md" style={{ flexShrink: 0 }}>
+      <Anchor
+        component={Link}
+        href="/"
+        c="dimmed"
+        underline="never"
+        mb="md"
+        display="inline-flex"
+        style={{ alignItems: 'center', gap: 8 }}
+      >
         <ArrowLeft size={16} />
         Back
-      </Link>
+      </Anchor>
 
-      <div className="pr-title-row">
-        <GitPullRequest size={24} className="pr-icon" />
-        <h1>{pr.title}</h1>
-        <div className="pr-actions">
+      <Group gap="sm" mb="xs" wrap="nowrap">
+        <GitPullRequest size={24} color="var(--gh-success-fg)" style={{ flexShrink: 0 }} />
+        <Title order={1} fz={24} style={{ flex: 1 }}>
+          {pr.title}
+        </Title>
+        <Group gap="xs" wrap="nowrap">
           {pr.status !== PullRequestStatus.Merged &&
             (pr.status === PullRequestStatus.Closed ? (
-              <button
+              <Button
+                size="xs"
+                variant="default"
+                c="var(--gh-success-fg)"
                 onClick={onReopen}
                 disabled={statusChanging}
                 title="Reopen this PR for review"
-                className={`pr-action reopen${statusChanging ? ' busy' : ''}`}
+                leftSection={icon(statusChanging, RotateCcw)}
               >
-                {statusChanging ? <Loader size={12} /> : <RotateCcw size={12} />}
                 Reopen
-              </button>
+              </Button>
             ) : (
               <>
-                <button
+                <Button
+                  size="xs"
+                  variant="default"
+                  c="var(--gh-accent-fg)"
                   onClick={onSync}
                   disabled={syncing || !repoAvailable}
                   title={
@@ -99,58 +122,71 @@ export default function PRHeader({
                       ? 'Re-pull the branch diff (new commits, amend, rebase) and reset to pending for re-review'
                       : `Can't sync - ${repoGoneTitle}`
                   }
-                  className={`pr-action sync${syncing ? ' busy' : ''}`}
+                  leftSection={icon(syncing, RefreshCw)}
                 >
-                  {syncing ? <Loader size={12} /> : <RefreshCw size={12} />}
                   {syncing ? 'Syncing...' : 'Sync'}
-                </button>
-                <div className="close-menu" ref={closeMenuRef}>
-                  <button
-                    onClick={() => setCloseMenuOpen((open) => !open)}
-                    disabled={statusChanging}
-                    aria-haspopup="menu"
-                    aria-expanded={closeMenuOpen}
-                    title="Close this PR, as merged or not"
-                    className={`pr-action danger${statusChanging ? ' busy' : ''}`}
-                  >
-                    {statusChanging ? <Loader size={12} /> : <XCircle size={12} />}
-                    Close
-                    <ChevronDown size={12} />
-                  </button>
-                  {closeMenuOpen && (
-                    <div className="close-menu-panel" role="menu">
-                      <button role="menuitem" onClick={() => close(true)}>
-                        <GitMerge size={14} color="#a371f7" />
-                        <span>
-                          <strong>Close as merged</strong>
-                          <small>The branch was merged elsewhere, e.g. on GitHub</small>
-                        </span>
-                      </button>
-                      <button role="menuitem" onClick={() => close(false)}>
-                        <XCircle size={14} color="#f85149" />
-                        <span>
-                          <strong>Close without merging</strong>
-                          <small>The changes were abandoned</small>
-                        </span>
-                      </button>
-                      {repoAvailable && (
-                        <label className="close-menu-option">
-                          <input
-                            type="checkbox"
-                            checked={deleteBranch}
-                            onChange={(e) => setDeleteBranch(e.target.checked)}
-                          />
-                          <span>
-                            Delete branch <code>{pr.head_ref}</code>
-                          </span>
-                        </label>
-                      )}
-                    </div>
-                  )}
-                </div>
+                </Button>
+                <Menu position="bottom-end" width={280} disabled={statusChanging}>
+                  <Menu.Target>
+                    <Button
+                      size="xs"
+                      variant="default"
+                      c="var(--gh-danger-fg)"
+                      disabled={statusChanging}
+                      title="Close this PR, as merged or not"
+                      leftSection={icon(statusChanging, XCircle)}
+                      rightSection={<ChevronDown size={12} />}
+                    >
+                      Close
+                    </Button>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Item
+                      leftSection={<GitMerge size={14} color="var(--mantine-color-violet-4)" />}
+                      onClick={() => close(true)}
+                    >
+                      <Text size="sm" fw={600}>
+                        Close as merged
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        The branch was merged elsewhere, e.g. on GitHub
+                      </Text>
+                    </Menu.Item>
+                    <Menu.Item
+                      leftSection={<XCircle size={14} color="var(--gh-danger-fg)" />}
+                      onClick={() => close(false)}
+                    >
+                      <Text size="sm" fw={600}>
+                        Close without merging
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        The changes were abandoned
+                      </Text>
+                    </Menu.Item>
+                    {repoAvailable && (
+                      <>
+                        <Menu.Divider />
+                        <Checkbox
+                          size="xs"
+                          px="sm"
+                          py={6}
+                          checked={deleteBranch}
+                          onChange={(e) => setDeleteBranch(e.currentTarget.checked)}
+                          label={
+                            <>
+                              Delete branch <Code fz="xs">{pr.head_ref}</Code>
+                            </>
+                          }
+                        />
+                      </>
+                    )}
+                  </Menu.Dropdown>
+                </Menu>
               </>
             ))}
-          <button
+          <Button
+            size="xs"
+            color="green"
             onClick={onRequestAIReview}
             disabled={requestingAI || !repoAvailable}
             title={
@@ -158,31 +194,32 @@ export default function PRHeader({
                 ? 'Request AI Review (with full codebase context)'
                 : `Can't review - ${repoGoneTitle}`
             }
-            className={`pr-action primary${requestingAI ? ' busy' : ''}`}
+            leftSection={icon(requestingAI, Sparkles)}
           >
-            {requestingAI ? <Loader size={12} /> : <Sparkles size={12} />}
             {requestingAI ? 'Reviewing...' : 'AI Review'}
-          </button>
+          </Button>
           {/* Database-only, so it stays enabled in every status and whether or
               not the repo is still there - the one action that can always
               clear a PR out. */}
-          <button
+          <Button
+            size="xs"
+            variant="default"
+            c="var(--gh-danger-fg)"
             onClick={onDelete}
             disabled={deleting}
             title="Permanently delete this PR and all its review data"
-            className={`pr-action danger${deleting ? ' busy' : ''}`}
+            leftSection={icon(deleting, Trash2)}
           >
-            {deleting ? <Loader size={12} /> : <Trash2 size={12} />}
             Delete
-          </button>
-        </div>
+          </Button>
+        </Group>
         <PRStatusBadge status={pr.status} />
-      </div>
+      </Group>
 
-      <div className="pr-meta">
+      <Group gap="md" fz="sm" c="dimmed">
         <span>#{pr.uuid}</span>
         {/* Target first, as GitHub reads it: "merge into base from head". */}
-        <span className="branch-info">
+        <Code fz="sm">
           <CopyableText text={pr.base_ref} title="Copy branch name">
             {pr.base_ref}
           </CopyableText>{' '}
@@ -190,12 +227,12 @@ export default function PRHeader({
           <CopyableText text={pr.head_ref} title="Copy branch name">
             {pr.head_ref}
           </CopyableText>
-        </span>
-      </div>
+        </Code>
+      </Group>
 
       {/* Keyed so moving between PRs starts collapsed (and not editing)
           again rather than inheriting the previous PR's state. */}
       <PRDescription key={pr.uuid} description={pr.description} onSave={onSaveDescription} />
-    </div>
+    </Box>
   );
 }

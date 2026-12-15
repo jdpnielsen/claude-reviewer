@@ -14,6 +14,7 @@ function Providers({ children }: { children: ReactNode }) {
       cssVariablesResolver={cssVariablesResolver}
       withCssVariables={false}
       withGlobalClasses={false}
+      env="test"
     >
       <ModalsProvider>{children}</ModalsProvider>
     </MantineProvider>
@@ -23,7 +24,9 @@ function Providers({ children }: { children: ReactNode }) {
 // @testing-library/react's render, inside the MantineProvider and
 // ModalsProvider the app wraps every page in. withCssVariables and
 // withGlobalClasses off leave out the <style> elements MantineProvider
-// renders, so a test's container holds only what it rendered.
+// renders, so a test's container holds only what it rendered. env="test"
+// turns off transitions and portals, so a Menu or Modal opens and closes
+// within the event that toggles it, inside the container.
 export function render(ui: ReactElement, options?: Omit<RenderOptions, 'wrapper'>) {
   return rtlRender(ui, { wrapper: Providers, ...options });
 }

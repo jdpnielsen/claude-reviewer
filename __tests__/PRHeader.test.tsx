@@ -136,22 +136,24 @@ describe('PRHeader', () => {
     });
 
     // A <pre> is what preserves the newlines a plain <p> would have collapsed.
-    expect(container.querySelector('.pr-description pre')).not.toBeNull();
+    expect(container.querySelector('.markdown-body pre')).not.toBeNull();
     expect(container.textContent).toContain('claude-reviewer update abc123');
   });
 
   test('no description means no empty description block', () => {
     const { container } = renderHeader(true);
 
-    expect(container.querySelector('.pr-description')).toBeNull();
+    expect(container.querySelector('.markdown-body')).toBeNull();
   });
 
   test('branch info reads target first, and clicking either branch copies it', () => {
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    const { container } = renderHeader(true);
+    renderHeader(true);
 
-    expect(container.querySelector('.branch-info')?.textContent).toBe('main ← feature');
+    expect(screen.getByRole('button', { name: 'main' }).closest('code')?.textContent).toBe(
+      'main ← feature',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'feature' }));
     expect(writeText).toHaveBeenCalledWith('feature');
     fireEvent.click(screen.getByRole('button', { name: 'main' }));
