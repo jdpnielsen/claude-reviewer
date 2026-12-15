@@ -1,0 +1,72 @@
+.card {
+  --rail-x0: calc(1.25rem + 10px);
+  --rail-step: 2.25rem;
+  --rail-y: calc(1rem + 12px);
+  --rail-icon: 20px;
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 1rem 1.25rem;
+  background: var(--gh-canvas-subtle);
+  text-decoration: none;
+  color: inherit;
+  transition: background 0.15s;
+
+  &:hover {
+    background: var(--gh-surface);
+  }
+}
+
+.main {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--gh-success-fg);
+  margin-top: 2px;
+}
+
+/* Wrap whole items onto the next line rather than breaking the text
+   inside them. */
+.meta > * {
+  white-space: nowrap;
+}
+
+.branch {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-left: 0.75rem;
+}
+
+/* On a phone, drop the status under the details so the title keeps
+   the card's width, and keep a deep stack from eating it. */
+@media (max-width: 600px) {
+  .card {
+    --rail-step: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  .main {
+    flex-basis: 100%;
+  }
+
+  .status {
+    flex-direction: row;
+    align-items: center;
+    margin: 0.5rem 0 0 calc(20px + 1rem);
+  }
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { Center, Group, Loader } from '@mantine/core';
+import { Center, Group, Loader, Stack, Title } from '@mantine/core';
 import { GitPullRequest } from 'lucide-react';
 import { useState } from 'react';
 
@@ -17,13 +17,13 @@ export default function Home() {
 
   return (
     <main className="container">
-      <div className="pr-list-header">
-        <h1>
+      <Group justify="space-between" mb="lg">
+        <Title order={1} fz={24} display="flex" style={{ alignItems: 'center', gap: 12 }}>
           <GitPullRequest size={28} />
           Pull Requests
-        </h1>
+        </Title>
         <PRStatusFilter value={statusFilter} onChange={setStatusFilter} />
-      </div>
+      </Group>
 
       {isLoading ? (
         <Center py={64} c="dimmed" role="status">
@@ -35,11 +35,11 @@ export default function Home() {
       ) : prs.length === 0 ? (
         <PRListEmpty />
       ) : (
-        <div className="pr-list">
+        <Stack gap={1} bg="var(--gh-border)" style={{ borderRadius: 8, overflow: 'hidden' }}>
           {groupStacks(prs).map((row) => (
             <PRCard key={row.pr.uuid} {...row} />
           ))}
-        </div>
+        </Stack>
       )}
     </main>
   );

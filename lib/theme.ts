@@ -1,4 +1,5 @@
 import {
+  Code,
   createTheme,
   Loader,
   type CSSVariablesResolver,
@@ -128,6 +129,10 @@ export const theme = createTheme({
     // A loader takes the color of the text around it, as in a button whose
     // label says what is in progress.
     Loader: Loader.extend({ defaultProps: { color: 'currentColor' } }),
+    // Mantine's Code background matches --gh-canvas-subtle, the background
+    // of cards and panels, so code inside them uses GitHub's inline-code
+    // background instead.
+    Code: Code.extend({ styles: { root: { backgroundColor: 'var(--gh-surface)' } } }),
   },
 });
 

@@ -1,3 +1,4 @@
+import { Select } from '@mantine/core';
 import { Filter } from 'lucide-react';
 
 // 'default' and 'all' aren't statuses: 'default' lists every PR but closed
@@ -21,15 +22,14 @@ export default function PRStatusFilter({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="filter-bar">
-      <Filter size={16} />
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {PR_STATUS_FILTERS.map((f) => (
-          <option key={f.value} value={f.value}>
-            {f.label}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Select
+      aria-label="Status"
+      data={PR_STATUS_FILTERS}
+      value={value}
+      onChange={(next) => next && onChange(next)}
+      allowDeselect={false}
+      leftSection={<Filter size={16} />}
+      w={220}
+    />
   );
 }
