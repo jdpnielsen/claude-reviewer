@@ -15,8 +15,8 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import MarkdownContent from '@/components/shared/markdown/MarkdownContent';
-import { useConfirm } from '@/components/shared/ui/ConfirmDialog';
 import Spinner from '@/components/shared/ui/Spinner';
+import { confirm } from '@/lib/confirm';
 import {
   applyEdit,
   insertLink,
@@ -80,7 +80,6 @@ export default function MarkdownEditor({
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const confirm = useConfirm();
   const dirty = value !== initialValue;
 
   // Grow with the content, as the comment forms do; the CSS max-height caps it

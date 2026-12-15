@@ -47,13 +47,13 @@ import PRTabs, { type PRViewTab } from '@/components/pr/header/PRTabs';
 import RepoGoneNotice from '@/components/pr/header/RepoGoneNotice';
 import StackNavigator from '@/components/pr/header/StackNavigator';
 import ReviewPanel from '@/components/pr/ReviewPanel';
-import { useConfirm } from '@/components/shared/ui/ConfirmDialog';
 import ErrorState from '@/components/shared/ui/ErrorState';
 import LoadingBar from '@/components/shared/ui/LoadingBar';
 import LoadingState from '@/components/shared/ui/LoadingState';
 import Notice from '@/components/shared/ui/Notice';
 import { ApiError, buildQuery } from '@/lib/api-client';
 import { isFixupishSubject } from '@/lib/autosquash';
+import { confirm } from '@/lib/confirm';
 import { ChangeType, CommentTargetType, PullRequestStatus, ReviewAction } from '@/lib/enum';
 
 export default function PRPage({ params }: { params: Promise<{ id: string; tab?: string[] }> }) {
@@ -61,7 +61,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const activeTab: PRViewTab =
     tab?.[0] === 'conversation' ? 'conversation' : tab?.[0] === 'stack' ? 'stack' : 'files';
   const router = useRouter();
-  const confirm = useConfirm();
   const [selectedCommit, setSelectedCommit] = useQueryState('commit');
   // 'autosquash' while previewing the branch as `rebase -i --autosquash`
   // would leave it - see the autosquash field on PRData.

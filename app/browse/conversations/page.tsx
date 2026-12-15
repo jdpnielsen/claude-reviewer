@@ -8,10 +8,10 @@ import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import ConversationGroups from '@/components/browse/ConversationGroups';
 import ConversationsHeader from '@/components/browse/ConversationsHeader';
 import RepoPathPicker from '@/components/browse/RepoPathPicker';
-import { useConfirm } from '@/components/shared/ui/ConfirmDialog';
 import EmptyState from '@/components/shared/ui/EmptyState';
 import ErrorState from '@/components/shared/ui/ErrorState';
 import LoadingState from '@/components/shared/ui/LoadingState';
+import { confirm } from '@/lib/confirm';
 import { ConversationStatus } from '@/lib/enum';
 import {
   useAddReplyMutation,
@@ -32,7 +32,6 @@ export default function ConversationsListPage() {
   const [replyContent, setReplyContent] = useState('');
   const [claudeResponding, setClaudeResponding] = useState<Set<string>>(new Set());
   const [claudeError, setClaudeError] = useState<string | null>(null);
-  const confirm = useConfirm();
 
   // Load recent repos on mount
   useEffect(() => {

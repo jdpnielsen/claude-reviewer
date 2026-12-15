@@ -1,7 +1,7 @@
 import { Pencil, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
-import { useConfirm } from '@/components/shared/ui/ConfirmDialog';
+import { confirm } from '@/lib/confirm';
 import { AuthorKind } from '@/lib/enum';
 import {
   useDeleteAuthorMutation,
@@ -28,7 +28,6 @@ export default function AuthorRow({
   onEdit,
   onDoneEditing,
 }: AuthorRowProps) {
-  const confirm = useConfirm();
   const updateAuthor = useUpdateAuthorMutation();
   const deleteAuthorMutation = useDeleteAuthorMutation();
   const makeDefaultMutation = useMakeDefaultAuthorMutation();

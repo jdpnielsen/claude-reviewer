@@ -6,9 +6,8 @@ import type { Metadata } from 'next';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 
 import { AppHeader } from '@/components/app-shell/AppHeader';
+import { MantineProviders } from '@/components/app-shell/MantineProviders';
 import { QueryProvider } from '@/components/app-shell/QueryProvider';
-import { ThemeProvider } from '@/components/app-shell/ThemeProvider';
-import { ConfirmProvider } from '@/components/shared/ui/ConfirmDialog';
 
 export const metadata: Metadata = {
   title: 'Claude Reviewer - Local PR Review',
@@ -26,16 +25,15 @@ export default function RootLayout({
         <ColorSchemeScript defaultColorScheme="auto" />
       </head>
       <body>
-        <ThemeProvider>
+        <MantineProviders>
           <NuqsAdapter>
             <QueryProvider>
-              <ConfirmProvider>
-                <AppHeader />
-                {children}
-              </ConfirmProvider>
+              {' '}
+              <AppHeader />
+              {children}
             </QueryProvider>
           </NuqsAdapter>
-        </ThemeProvider>
+        </MantineProviders>
       </body>
     </html>
   );

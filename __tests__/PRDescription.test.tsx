@@ -7,17 +7,12 @@ import { vi } from 'vitest';
  */
 import { act, fireEvent, render, screen, waitFor } from '../test-config/render';
 import PRDescription from '@/components/pr/header/PRDescription';
-import { ConfirmProvider } from '@/components/shared/ui/ConfirmDialog';
 
 function renderDescription(
   description: string,
   onSave = vi.fn<(v: string) => Promise<void>>(async () => {}),
 ) {
-  const utils = render(
-    <ConfirmProvider>
-      <PRDescription description={description} onSave={onSave} />
-    </ConfirmProvider>,
-  );
+  const utils = render(<PRDescription description={description} onSave={onSave} />);
   return { ...utils, onSave };
 }
 
@@ -90,7 +85,7 @@ describe('PRDescription', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     });
 
-    expect(screen.getByText('Discard your changes to the description?')).toBeInTheDocument();
+    expect(await screen.findByText('Discard your changes to the description?')).toBeInTheDocument();
     // The dialog's own Cancel is the second one on screen.
     const cancels = screen.getAllByRole('button', { name: 'Cancel' });
     await act(async () => {

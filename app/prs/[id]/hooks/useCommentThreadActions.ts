@@ -13,8 +13,8 @@ import {
 import type { Comment, CommitInfo, EditingComment } from '@/app/prs/[id]/types';
 import { buildContextUrl, commitFullMessage } from '@/app/prs/[id]/utils';
 import type { CommentThreadActions } from '@/components/pr/comments/CommentThreadContext';
-import { useConfirm } from '@/components/shared/ui/ConfirmDialog';
 import { apiClient } from '@/lib/api-client';
+import { confirm } from '@/lib/confirm';
 import { CommentTargetType } from '@/lib/enum';
 import { useAuthorsQuery } from '@/lib/queries/authors';
 import { insertSuggestion } from '@/lib/suggestions';
@@ -24,7 +24,6 @@ import { insertSuggestion } from '@/lib/suggestions';
 // buttons. `commits` is where a commit message comment's text is looked up,
 // to seed a suggestion in a reply.
 export function useCommentThreadActions(prId: string, commits: CommitInfo[]): CommentThreadActions {
-  const confirm = useConfirm();
   const [editingComment, setEditingComment] = useState<EditingComment | null>(null);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState('');
