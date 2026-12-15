@@ -120,6 +120,8 @@ export interface Review {
   pr_id: number;
   action: ReviewAction;
   summary: string | null;
+  /** The diff snapshot revision the review was made on; null for older reviews. */
+  diff_revision: number | null;
   created_at: string;
 }
 
@@ -519,6 +521,7 @@ function initSchema(db: DatabaseSync): void {
   migrateCommentsAuthor(db);
   migrateSourceUrl(db);
   migrateEditedAt(db);
+  migrateReviewsDiffRevision(db);
 }
 
 // A database created before the authors table existed has comment_replies/
@@ -655,6 +658,24 @@ function migrateCommentsAnchor(db: DatabaseSync): void {
 // summary was mirrored into a comment too. NULL is correct for every
 // pre-existing row - a NULL review_action just means "not a review-summary
 // comment," true of everything created before this column existed.
+// The diff snapshot revision a review was made on, so the diff an approval
+// covered can be compared with the PR's current diff. NULL for reviews made
+// before this column existed: getApprovedSnapshot falls back to the review's
+// time for those.
+function migrateReviewsDiffRevision(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(reviews)').all() as Array<{ name: string }>;
+  if (!columns.some((c) => c.name === 'diff_revision')) {
+    try {
+      db.exec('ALTER TABLE reviews ADD COLUMN diff_revision INTEGER');
+    } catch (e) {
+      // A concurrent process (the CLI, or another reconnect) may have
+      // added the column between the check above and this ALTER.
+      if (!(e instanceof Error) || !/duplicate column/i.test(e.message)) throw e;
+    }
+  }
+  checkpoint();
+}
+
 function migrateCommentsReviewAction(db: DatabaseSync): void {
   const columns = db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>;
   if (!columns.some((c) => c.name === 'review_action')) {
@@ -1305,9 +1326,9 @@ export function submitReview(
 
   runTransaction(db, () => {
     db.prepare(`
-      INSERT INTO reviews (pr_id, action, summary)
-      VALUES (?, ?, ?)
-    `).run(pr.id, action, summary || null);
+      INSERT INTO reviews (pr_id, action, summary, diff_revision)
+      VALUES (?, ?, ?, (SELECT MAX(revision) FROM diff_snapshots WHERE pr_id = ?))
+    `).run(pr.id, action, summary || null, pr.id);
 
     db.prepare(`
       UPDATE pull_requests
@@ -1332,6 +1353,53 @@ export function getReviews(prUuid: string): Review[] {
     SELECT * FROM reviews WHERE pr_id = ? ORDER BY created_at DESC
   `)
     .all(pr.id) as unknown as Review[];
+}
+
+/** The newest review of a PR, or null when it has none. */
+export function getLatestReview(prUuid: string): Review | null {
+  const row = getDatabase()
+    .prepare(`
+    SELECT r.* FROM reviews r JOIN pull_requests p ON p.id = r.pr_id
+    WHERE p.uuid = ? ORDER BY r.created_at DESC, r.id DESC LIMIT 1
+  `)
+    .get(prUuid) as unknown as Review | undefined;
+  return row ?? null;
+}
+
+/**
+ * The diff snapshot `review` was made on: its recorded revision, or for a
+ * review made before revisions were recorded, the newest snapshot taken no
+ * later than the review.
+ */
+export function getReviewedSnapshot(
+  prUuid: string,
+  review: Review,
+): { revision: number; diff_content: string } | null {
+  const row = getDatabase()
+    .prepare(`
+    SELECT d.revision, d.diff_content FROM diff_snapshots d
+    JOIN pull_requests p ON p.id = d.pr_id
+    WHERE p.uuid = ? AND (CASE WHEN ? IS NULL THEN d.created_at <= ? ELSE d.revision = ? END)
+    ORDER BY d.revision DESC LIMIT 1
+  `)
+    .get(prUuid, review.diff_revision, review.created_at, review.diff_revision) as
+    | { revision: number; diff_content: string }
+    | undefined;
+  return row ?? null;
+}
+
+/** The newest diff snapshot of a PR. */
+export function getLatestSnapshot(
+  prUuid: string,
+): { revision: number; diff_content: string } | null {
+  const row = getDatabase()
+    .prepare(`
+    SELECT d.revision, d.diff_content FROM diff_snapshots d
+    JOIN pull_requests p ON p.id = d.pr_id
+    WHERE p.uuid = ? ORDER BY d.revision DESC LIMIT 1
+  `)
+    .get(prUuid) as { revision: number; diff_content: string } | undefined;
+  return row ?? null;
 }
 
 // =============================================================================

@@ -88,3 +88,8 @@ Don't turn this into review-theater: asking the question and then merging on `pe
 status anyway, or treating "I opened a PR" as equivalent to "it was reviewed." The
 point is the human's comments and an explicit `approved` status — if they haven't
 looked yet, the work isn't done, it's just parked.
+
+The same goes for `claude-reviewer approve`: approving your own PR is not a review.
+Run it only when the user, in this conversation, asks you to approve that PR - for
+example to re-apply an approval a rebase reset, after checking `since-approval` -
+and never to unblock your own work.
