@@ -2,8 +2,9 @@
 
 import type { Dispatch, SetStateAction } from 'react';
 
-import FileTree from './FileTree';
 import type { FileInfo } from '@/app/prs/[id]/types';
+import FileTree from '@/components/FileTree';
+import { fileTreeFromPaths } from '@/lib/file-tree';
 
 interface PRSidebarProps {
   files: FileInfo[];
@@ -22,18 +23,40 @@ export default function PRSidebar({
   toggleFile,
   scrollToDiff,
 }: PRSidebarProps) {
+  const toggleFolder = (path: string) => {
+    setCollapsedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) {
+        next.delete(path);
+      } else {
+        next.add(path);
+      }
+      return next;
+    });
+  };
+
   return (
     <aside className="pr-sidebar">
       <div className="sidebar-section">
         <h3>Files Changed ({files.length})</h3>
         <div className="file-list">
           <FileTree
-            files={files}
-            expandedFiles={expandedFiles}
-            collapsedFolders={collapsedFolders}
-            setCollapsedFolders={setCollapsedFolders}
-            toggleFile={toggleFile}
-            scrollToDiff={scrollToDiff}
+            entries={fileTreeFromPaths(files)}
+            isFolderOpen={(path) => !collapsedFolders.has(path)}
+            onToggleFolder={toggleFolder}
+            isFileActive={(path) => expandedFiles.has(path)}
+            onSelectFile={({ path }) => {
+              if (!expandedFiles.has(path)) {
+                toggleFile(path);
+              }
+              scrollToDiff(path);
+            }}
+            renderFileMeta={(file) => (
+              <span className="file-stats">
+                <span className="additions">+{file.additions}</span>
+                <span className="deletions">-{file.deletions}</span>
+              </span>
+            )}
           />
         </div>
       </div>
