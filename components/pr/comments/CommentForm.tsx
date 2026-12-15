@@ -2,6 +2,7 @@
 
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 
+import InsertSuggestionButton from './InsertSuggestionButton';
 import ResolutionModeSelect from './ResolutionModeSelect';
 import CommentComposer from '@/components/shared/CommentComposer';
 import type { CommentResolutionMode } from '@/lib/enum';
@@ -51,21 +52,11 @@ export default function CommentForm({
     >
       <ResolutionModeSelect value={resolutionMode} onChange={setResolutionMode} />
       {suggestionLines ? (
-        <button
-          className="suggest-change-btn"
+        <InsertSuggestionButton
           onClick={() => setValue((prev) => insertSuggestion(prev, suggestionLines))}
-        >
-          Insert suggestion
-        </button>
+        />
       ) : (
-        // Wrapped in a span rather than putting title directly on the
-        // disabled button - disabled elements don't reliably fire the
-        // hover needed to show a native tooltip in every browser.
-        <span title={noSuggestionReason}>
-          <button className="suggest-change-btn" disabled>
-            Insert suggestion
-          </button>
-        </span>
+        <InsertSuggestionButton disabledReason={noSuggestionReason ?? ''} />
       )}
     </CommentComposer>
   );

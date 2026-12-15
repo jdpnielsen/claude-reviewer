@@ -192,15 +192,12 @@ describe('PR Workflow E2E Tests', () => {
     });
 
     async function clickDeleteButtonForComment(commentText: string) {
-      const handle = await page.evaluateHandle((text) => {
-        const comments = Array.from(document.querySelectorAll('.inline-comment'));
-        return comments.find((el) => el.textContent?.includes(text)) ?? null;
-      }, commentText);
-      const el = handle.asElement();
-      if (!el) throw new Error(`Comment containing "${commentText}" not found`);
-      const deleteBtn = await el.$('.delete-btn');
-      if (!deleteBtn) throw new Error('Delete button not found');
-      await deleteBtn.click();
+      // The comment's Delete button comes before its replies' ones.
+      await page
+        .locator('.inline-comment', { hasText: commentText })
+        .getByRole('button', { name: 'Delete', exact: true })
+        .first()
+        .click();
       await page.getByRole('dialog').waitFor({ timeout: 5000 });
     }
 

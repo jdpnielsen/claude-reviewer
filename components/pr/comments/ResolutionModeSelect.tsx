@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from '@mantine/core';
 import type { Dispatch, SetStateAction } from 'react';
 
 import { CommentResolutionMode } from '@/lib/enum';
@@ -15,19 +16,22 @@ export const RESOLUTION_MODE_LABELS: Record<CommentResolutionMode, string> = {
   [CommentResolutionMode.FixIfAgreed]: 'Fix if you agree',
 };
 
+const OPTIONS = Object.values(CommentResolutionMode).map((mode) => ({
+  value: mode,
+  label: RESOLUTION_MODE_LABELS[mode],
+}));
+
 export default function ResolutionModeSelect({ value, onChange }: ResolutionModeSelectProps) {
   return (
-    <select
-      className="resolution-mode-select"
-      value={value}
-      onChange={(e) => onChange(e.target.value as CommentResolutionMode)}
+    <Select
+      size="xs"
+      w={150}
+      aria-label="Resolution mode"
       title="How should this comment be handled?"
-    >
-      {Object.values(CommentResolutionMode).map((mode) => (
-        <option key={mode} value={mode}>
-          {RESOLUTION_MODE_LABELS[mode]}
-        </option>
-      ))}
-    </select>
+      data={OPTIONS}
+      value={value}
+      onChange={(next) => next && onChange(next as CommentResolutionMode)}
+      allowDeselect={false}
+    />
   );
 }

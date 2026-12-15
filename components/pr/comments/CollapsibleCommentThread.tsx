@@ -1,8 +1,10 @@
 'use client';
 
+import { Box, UnstyledButton } from '@mantine/core';
 import { CheckCircle, ChevronDown, ChevronRight } from 'lucide-react';
 import { useContext, useEffect, useState } from 'react';
 
+import classes from './CollapsibleCommentThread.module.css';
 import CommentThread from './CommentThread';
 import type { CommentThreadProps } from './CommentThread';
 import { firstLineOf } from './firstLineOf';
@@ -27,17 +29,26 @@ export default function CollapsibleCommentThread({ item }: CommentThreadProps) {
     if (isTargeted) setToggled(Boolean(comment.resolved));
   }, [isTargeted, comment.resolved]);
 
+  // The inline-comment-collapsed and inline-comment-toggle classes are for
+  // the rules in globals.css that fit a thread into a commit's comment list.
   return (
-    <div
+    <Box
       id={commentAnchorId(comment.uuid)}
-      className={`inline-comment-collapsed ${isTargeted ? 'targeted' : ''}`}
+      className={`inline-comment-collapsed ${classes.root}`}
+      data-targeted={isTargeted || undefined}
     >
-      <button type="button" className="inline-comment-toggle" onClick={() => setToggled((t) => !t)}>
+      <UnstyledButton
+        className={`inline-comment-toggle ${classes.toggle}`}
+        onClick={() => setToggled((t) => !t)}
+        aria-expanded={isExpanded}
+      >
         {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        {comment.resolved && <CheckCircle size={12} className="inline-comment-toggle-resolved" />}
-        <span className="inline-comment-toggle-preview">{firstLineOf(comment.content)}</span>
-      </button>
+        {comment.resolved && (
+          <CheckCircle size={12} className={classes.resolved} aria-label="Resolved" />
+        )}
+        <span className={classes.preview}>{firstLineOf(comment.content)}</span>
+      </UnstyledButton>
       {isExpanded && <CommentThread item={item} />}
-    </div>
+    </Box>
   );
 }

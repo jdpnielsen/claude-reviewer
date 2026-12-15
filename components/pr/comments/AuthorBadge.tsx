@@ -1,3 +1,4 @@
+import { Badge } from '@mantine/core';
 import { Bot, GitPullRequest } from 'lucide-react';
 
 import type { Comment } from '@/app/prs/[id]/types';
@@ -17,36 +18,43 @@ export default function AuthorBadge({
   if (isMirroredAuthor(comment.author)) {
     const login = comment.author!.slice(GITHUB_AUTHOR_PREFIX.length);
     const isBot = comment.author_kind === AuthorKind.Agent;
-    const label = (
-      <>
-        {isBot ? <Bot size={12} /> : <GitPullRequest size={12} />}
-        {login} · GitHub
-      </>
-    );
+    // Neutral gray rather than the agent green, as a copy of someone else's
+    // comment.
+    const badge = {
+      ...BADGE_PROPS,
+      color: 'gray',
+      c: 'var(--gh-fg)',
+      leftSection: isBot ? <Bot size={12} /> : <GitPullRequest size={12} />,
+      children: `${login} · GitHub`,
+    };
     return comment.source_url ? (
-      <a
-        className="author-badge author-badge-github"
+      <Badge
+        {...badge}
+        component="a"
         href={comment.source_url}
         target="_blank"
         rel="noopener noreferrer"
         title="Mirrored from GitHub - open the original"
+        style={{ cursor: 'pointer' }}
         // The badge sits inside ThreadRow's clickable header; following the
         // link shouldn't also toggle the thread.
         onClick={(e) => e.stopPropagation()}
-      >
-        {label}
-      </a>
+      />
     ) : (
-      <span className="author-badge author-badge-github" title="Mirrored from GitHub">
-        {label}
-      </span>
+      <Badge {...badge} title="Mirrored from GitHub" />
     );
   }
   if (comment.author_kind !== AuthorKind.Agent) return null;
   return (
-    <span className="author-badge" title="Written by an AI agent">
-      <Bot size={12} />
+    <Badge
+      {...BADGE_PROPS}
+      color="green"
+      leftSection={<Bot size={12} />}
+      title="Written by an AI agent"
+    >
       {comment.author ?? 'AI'} · AI review
-    </span>
+    </Badge>
   );
 }
+
+const BADGE_PROPS = { variant: 'light', radius: 'xl', tt: 'none', fw: 500 } as const;

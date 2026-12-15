@@ -1,3 +1,4 @@
+import { Code, Group, Text } from '@mantine/core';
 import { GitCommit, Layers } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -14,18 +15,25 @@ interface CommitBadgeProps {
 }
 
 // The commit a comment was made while viewing: its short SHA and subject, or
-// "Cumulative diff" for a comment on the all-commits view.
+// "Cumulative diff" for a comment on the all-commits view. The
+// thread-commit-badge class is for the rules in globals.css that lay it out
+// above a thread on the Files tab.
 export default function CommitBadge({
   commitSha,
   commits,
   block = false,
   children,
 }: CommitBadgeProps) {
-  const Tag = block ? 'div' : 'span';
   const commitAt = commitSha ? commits.find((c) => c.sha === commitSha) : null;
   return (
-    <Tag
+    <Group
+      component={block ? 'div' : 'span'}
       className="thread-commit-badge"
+      gap={6}
+      wrap="nowrap"
+      miw={0}
+      c="dimmed"
+      fz="xs"
       title={
         commitSha
           ? `Commented while viewing ${commitAt?.message ?? commitSha}`
@@ -35,8 +43,10 @@ export default function CommitBadge({
       {commitSha ? (
         <>
           <GitCommit size={12} />
-          <span className="commit-sha">{commitAt?.shortSha ?? commitSha.slice(0, 7)}</span>
-          <span className="thread-commit-message">{commitAt?.message ?? 'unknown commit'}</span>
+          <Code fz="xs">{commitAt?.shortSha ?? commitSha.slice(0, 7)}</Code>
+          <Text span inherit ff="monospace" truncate maw="88ch">
+            {commitAt?.message ?? 'unknown commit'}
+          </Text>
         </>
       ) : (
         <>
@@ -45,6 +55,6 @@ export default function CommitBadge({
         </>
       )}
       {children}
-    </Tag>
+    </Group>
   );
 }

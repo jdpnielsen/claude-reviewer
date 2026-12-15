@@ -1,7 +1,11 @@
 'use client';
 
+import { Anchor, Box, Button, Group, Text } from '@mantine/core';
+
+import { ACTION_PROPS, DELETE_PROPS } from './actionProps';
 import CommentBody from './CommentBody';
 import CommentEditForm from './CommentEditForm';
+import classes from './CommentReply.module.css';
 import { useCommentThreadContext } from './CommentThreadContext';
 import EditedMark from './EditedMark';
 import type { Comment, CommentReply as Reply } from '@/app/prs/[id]/types';
@@ -11,24 +15,30 @@ import { AuthorKind } from '@/lib/enum';
 // One reply in a CommentThread.
 export default function CommentReply({ comment, reply }: { comment: Comment; reply: Reply }) {
   const { editingComment, setEditingComment, editComment, deleteReply } = useCommentThreadContext();
+  const isAgent = reply.author_kind === AuthorKind.Agent;
   return (
-    <div
-      className={`comment-reply ${reply.author_kind === AuthorKind.Agent ? 'reply-claude' : 'reply-human'}`}
+    <Box
+      component="article"
+      aria-label={`Reply from ${reply.author}`}
+      className={classes.reply}
+      data-agent={isAgent || undefined}
     >
       {/* A mirrored reply's author links back to it on GitHub, where
           answering it actually reaches its author. */}
       {reply.source_url ? (
-        <a
-          className="reply-author"
+        <Anchor
+          className={classes.author}
           href={reply.source_url}
           target="_blank"
           rel="noopener noreferrer"
           title="View on GitHub"
         >
           {reply.author}:
-        </a>
+        </Anchor>
       ) : (
-        <span className="reply-author">{reply.author}:</span>
+        <Text span className={classes.author}>
+          {reply.author}:
+        </Text>
       )}
       {editingComment?.uuid === reply.uuid ? (
         <CommentEditForm
@@ -43,18 +53,18 @@ export default function CommentReply({ comment, reply }: { comment: Comment; rep
           <CommentBody
             content={reply.content}
             filePath={comment.file_path}
-            className="reply-content"
+            className={classes.content}
           />
           {/* A footer like the comment's. An optimistic reply's temporary id
               means nothing to the server yet. */}
           {!reply.uuid.startsWith('temp-') && (
-            <div className="comment-buttons reply-buttons">
+            <Group gap="xs" mt={6}>
               {/* A mirrored reply is a copy of a GitHub comment, so it's
                   edited on GitHub; an edit here would no longer match it.
                   Deleting any reply is fine. */}
               {!reply.source_url && (
-                <button
-                  className="edit-btn"
+                <Button
+                  {...ACTION_PROPS}
                   onClick={() =>
                     setEditingComment({
                       uuid: reply.uuid,
@@ -64,19 +74,21 @@ export default function CommentReply({ comment, reply }: { comment: Comment; rep
                   }
                 >
                   Edit
-                </button>
+                </Button>
               )}
-              <button className="delete-btn" onClick={() => deleteReply(comment.uuid, reply.uuid)}>
+              <Button {...DELETE_PROPS} onClick={() => deleteReply(comment.uuid, reply.uuid)}>
                 Delete
-              </button>
+              </Button>
               {reply.edited_at && <EditedMark at={reply.edited_at} />}
-              <CopyableText text={reply.uuid} className="comment-id" title="Copy reply ID">
-                {reply.uuid}
-              </CopyableText>
-            </div>
+              <Text span ml="auto" ff="monospace" fz="xs" c="dimmed">
+                <CopyableText text={reply.uuid} title="Copy reply ID">
+                  {reply.uuid}
+                </CopyableText>
+              </Text>
+            </Group>
           )}
         </>
       )}
-    </div>
+    </Box>
   );
 }

@@ -5,7 +5,7 @@ import type { Comment, CommentReply } from '../app/prs/[id]/types';
 import CommentThread from '../components/pr/comments/CommentThread';
 import type { CommentThreadActions } from '../components/pr/comments/CommentThreadContext';
 import { AuthorKind, CommentResolutionMode, CommentTargetType, LineType } from '../lib/enum';
-import { fireEvent, render, screen } from '../test-config/render';
+import { fireEvent, render, screen, within } from '../test-config/render';
 import { WithThreadActions } from './helpers/thread-actions';
 
 type WriteText = (text: string) => Promise<void>;
@@ -101,7 +101,7 @@ describe('CommentThread suggestions in replies', () => {
   });
 
   it("renders a reply's suggestion as a block, not raw fence text", () => {
-    const { container } = render(
+    render(
       <WithThreadActions>
         <CommentThread
           item={{
@@ -111,9 +111,11 @@ describe('CommentThread suggestions in replies', () => {
         />
       </WithThreadActions>,
     );
-    const replyEl = container.querySelector('.comment-reply')!;
-    expect(replyEl.querySelector('.reply-content')?.textContent).toBe('How about this?');
-    expect(replyEl.querySelector('.suggestion-block')?.textContent).toContain('const total = 2;');
+    const replyEl = screen.getByRole('article');
+    expect(within(replyEl).getByText('How about this?')).toBeTruthy();
+    expect(within(replyEl).getByRole('figure', { name: 'Suggested change' }).textContent).toContain(
+      'const total = 2;',
+    );
     expect(replyEl.textContent).not.toContain('```');
   });
 });
@@ -169,43 +171,38 @@ describe('CommentThread reply actions', () => {
     );
   }
 
-  const buttonsOf = (container: HTMLElement, i: number) =>
-    [
-      ...container
-        .querySelectorAll('.comment-reply')
-        [i].querySelectorAll('.reply-buttons :is(.edit-btn, .delete-btn)'),
-    ].map((b) => b.textContent);
+  const replies = () => screen.getAllByRole('article');
+  const buttonsOf = (i: number) =>
+    within(replies()[i])
+      .queryAllByRole('button', { name: /^(Edit|Delete)$/ })
+      .map((b) => b.textContent);
 
   it('offers Edit on all but mirrored replies, and Delete on any saved one', () => {
-    const { container } = renderReplies([
+    renderReplies([
       reply('r1'),
       reply('r2', { author: 'Claude', author_kind: AuthorKind.Agent }),
       reply('r3', { author: 'github:octocat', source_url: 'https://github.com/o/r/pull/1#x' }),
       reply('temp-1'),
     ]);
-    expect(buttonsOf(container, 0)).toEqual(['Edit', 'Delete']);
-    expect(buttonsOf(container, 1)).toEqual(['Edit', 'Delete']);
-    expect(buttonsOf(container, 2)).toEqual(['Delete']);
-    expect(buttonsOf(container, 3)).toEqual([]);
+    expect(buttonsOf(0)).toEqual(['Edit', 'Delete']);
+    expect(buttonsOf(1)).toEqual(['Edit', 'Delete']);
+    expect(buttonsOf(2)).toEqual(['Delete']);
+    expect(buttonsOf(3)).toEqual([]);
   });
 
   it("shows each saved reply's edited mark and id in its footer", () => {
-    const { container } = renderReplies([
-      reply('r1', { edited_at: '2026-09-25 00:02:00' }),
-      reply('temp-1'),
-    ]);
-    const [saved, optimistic] = container.querySelectorAll('.comment-reply');
-    const footer = saved.querySelector('.reply-buttons')!;
-    expect(footer.querySelector('.edited-mark')).not.toBeNull();
-    expect(footer.querySelector('.comment-id')?.textContent).toBe('r1');
-    expect(optimistic.querySelector('.reply-buttons')).toBeNull();
+    renderReplies([reply('r1', { edited_at: '2026-09-25 00:02:00' }), reply('temp-1')]);
+    const [saved, optimistic] = replies();
+    expect(within(saved).getByText('(edited)')).toBeTruthy();
+    expect(within(saved).getByTitle('Copy reply ID').textContent).toBe('r1');
+    expect(within(optimistic).queryByRole('button')).toBeNull();
   });
 
   it('starts an edit that includes the parent comment uuid', () => {
     const setEditingComment: Mock<CommentThreadActions['setEditingComment']> =
       vi.fn<CommentThreadActions['setEditingComment']>();
-    const { container } = renderReplies([reply('r1')], { setEditingComment });
-    fireEvent.click(container.querySelector('.reply-buttons .edit-btn')!);
+    renderReplies([reply('r1')], { setEditingComment });
+    fireEvent.click(within(replies()[0]).getByRole('button', { name: 'Edit' }));
     expect(setEditingComment).toHaveBeenCalledWith({
       uuid: 'r1',
       content: 'text of r1',
@@ -216,14 +213,14 @@ describe('CommentThread reply actions', () => {
   it('replaces the reply with an edit box while editing it', () => {
     const editComment: Mock<CommentThreadActions['editComment']> =
       vi.fn<CommentThreadActions['editComment']>();
-    const { container } = renderReplies([reply('r1'), reply('r2')], {
+    renderReplies([reply('r1'), reply('r2')], {
       editingComment: { uuid: 'r1', content: 'new words', replyOf: 'c1' },
       editComment,
     });
-    const [first, second] = container.querySelectorAll('.comment-reply');
-    expect(first.querySelector('textarea')?.value).toBe('new words');
-    expect(first.querySelector('.reply-content')).toBeNull();
-    expect(second.querySelector('textarea')).toBeNull();
+    const [first, second] = replies();
+    expect(within(first).getByRole('textbox')).toHaveValue('new words');
+    expect(within(first).queryByText('text of r1')).toBeNull();
+    expect(within(second).queryByRole('textbox')).toBeNull();
     fireEvent.click(screen.getByText('Save'));
     expect(editComment).toHaveBeenCalled();
   });
@@ -231,8 +228,8 @@ describe('CommentThread reply actions', () => {
   it('calls deleteReply with the comment uuid and the reply uuid', () => {
     const deleteReply: Mock<CommentThreadActions['deleteReply']> =
       vi.fn<CommentThreadActions['deleteReply']>();
-    const { container } = renderReplies([reply('r1'), reply('r2')], { deleteReply });
-    fireEvent.click(container.querySelectorAll('.comment-reply')[1].querySelector('.delete-btn')!);
+    renderReplies([reply('r1'), reply('r2')], { deleteReply });
+    fireEvent.click(within(replies()[1]).getByRole('button', { name: 'Delete' }));
     expect(deleteReply).toHaveBeenCalledWith('c1', 'r2');
   });
 });

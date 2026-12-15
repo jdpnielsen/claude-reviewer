@@ -53,6 +53,7 @@ describe.each(Object.entries(storyModules))('%s', (_file, module) => {
 const NOT_COMPONENTS = new Set([
   'components/pr/comments/CommentThreadContext.tsx',
   'components/pr/comments/TargetedCommentContext.ts',
+  'components/pr/comments/actionProps.ts',
   'components/pr/comments/firstLineOf.ts',
   'components/app-shell/QueryProvider.tsx',
   'components/app-shell/MantineProviders.tsx',

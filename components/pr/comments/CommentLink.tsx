@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@mantine/core';
 import { File } from 'lucide-react';
 import Link from 'next/link';
 import type { MouseEvent, ReactNode } from 'react';
@@ -26,9 +27,14 @@ export default function CommentLink({
   children,
 }: CommentLinkProps) {
   return (
-    <Link
+    <Button
+      component={Link}
       href={commentHref(prId, comment.uuid, comment.commit_sha)}
-      className="view-file-btn"
+      // For the rules in globals.css that push it to the end of its row.
+      className="comment-link"
+      size="compact-xs"
+      variant="default"
+      leftSection={<File size={14} />}
       onClick={(e) => {
         // Rendered inside clickable/keyboard-toggled rows (ThreadRow's header).
         e.stopPropagation();
@@ -36,8 +42,7 @@ export default function CommentLink({
       }}
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <File size={14} />
       {children}
-    </Link>
+    </Button>
   );
 }

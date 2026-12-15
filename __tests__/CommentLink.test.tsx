@@ -88,13 +88,13 @@ describe('CollapsibleCommentThread as a link target', () => {
   it('opens a resolved thread when a link points at it', () => {
     const item = { comment: comment({ resolved: true }), replies: [] };
     const { container } = renderThread(item, 'c1');
-    expect(container.querySelector('.inline-comment')).not.toBeNull();
-    expect(container.querySelector('#comment-c1')?.classList).toContain('targeted');
+    expect(screen.getByRole('button', { expanded: true })).toBeTruthy();
+    expect(container.querySelector('#comment-c1')).toHaveAttribute('data-targeted');
   });
 
   it('leaves other resolved threads collapsed', () => {
     const item = { comment: comment({ resolved: true }), replies: [] };
-    const { container } = renderThread(item, 'other');
-    expect(container.querySelector('.inline-comment')).toBeNull();
+    renderThread(item, 'other');
+    expect(screen.getByRole('button', { expanded: false })).toBeTruthy();
   });
 });
