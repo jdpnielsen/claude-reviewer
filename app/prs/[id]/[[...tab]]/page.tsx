@@ -48,7 +48,9 @@ import RepoGoneNotice from '@/components/pr/RepoGoneNotice';
 import ReviewPanel from '@/components/pr/ReviewPanel';
 import StackNavigator from '@/components/pr/StackNavigator';
 import { TargetedCommentContext } from '@/components/pr/TargetedCommentContext';
+import ErrorState from '@/components/ui/ErrorState';
 import LoadingBar from '@/components/ui/LoadingBar';
+import LoadingState from '@/components/ui/LoadingState';
 import Notice from '@/components/ui/Notice';
 import { ApiError, buildQuery } from '@/lib/api-client';
 import { isFixupishSubject } from '@/lib/autosquash';
@@ -534,7 +536,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   if (prQuery.isPending || isUnknownCommitError) {
     return (
       <main className="container">
-        <div className="loading">Loading PR...</div>
+        <LoadingState>Loading PR...</LoadingState>
       </main>
     );
   }
@@ -542,7 +544,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   if (prQuery.error || !data) {
     return (
       <main className="container">
-        <div className="error">{prQuery.error?.message || 'PR not found'}</div>
+        <ErrorState>{prQuery.error?.message || 'PR not found'}</ErrorState>
         <Link href="/">Back to list</Link>
       </main>
     );

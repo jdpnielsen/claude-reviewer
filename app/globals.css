@@ -2167,16 +2167,6 @@ div.resolution-mode-badge {
   opacity: 0.6;
 }
 
-.loading,
-.error {
-  text-align: center;
-  padding: 4rem;
-  color: #8b949e;
-}
-
-/* Same amber used for orphaned comments/conversations (.inline-comment.orphaned,
-   .status-icon.orphaned) - this banner appears for the same underlying reason,
-   a stale anchor that couldn't be fully relocated. */
 .notice {
   display: flex;
   align-items: center;
@@ -2394,14 +2384,10 @@ div.resolution-mode-badge {
   border-bottom: 1px solid #30363d;
 }
 
-.no-file-selected {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* No file selected: centred in the viewer's full height. */
+.browse-main > .empty-state {
   justify-content: center;
   height: 100%;
-  color: #8b949e;
-  gap: 1rem;
 }
 
 .file-viewer {
@@ -2609,25 +2595,6 @@ div.resolution-mode-badge {
 
 .filter-tab.active .count {
   background: #484f58;
-}
-
-.no-conversations {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 4rem 2rem;
-  color: #8b949e;
-  text-align: center;
-}
-
-.no-conversations svg {
-  margin-bottom: 1rem;
-  opacity: 0.5;
-}
-
-.no-conversations p {
-  margin: 0 0 1rem;
 }
 
 .browse-link {
@@ -3463,15 +3430,31 @@ div.resolution-mode-badge {
   color: inherit;
 }
 
-.loading-state,
-.empty-state {
-  text-align: center;
+/* LoadingState, ErrorState and EmptyState. */
+.page-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   padding: 4rem 2rem;
   color: #8b949e;
+  text-align: center;
 }
 
-.empty-state h2 {
-  margin: 1rem 0 0.5rem;
+.page-state--error {
+  color: #f85149;
+}
+
+.empty-state p {
+  margin: 0.5rem 0 0;
+}
+
+.empty-state__icon {
+  margin-bottom: 0.5rem;
+  opacity: 0.5;
+}
+
+.empty-state__title {
+  margin: 0.5rem 0 0;
   font-size: 1.25rem;
   color: #c9d1d9;
 }

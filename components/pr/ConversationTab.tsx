@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import ThreadRow from './ThreadRow';
 import type { Comment, CommentWithReplies, CommitInfo } from '@/app/prs/[id]/types';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface ConversationTabProps {
   prId: string;
@@ -49,10 +50,9 @@ export default function ConversationTab({
   if (comments.length === 0) {
     return (
       <div className="conversation-tab">
-        <div className="no-conversations">
-          <MessageSquare size={32} />
+        <EmptyState icon={MessageSquare}>
           <p>No comments on this PR yet.</p>
-        </div>
+        </EmptyState>
       </div>
     );
   }

@@ -9,6 +9,9 @@ import ConversationGroups from '@/components/browse/ConversationGroups';
 import ConversationsHeader from '@/components/browse/ConversationsHeader';
 import RepoPathPicker from '@/components/browse/RepoPathPicker';
 import { useConfirm } from '@/components/ConfirmDialog';
+import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
+import LoadingState from '@/components/ui/LoadingState';
 import { ConversationStatus } from '@/lib/enum';
 import {
   useAddReplyMutation,
@@ -163,17 +166,16 @@ export default function ConversationsListPage() {
             onFilterChange={setFilter}
           />
 
-          {loading && <div className="loading">Loading conversations...</div>}
-          {error && <div className="error">{error}</div>}
+          {loading && <LoadingState>Loading conversations...</LoadingState>}
+          {error && <ErrorState>{error}</ErrorState>}
 
           {!loading && conversations.length === 0 && (
-            <div className="no-conversations">
-              <MessageSquare size={48} />
+            <EmptyState icon={MessageSquare}>
               <p>No conversations found</p>
               <Link href="/browse" className="browse-link">
                 Browse files to start a conversation
               </Link>
-            </div>
+            </EmptyState>
           )}
 
           {!loading && Object.keys(groupedConversations).length > 0 && (
