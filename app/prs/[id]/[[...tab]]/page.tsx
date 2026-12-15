@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Center, Group, Loader } from '@mantine/core';
+import { Alert, Group, Loader } from '@mantine/core';
 import { AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -50,6 +50,7 @@ import PRHeader from '@/components/pr/header/PRHeader';
 import PRTabs, { type PRViewTab } from '@/components/pr/header/PRTabs';
 import RepoGoneNotice from '@/components/pr/header/RepoGoneNotice';
 import StackNavigator from '@/components/pr/header/StackNavigator';
+import PRPageSkeleton from '@/components/pr/PRPageSkeleton';
 import ReviewPanel from '@/components/pr/ReviewPanel';
 import { ApiError, buildQuery } from '@/lib/api-client';
 import { isFixupishSubject } from '@/lib/autosquash';
@@ -535,16 +536,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   };
 
   if (prQuery.isPending || isUnknownCommitError) {
-    return (
-      <main className="container">
-        <Center py={64} c="dimmed" role="status">
-          <Group gap="xs">
-            <Loader size="sm" />
-            Loading PR...
-          </Group>
-        </Center>
-      </main>
-    );
+    return <PRPageSkeleton withSidebar={activeTab === 'files'} />;
   }
 
   if (prQuery.error || !data) {
