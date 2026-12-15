@@ -6,6 +6,7 @@ import {
   commits,
   commitSpecificThread,
   PR_ID,
+  pr,
   resolvedThread,
 } from '../../../.storybook/fixtures';
 import { withThreadActions } from '../../../.storybook/thread-actions';
@@ -16,6 +17,8 @@ const meta = {
   decorators: [withThreadActions],
   args: {
     prId: PR_ID,
+    description: pr.description,
+    onSaveDescription: fn(async () => {}),
     comments: [...comments, commitSpecificThread],
     commits,
     onJumpToComment: fn(),

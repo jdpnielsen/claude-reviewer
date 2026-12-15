@@ -4,11 +4,14 @@ import { EmptyState, Stack, Title } from '@mantine/core';
 import { MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 
+import PRDescription from './PRDescription';
 import ThreadRow from './ThreadRow';
 import type { Comment, CommentWithReplies, CommitInfo } from '@/app/prs/[id]/types';
 
 interface ConversationTabProps {
   prId: string;
+  description: string;
+  onSaveDescription: (description: string) => Promise<unknown>;
   comments: CommentWithReplies[];
   commits: CommitInfo[];
   onJumpToComment: (comment: Comment) => void;
@@ -20,6 +23,8 @@ function byCreatedAtAsc(a: CommentWithReplies, b: CommentWithReplies) {
 
 export default function ConversationTab({
   prId,
+  description,
+  onSaveDescription,
   comments,
   commits,
   onJumpToComment,
@@ -47,18 +52,24 @@ export default function ConversationTab({
   const unresolved = comments.filter((c) => !c.comment.resolved).sort(byCreatedAtAsc);
   const resolved = comments.filter((c) => c.comment.resolved).sort(byCreatedAtAsc);
 
-  if (comments.length === 0) {
-    return (
-      <EmptyState
-        py={64}
-        icon={<MessageSquare size={48} strokeWidth={1} />}
-        description="No comments on this PR yet."
-      />
-    );
-  }
-
   return (
     <Stack gap={24}>
+      {/* Keyed so moving to another PR closes an open editor rather than
+          carrying its draft over. Clamped while there are unresolved threads,
+          so a long description doesn't push them off the screen. */}
+      <PRDescription
+        key={prId}
+        description={description}
+        clamp={unresolved.length > 0}
+        onSave={onSaveDescription}
+      />
+      {comments.length === 0 && (
+        <EmptyState
+          py={64}
+          icon={<MessageSquare size={48} strokeWidth={1} />}
+          description="No comments on this PR yet."
+        />
+      )}
       {unresolved.length > 0 && (
         <Stack component="section" gap="sm">
           <Title order={3} fz="sm" c="dimmed" px={4}>

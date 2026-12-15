@@ -23,7 +23,6 @@ const meta = {
     onReopen: fn(),
     onSync: fn(),
     onDelete: fn(),
-    onSaveDescription: fn(async () => {}),
   },
 } satisfies Meta<typeof PRHeader>;
 
@@ -46,10 +45,6 @@ export const Merged: Story = {
 
 export const Closed: Story = {
   args: withStatus(PullRequestStatus.Closed),
-};
-
-export const NoDescription: Story = {
-  args: { pr: { ...pr, description: '' } },
 };
 
 export const Busy: Story = {

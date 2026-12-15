@@ -12,7 +12,7 @@
 import { render, screen, fireEvent } from '../test-config/render';
 import CollapsibleDescription, {
   CLAMP_HEIGHT,
-} from '@/components/pr/header/CollapsibleDescription';
+} from '@/components/pr/conversation/CollapsibleDescription';
 
 const LONG_DESCRIPTION = [
   'A one-line summary that survives the clamp.',
