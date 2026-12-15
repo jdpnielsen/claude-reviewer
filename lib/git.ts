@@ -443,7 +443,7 @@ export interface CommitCorrespondence {
  * Match commits from an old `oldBase..oldHead` range to their counterparts in
  * a new `newBase..newHead` range after a rebase/amend/force-push, so callers
  * can relocate anything keyed to the old SHAs (comments, `commit_relocations`
- * rows). Two-tier, in order, greedy and deterministic (oldest-first, per each
+ * rows). Three-tier, in order, greedy and deterministic (oldest-first, per each
  * range's own commit order) - no positional/index-based fallback, so a commit
  * split into several (or dropped outright) is left unmatched rather than
  * guessed at:
@@ -451,6 +451,8 @@ export interface CommitCorrespondence {
  * 1. Patch-id: survives a pure rebase/reorder (diff content unchanged).
  * 2. Commit message: catches an amend that changed the diff but kept the
  *    message.
+ * 3. Commit subject: catches a commit whose diff and message body both
+ *    changed, when no other remaining commit on either side has its subject.
  *
  * `oldShas` (from `listCommits`, not from the patch-id/message passes) is the
  * ground truth for which old commits need an answer - if patch-id/log
@@ -565,14 +567,16 @@ function matchCommits(
     computeMessageEntries(cwd, oldRevs).map((e) => [e.sha, e.message]),
   );
   const newByMessage = new Map<string, string[]>();
+  const newMessageBySha = new Map<string, string>();
   for (const { sha, message } of computeMessageEntries(cwd, newRevs)) {
     if (claimedNewShas.has(sha)) continue;
+    newMessageBySha.set(sha, message);
     const list = newByMessage.get(message);
     if (list) list.push(sha);
     else newByMessage.set(message, [sha]);
   }
 
-  const unmatched: string[] = [];
+  const afterMessage: string[] = [];
   for (const sha of afterPatchId) {
     const message = oldMessageBySha.get(sha);
     const candidates = message ? newByMessage.get(message) : undefined;
@@ -581,11 +585,50 @@ function matchCommits(
       matched.set(sha, next);
       claimedNewShas.add(next);
     } else {
+      afterMessage.push(sha);
+    }
+  }
+
+  if (afterMessage.length === 0) return { matched, unmatched: [] };
+
+  // Subject fallback for a commit whose diff and message body both changed
+  // (a fixup folded in and the body reworded in the same rebase). A subject
+  // is less specific than a whole message, so it only matches when exactly
+  // one remaining old commit and exactly one unclaimed new commit have it.
+  const subjectOf = (message: string) => message.slice(0, message.indexOf('\n'));
+  const oldBySubject = groupBy(
+    afterMessage.filter((sha) => oldMessageBySha.has(sha)),
+    (sha) => subjectOf(oldMessageBySha.get(sha)!),
+  );
+  const newBySubject = groupBy([...newByMessage.values()].flat(), (sha) =>
+    subjectOf(newMessageBySha.get(sha)!),
+  );
+
+  const unmatched: string[] = [];
+  for (const sha of afterMessage) {
+    const message = oldMessageBySha.get(sha);
+    const subject = message === undefined ? undefined : subjectOf(message);
+    const olds = subject === undefined ? undefined : oldBySubject.get(subject);
+    const news = subject === undefined ? undefined : newBySubject.get(subject);
+    if (olds?.length === 1 && news?.length === 1) {
+      matched.set(sha, news[0]);
+    } else {
       unmatched.push(sha);
     }
   }
 
   return { matched, unmatched };
+}
+
+function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const list = groups.get(k);
+    if (list) list.push(item);
+    else groups.set(k, [item]);
+  }
+  return groups;
 }
 
 export interface AbsorbedCommit {

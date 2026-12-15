@@ -390,6 +390,44 @@ describe('computeCommitCorrespondence', () => {
     expect(result.unmatched).toEqual([]);
   });
 
+  test('falls back to the subject when the diff and the message body both changed', () => {
+    fs.writeFileSync(path.join(repoDir, 'a.txt'), 'content a\n');
+    runGit(repoDir, ['add', 'a.txt']);
+    const oldA = commitWithDate(repoDir, 'add a\n\nFirst body.', '2024-01-02T00:00:00');
+
+    runGit(repoDir, ['-c', 'advice.detachedHead=false', 'checkout', base]);
+    fs.writeFileSync(path.join(repoDir, 'a.txt'), 'content a, amended\n');
+    runGit(repoDir, ['add', 'a.txt']);
+    const newA = commitWithDate(repoDir, 'add a\n\nReworded body.', '2024-02-01T00:00:00');
+
+    const result = computeCommitCorrespondence(repoDir, base, oldA, base, newA);
+    expect(Object.fromEntries(result.matched)).toEqual({ [oldA]: newA });
+    expect(result.unmatched).toEqual([]);
+  });
+
+  test('leaves commits unmatched when their subject is not unique', () => {
+    fs.writeFileSync(path.join(repoDir, 'a.txt'), 'content a\n');
+    runGit(repoDir, ['add', 'a.txt']);
+    const oldA = commitWithDate(repoDir, 'tweak\n\nOne.', '2024-01-02T00:00:00');
+
+    fs.writeFileSync(path.join(repoDir, 'b.txt'), 'content b\n');
+    runGit(repoDir, ['add', 'b.txt']);
+    const oldB = commitWithDate(repoDir, 'tweak\n\nTwo.', '2024-01-03T00:00:00');
+
+    runGit(repoDir, ['-c', 'advice.detachedHead=false', 'checkout', base]);
+    fs.writeFileSync(path.join(repoDir, 'a.txt'), 'content a, amended\n');
+    runGit(repoDir, ['add', 'a.txt']);
+    commitWithDate(repoDir, 'tweak\n\nThree.', '2024-02-01T00:00:00');
+
+    fs.writeFileSync(path.join(repoDir, 'b.txt'), 'content b, amended\n');
+    runGit(repoDir, ['add', 'b.txt']);
+    const newB = commitWithDate(repoDir, 'tweak\n\nFour.', '2024-02-02T00:00:00');
+
+    const result = computeCommitCorrespondence(repoDir, base, oldB, base, newB);
+    expect(result.matched.size).toBe(0);
+    expect(result.unmatched).toEqual([oldA, oldB]);
+  });
+
   test('leaves a dropped commit unmatched', () => {
     fs.writeFileSync(path.join(repoDir, 'a.txt'), 'content a\n');
     runGit(repoDir, ['add', 'a.txt']);
