@@ -1,7 +1,8 @@
-import { ChevronDown, ChevronRight, Code, ExternalLink, Eye } from 'lucide-react';
+import { Code, ExternalLink, Eye } from 'lucide-react';
 
 import ReviewedToggle from '../ReviewedToggle';
 import type { FileInfo, ReviewedVia } from '@/app/prs/[id]/types';
+import DisclosureRow from '@/components/ui/DisclosureRow';
 
 interface FileDiffHeaderProps {
   file: FileInfo;
@@ -33,19 +34,12 @@ export default function FileDiffHeader({
 }: FileDiffHeaderProps) {
   return (
     <div className="file-header">
-      <div
+      <DisclosureRow
         className="file-header-left"
-        role="button"
-        tabIndex={0}
-        onClick={onToggle}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onToggle();
-          }
-        }}
+        expanded={isExpanded}
+        onToggle={onToggle}
+        chevronSize={16}
       >
-        {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         <span className="file-path">{file.path}</span>
         <span className="file-badge">{file.changeType}</span>
         {modeChange && (
@@ -53,7 +47,7 @@ export default function FileDiffHeader({
             {modeChange.from} → {modeChange.to}
           </span>
         )}
-      </div>
+      </DisclosureRow>
       {preview && isExpanded && (
         <button
           className={`preview-toggle ${preview.active ? 'active' : ''}`}
