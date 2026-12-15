@@ -27,7 +27,6 @@ import {
 import Link from 'next/link';
 import { useState } from 'react';
 
-import PRDescription from './PRDescription';
 import type { PullRequest } from '@/app/prs/[id]/types';
 import PRStatusBadge from '@/components/shared/PRStatusBadge';
 import CopyableText from '@/components/shared/ui/CopyableText';
@@ -50,7 +49,6 @@ interface PRHeaderProps {
   onReopen: () => void;
   onSync: () => void;
   onDelete: () => void;
-  onSaveDescription: (description: string) => Promise<unknown>;
 }
 
 export default function PRHeader({
@@ -65,7 +63,6 @@ export default function PRHeader({
   onReopen,
   onSync,
   onDelete,
-  onSaveDescription,
 }: PRHeaderProps) {
   const [deleteBranch, setDeleteBranch] = useState(true);
   const close = (merged: boolean) => onClose(merged, repoAvailable && deleteBranch);
@@ -229,10 +226,6 @@ export default function PRHeader({
           </CopyableText>
         </Code>
       </Group>
-
-      {/* Keyed so moving between PRs starts collapsed (and not editing)
-          again rather than inheriting the previous PR's state. */}
-      <PRDescription key={pr.uuid} description={pr.description} onSave={onSaveDescription} />
     </Box>
   );
 }

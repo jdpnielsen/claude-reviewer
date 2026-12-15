@@ -1,12 +1,12 @@
 import { vi } from 'vitest';
 
 /**
- * Tests for editing the PR description in the header: the Edit / Add
- * description entry points, the Write/Preview editor, saving (and keeping the
+ * Tests for the PR description on the Conversation tab: that it renders as
+ * markdown, in full unless clamped, the Edit / Add description entry points, the Write/Preview editor, saving (and keeping the
  * draft when a save fails), and that cancelling a changed draft asks first.
  */
 import { act, fireEvent, render, screen, waitFor, within } from '../test-config/render';
-import PRDescription from '@/components/pr/header/PRDescription';
+import PRDescription from '@/components/pr/conversation/PRDescription';
 
 function renderDescription(
   description: string,
@@ -19,6 +19,34 @@ function renderDescription(
 const textarea = () => screen.getByRole('textbox', { name: 'Markdown' }) as HTMLTextAreaElement;
 
 describe('PRDescription', () => {
+  test('the description renders as markdown, not as literal source text', () => {
+    renderDescription('## Why\n\nIt uses `flags` and a list:\n\n- one\n- two');
+
+    expect(screen.getByRole('heading', { name: 'Why' })).toBeInTheDocument();
+    expect(screen.getByText('flags').tagName).toBe('CODE');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    // The raw markdown must not survive as text.
+    expect(screen.queryByText(/## Why/)).not.toBeInTheDocument();
+  });
+
+  test('a fenced code block in the description keeps its line breaks', () => {
+    const { container } = renderDescription(
+      'Run it:\n\n```bash\nclaude-reviewer update abc123\n```',
+    );
+
+    // A <pre> is what preserves the newlines a plain <p> would have collapsed.
+    expect(container.querySelector('.markdown-body pre')).not.toBeNull();
+    expect(container.textContent).toContain('claude-reviewer update abc123');
+  });
+
+  test('the description shows in full unless clamped', () => {
+    const { container, rerender } = renderDescription('## Why\n\nBecause.');
+    expect(container.querySelector('.mantine-Spoiler-root')).toBeNull();
+
+    rerender(<PRDescription description={'## Why\n\nBecause.'} clamp onSave={async () => {}} />);
+    expect(container.querySelector('.mantine-Spoiler-root')).not.toBeNull();
+  });
+
   test('an empty description offers "Add description" and no description block', () => {
     const { container } = renderDescription('');
     expect(screen.getByRole('button', { name: /add description/i })).toBeInTheDocument();

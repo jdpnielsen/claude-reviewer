@@ -16,10 +16,6 @@
   }
 }
 
-.root {
-  margin-top: 1rem;
-}
-
 .control {
   font-size: var(--mantine-font-size-xs);
 }

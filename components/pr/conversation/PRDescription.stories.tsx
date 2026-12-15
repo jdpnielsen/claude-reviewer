@@ -23,3 +23,7 @@ export const Editing: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Edit' }));
   },
 };
+
+export const Clamped: Story = {
+  args: { clamp: true },
+};

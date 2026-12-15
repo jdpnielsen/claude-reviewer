@@ -5,8 +5,7 @@ import { vi } from 'vitest';
  * checkout is gone (see isRepoAvailable in lib/git.ts) - Sync and AI Review
  * both shell out to git in the repo, so they have to be disabled; Close and
  * Delete are database-only and must stay usable, since Delete is the only way
- * such a PR can be cleared out at all - plus that the description renders as
- * markdown rather than as one flat paragraph, and that the branch info reads
+ * such a PR can be cleared out at all - plus that the branch info reads
  * target-first with both branches copyable.
  */
 import { render, screen, fireEvent } from '../test-config/render';
@@ -45,7 +44,6 @@ function renderHeader(
       onReopen={() => {}}
       onSync={() => {}}
       onDelete={onDelete}
-      onSaveDescription={async () => {}}
     />,
   );
 }
@@ -114,36 +112,6 @@ describe('PRHeader', () => {
     // The confirmation lives in the page (useConfirm), so the button itself
     // only reports the intent.
     expect(onDelete).toHaveBeenCalledTimes(1);
-  });
-
-  test('the description renders as markdown, not as literal source text', () => {
-    renderHeader(true, () => {}, {
-      ...basePR,
-      description: '## Why\n\nIt uses `flags` and a list:\n\n- one\n- two',
-    });
-
-    expect(screen.getByRole('heading', { name: 'Why' })).toBeInTheDocument();
-    expect(screen.getByText('flags').tagName).toBe('CODE');
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
-    // The raw markdown must not survive as text.
-    expect(screen.queryByText(/## Why/)).not.toBeInTheDocument();
-  });
-
-  test('a fenced code block in the description keeps its line breaks', () => {
-    const { container } = renderHeader(true, () => {}, {
-      ...basePR,
-      description: 'Run it:\n\n```bash\nclaude-reviewer update abc123\n```',
-    });
-
-    // A <pre> is what preserves the newlines a plain <p> would have collapsed.
-    expect(container.querySelector('.markdown-body pre')).not.toBeNull();
-    expect(container.textContent).toContain('claude-reviewer update abc123');
-  });
-
-  test('no description means no empty description block', () => {
-    const { container } = renderHeader(true);
-
-    expect(container.querySelector('.markdown-body')).toBeNull();
   });
 
   test('branch info reads target first, and clicking either branch copies it', () => {

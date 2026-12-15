@@ -636,7 +636,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
         onReopen={reopenPR}
         onSync={syncPR}
         onDelete={deletePR}
-        onSaveDescription={(description) => updateDescriptionMutation.mutateAsync(description)}
       />
 
       <div ref={tabbarRef} className="pr-tabbar">
@@ -778,6 +777,10 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
                 // which commit is selected in the sidebar (see getFileComments
                 // above, which the Files tab uses instead).
                 <ConversationTab
+                  description={pr.description}
+                  onSaveDescription={(description) =>
+                    updateDescriptionMutation.mutateAsync(description)
+                  }
                   comments={comments}
                   commits={labelCommits}
                   prId={id}
