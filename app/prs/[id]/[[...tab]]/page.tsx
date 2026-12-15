@@ -19,6 +19,7 @@ import {
   useMarkCommitReviewedMutation,
   useMarkFileReviewedMutation,
   usePRCommentsPollQuery,
+  usePrefetchAdjacentPRs,
   usePRQuery,
   useRequestAIReviewMutation,
   useSetPRStatusMutation,
@@ -89,6 +90,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const prQuery = usePRQuery(id, selectedCommit, view);
   // Deliberately a separate, always-polled query - see queries.ts for why.
   const commentsQuery = usePRCommentsPollQuery(id);
+  usePrefetchAdjacentPRs(prQuery.data?.adjacentPRs);
 
   const addCommentMutation = useAddCommentMutation(id);
   const submitReviewMutation = useSubmitReviewMutation(id);
