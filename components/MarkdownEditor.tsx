@@ -9,7 +9,6 @@ import {
   List,
   ListChecks,
   ListOrdered,
-  Loader2,
   Quote,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -17,6 +16,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useConfirm } from '@/components/ConfirmDialog';
 import MarkdownContent from '@/components/pr/MarkdownContent';
+import Spinner from '@/components/ui/Spinner';
 import {
   applyEdit,
   insertLink,
@@ -272,7 +272,7 @@ export default function MarkdownEditor({
         </span>
         <div className="comment-actions">
           <button type="button" onClick={() => void save()} disabled={saving}>
-            {saving ? <Loader2 size={12} className="animate-spin" /> : null}
+            {saving ? <Spinner size={12} /> : null}
             {saving ? 'Saving…' : 'Save'}
           </button>
           <button type="button" className="cancel" onClick={() => void cancel()} disabled={saving}>

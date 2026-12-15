@@ -9,13 +9,13 @@ import {
   AlertCircle,
   File,
   GitCommit,
-  Loader2,
   MessageSquare,
   Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 
 import type { Conversation, ConversationMessage } from '@/app/browse/conversations/types';
+import Spinner from '@/components/ui/Spinner';
 import { AuthorKind, ConversationStatus } from '@/lib/enum';
 import { formatDateTime } from '@/lib/format';
 
@@ -147,11 +147,7 @@ export default function ConversationItem({
                   }}
                   disabled={claudeResponding === conv.uuid}
                 >
-                  {claudeResponding === conv.uuid ? (
-                    <Loader2 size={14} className="spinning" />
-                  ) : (
-                    <Bot size={14} />
-                  )}
+                  {claudeResponding === conv.uuid ? <Spinner /> : <Bot size={14} />}
                   {claudeResponding === conv.uuid ? 'Thinking...' : 'Ask Claude'}
                 </button>
                 <button
@@ -162,11 +158,7 @@ export default function ConversationItem({
                   }}
                   disabled={claudeResponding === conv.uuid}
                 >
-                  {claudeResponding === conv.uuid ? (
-                    <Loader2 size={14} className="spinning" />
-                  ) : (
-                    <GitCommit size={14} />
-                  )}
+                  {claudeResponding === conv.uuid ? <Spinner /> : <GitCommit size={14} />}
                   Ask & Commit
                 </button>
               </>

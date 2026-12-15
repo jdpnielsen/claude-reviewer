@@ -2936,19 +2936,6 @@ div.resolution-mode-badge {
   cursor: wait;
 }
 
-.spinning {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .claude-status-message {
   padding: 0.5rem 0.75rem;
   margin-top: 0.5rem;
@@ -3047,7 +3034,7 @@ div.resolution-mode-badge {
   font-family: monospace;
 }
 
-/* Spin animation for loading states */
+/* Spinner */
 @keyframes spin {
   from {
     transform: rotate(0deg);
@@ -3057,7 +3044,7 @@ div.resolution-mode-badge {
   }
 }
 
-.animate-spin {
+.spinner {
   animation: spin 1s linear infinite;
 }
 
