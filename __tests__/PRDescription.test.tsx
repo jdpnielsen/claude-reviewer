@@ -1,11 +1,11 @@
+import { vi } from 'vitest';
+
 /**
  * Tests for editing the PR description in the header: the Edit / Add
  * description entry points, the Write/Preview editor, saving (and keeping the
  * draft when a save fails), and that cancelling a changed draft asks first.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { vi } from 'vitest';
-
+import { act, fireEvent, render, screen, waitFor } from '../test-config/render';
 import PRDescription from '@/components/pr/header/PRDescription';
 import { ConfirmProvider } from '@/components/shared/ui/ConfirmDialog';
 

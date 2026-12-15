@@ -1,8 +1,8 @@
-import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import AuthorBadge from '../components/pr/comments/AuthorBadge';
 import { AuthorKind } from '../lib/enum';
+import { render } from '../test-config/render';
 
 describe('AuthorBadge', () => {
   it("marks an agent's comment as an AI review", () => {

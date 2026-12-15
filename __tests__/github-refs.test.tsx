@@ -1,8 +1,8 @@
-import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import MarkdownContent from '../components/shared/markdown/MarkdownContent';
 import { shortenGitHubUrl } from '../lib/github-refs';
+import { render } from '../test-config/render';
 
 const SHA = '1f9cde2f063fb4dd7f38d1625a21d6d5c845b447';
 const REPO = 'https://github.com/o/r';

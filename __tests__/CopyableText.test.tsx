@@ -1,7 +1,7 @@
-import { render, screen, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
+import { render, screen, fireEvent } from '../test-config/render';
 import CopyableText from '@/components/shared/ui/CopyableText';
 
 describe('CopyableText', () => {

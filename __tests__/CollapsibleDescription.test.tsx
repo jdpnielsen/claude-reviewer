@@ -8,8 +8,7 @@
  * description would look like it fits. Each test stubs those two to stand in
  * for "content taller than the clamp" or "content that fits".
  */
-import { render, screen, fireEvent } from '@testing-library/react';
-
+import { render, screen, fireEvent } from '../test-config/render';
 import CollapsibleDescription from '@/components/pr/header/CollapsibleDescription';
 
 const LONG_DESCRIPTION = [
