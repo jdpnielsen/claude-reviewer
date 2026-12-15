@@ -288,11 +288,17 @@ export const getRangeTextFromDiff = (
   return result;
 };
 
+// The line a comment's anchor content matched - see findAnchorMatchInDiff.
+export interface AnchorMatch {
+  anchorLine: number;
+  lineType: LineType;
+}
+
 // Tries to place a comment made against one specific commit's diff at its
 // corresponding line in a DIFFERENT diff (the cumulative one) - so it can
 // render inline there instead of only in a separate commit-tagged list. Matches
 // on the comment's captured anchor_content (exact, trimmed) among diffLines on
-// the requested side, using the same side-matching rule FileDiffCard's own
+// the requested side, using the same side-matching rule DiffLines' own
 // inline-comment lookup uses (an Old-side comment only matches a removed
 // line; a New-side comment matches an added OR an unchanged context line).
 // A single match is trusted outright; multiple exact-content matches (e.g. a
@@ -306,7 +312,7 @@ export const findAnchorMatchInDiff = (
   anchorContextBefore: string | null,
   anchorContextAfter: string | null,
   lineType: LineType,
-): { anchorLine: number; lineType: LineType } | null => {
+): AnchorMatch | null => {
   if (!anchorContent) return null;
   const trimmedAnchor = anchorContent.trim();
 

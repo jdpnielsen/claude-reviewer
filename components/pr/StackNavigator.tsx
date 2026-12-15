@@ -3,13 +3,11 @@
 import { AlertTriangle, GitPullRequest, Layers } from 'lucide-react';
 import Link from 'next/link';
 
-import type { PRData } from '@/app/prs/[id]/types';
 import { statusConfig } from '@/app/prs/[id]/utils';
 import CopyableText from '@/components/CopyableText';
 import StackRail from '@/components/StackRail';
+import type { StackEntry } from '@/lib/stack';
 import { treeGuides } from '@/lib/stack-grouping';
-
-type StackEntry = NonNullable<PRData['stack']>[number];
 
 interface StackNavigatorProps {
   stack: StackEntry[];

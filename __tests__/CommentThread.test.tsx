@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
 import type { Comment, CommentReply } from '../app/prs/[id]/types';
-import CommentThread, { type CommentThreadProps } from '../components/pr/CommentThread';
+import CommentThread from '../components/pr/CommentThread';
+import type { CommentThreadActions } from '../components/pr/CommentThreadContext';
 import { AuthorKind, CommentResolutionMode, CommentTargetType, LineType } from '../lib/enum';
+import { WithThreadActions } from './helpers/thread-actions';
 
 type WriteText = (text: string) => Promise<void>;
 
@@ -36,23 +38,10 @@ function comment(uuid: string): Comment {
 }
 
 function renderThread(uuid: string) {
-  const noop = () => {};
   return render(
-    <CommentThread
-      item={{ comment: comment(uuid), replies: [] }}
-      editingComment={null}
-      setEditingComment={noop}
-      editComment={noop}
-      resolveComment={noop}
-      deleteComment={noop}
-      deleteReply={noop}
-      replyingTo={null}
-      setReplyingTo={noop}
-      replyContent=""
-      setReplyContent={noop}
-      addReply={noop}
-      insertReplySuggestion={noop}
-    />,
+    <WithThreadActions>
+      <CommentThread item={{ comment: comment(uuid), replies: [] }} />
+    </WithThreadActions>,
   );
 }
 
@@ -87,23 +76,10 @@ describe('CommentThread suggestions in replies', () => {
   });
 
   function renderReplying(overrides: Partial<Comment>, onInsert = vi.fn<(c: Comment) => void>()) {
-    const noop = () => {};
     render(
-      <CommentThread
-        item={{ comment: { ...comment('c1'), ...overrides }, replies: [] }}
-        editingComment={null}
-        setEditingComment={noop}
-        editComment={noop}
-        resolveComment={noop}
-        deleteComment={noop}
-        deleteReply={noop}
-        replyingTo="c1"
-        setReplyingTo={noop}
-        replyContent=""
-        setReplyContent={noop}
-        addReply={noop}
-        insertReplySuggestion={onInsert}
-      />,
+      <WithThreadActions actions={{ replyingTo: 'c1', insertReplySuggestion: onInsert }}>
+        <CommentThread item={{ comment: { ...comment('c1'), ...overrides }, replies: [] }} />
+      </WithThreadActions>,
     );
     return onInsert;
   }
@@ -125,26 +101,15 @@ describe('CommentThread suggestions in replies', () => {
   });
 
   it("renders a reply's suggestion as a block, not raw fence text", () => {
-    const noop = () => {};
     const { container } = render(
-      <CommentThread
-        item={{
-          comment: comment('c1'),
-          replies: [reply('How about this?\n\n```suggestion\nconst total = 2;\n```')],
-        }}
-        editingComment={null}
-        setEditingComment={noop}
-        editComment={noop}
-        resolveComment={noop}
-        deleteComment={noop}
-        deleteReply={noop}
-        replyingTo={null}
-        setReplyingTo={noop}
-        replyContent=""
-        setReplyContent={noop}
-        addReply={noop}
-        insertReplySuggestion={noop}
-      />,
+      <WithThreadActions>
+        <CommentThread
+          item={{
+            comment: comment('c1'),
+            replies: [reply('How about this?\n\n```suggestion\nconst total = 2;\n```')],
+          }}
+        />
+      </WithThreadActions>,
     );
     const replyEl = container.querySelector('.comment-reply')!;
     expect(replyEl.querySelector('.reply-content')?.textContent).toBe('How about this?');
@@ -155,7 +120,6 @@ describe('CommentThread suggestions in replies', () => {
 
 describe('CommentThread edited marks', () => {
   it('marks an edited comment and an edited reply, and nothing else', () => {
-    const noop = () => {};
     const reply = (uuid: string, edited_at: string | null): CommentReply => ({
       id: 2,
       uuid,
@@ -167,24 +131,14 @@ describe('CommentThread edited marks', () => {
       created_at: '2026-09-25T00:01:00Z',
     });
     render(
-      <CommentThread
-        item={{
-          comment: { ...comment('c1'), edited_at: '2026-09-25 00:05:00' },
-          replies: [reply('r1', '2026-09-25 00:06:00'), reply('r2', null)],
-        }}
-        editingComment={null}
-        setEditingComment={noop}
-        editComment={noop}
-        resolveComment={noop}
-        deleteComment={noop}
-        deleteReply={noop}
-        replyingTo={null}
-        setReplyingTo={noop}
-        replyContent=""
-        setReplyContent={noop}
-        addReply={noop}
-        insertReplySuggestion={noop}
-      />,
+      <WithThreadActions>
+        <CommentThread
+          item={{
+            comment: { ...comment('c1'), edited_at: '2026-09-25 00:05:00' },
+            replies: [reply('r1', '2026-09-25 00:06:00'), reply('r2', null)],
+          }}
+        />
+      </WithThreadActions>,
     );
     const marks = screen.getAllByText('(edited)');
     expect(marks.map((m) => m.getAttribute('title'))).toEqual([
@@ -207,28 +161,11 @@ describe('CommentThread reply actions', () => {
     ...over,
   });
 
-  function renderReplies(
-    replies: CommentReply[],
-    props: Partial<Parameters<typeof CommentThread>[0]> = {},
-  ) {
-    const noop = () => {};
+  function renderReplies(replies: CommentReply[], actions: Partial<CommentThreadActions> = {}) {
     return render(
-      <CommentThread
-        item={{ comment: comment('c1'), replies }}
-        editingComment={null}
-        setEditingComment={noop}
-        editComment={noop}
-        resolveComment={noop}
-        deleteComment={noop}
-        deleteReply={noop}
-        replyingTo={null}
-        setReplyingTo={noop}
-        replyContent=""
-        setReplyContent={noop}
-        addReply={noop}
-        insertReplySuggestion={noop}
-        {...props}
-      />,
+      <WithThreadActions actions={actions}>
+        <CommentThread item={{ comment: comment('c1'), replies }} />
+      </WithThreadActions>,
     );
   }
 
@@ -265,8 +202,8 @@ describe('CommentThread reply actions', () => {
   });
 
   it('starts an edit that includes the parent comment uuid', () => {
-    const setEditingComment: Mock<CommentThreadProps['setEditingComment']> =
-      vi.fn<CommentThreadProps['setEditingComment']>();
+    const setEditingComment: Mock<CommentThreadActions['setEditingComment']> =
+      vi.fn<CommentThreadActions['setEditingComment']>();
     const { container } = renderReplies([reply('r1')], { setEditingComment });
     fireEvent.click(container.querySelector('.reply-buttons .edit-btn')!);
     expect(setEditingComment).toHaveBeenCalledWith({
@@ -277,8 +214,8 @@ describe('CommentThread reply actions', () => {
   });
 
   it('replaces the reply with an edit box while editing it', () => {
-    const editComment: Mock<CommentThreadProps['editComment']> =
-      vi.fn<CommentThreadProps['editComment']>();
+    const editComment: Mock<CommentThreadActions['editComment']> =
+      vi.fn<CommentThreadActions['editComment']>();
     const { container } = renderReplies([reply('r1'), reply('r2')], {
       editingComment: { uuid: 'r1', content: 'new words', replyOf: 'c1' },
       editComment,
@@ -292,8 +229,8 @@ describe('CommentThread reply actions', () => {
   });
 
   it('calls deleteReply with the comment uuid and the reply uuid', () => {
-    const deleteReply: Mock<CommentThreadProps['deleteReply']> =
-      vi.fn<CommentThreadProps['deleteReply']>();
+    const deleteReply: Mock<CommentThreadActions['deleteReply']> =
+      vi.fn<CommentThreadActions['deleteReply']>();
     const { container } = renderReplies([reply('r1'), reply('r2')], { deleteReply });
     fireEvent.click(container.querySelectorAll('.comment-reply')[1].querySelector('.delete-btn')!);
     expect(deleteReply).toHaveBeenCalledWith('c1', 'r2');

@@ -80,26 +80,14 @@ export default function PRHeader({
       <div className="pr-title-row">
         <GitPullRequest size={24} className="pr-icon" />
         <h1>{pr.title}</h1>
-        <div style={{ display: 'flex', gap: '0.5rem', marginLeft: 'auto' }}>
+        <div className="pr-actions">
           {pr.status !== PullRequestStatus.Merged &&
             (pr.status === PullRequestStatus.Closed ? (
               <button
                 onClick={onReopen}
                 disabled={statusChanging}
                 title="Reopen this PR for review"
-                style={{
-                  padding: '0.25rem 0.75rem',
-                  background: '#21262d',
-                  color: '#3fb950',
-                  fontSize: '0.75rem',
-                  border: '1px solid #30363d',
-                  borderRadius: '4px',
-                  cursor: statusChanging ? 'wait' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                  opacity: statusChanging ? 0.7 : 1,
-                }}
+                className={`pr-action reopen${statusChanging ? ' busy' : ''}`}
               >
                 {statusChanging ? (
                   <Loader2 size={12} className="animate-spin" />
@@ -118,19 +106,7 @@ export default function PRHeader({
                       ? 'Re-pull the branch diff (new commits, amend, rebase) and reset to pending for re-review'
                       : `Can't sync - ${repoGoneTitle}`
                   }
-                  style={{
-                    padding: '0.25rem 0.75rem',
-                    background: '#21262d',
-                    color: '#58a6ff',
-                    fontSize: '0.75rem',
-                    border: '1px solid #30363d',
-                    borderRadius: '4px',
-                    cursor: syncing ? 'wait' : repoAvailable ? 'pointer' : 'not-allowed',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    opacity: syncing || !repoAvailable ? 0.7 : 1,
-                  }}
+                  className={`pr-action sync${syncing ? ' busy' : ''}`}
                 >
                   {syncing ? (
                     <Loader2 size={12} className="animate-spin" />
@@ -146,19 +122,7 @@ export default function PRHeader({
                     aria-haspopup="menu"
                     aria-expanded={closeMenuOpen}
                     title="Close this PR, as merged or not"
-                    style={{
-                      padding: '0.25rem 0.75rem',
-                      background: '#21262d',
-                      color: '#f85149',
-                      fontSize: '0.75rem',
-                      border: '1px solid #30363d',
-                      borderRadius: '4px',
-                      cursor: statusChanging ? 'wait' : 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                      opacity: statusChanging ? 0.7 : 1,
-                    }}
+                    className={`pr-action danger${statusChanging ? ' busy' : ''}`}
                   >
                     {statusChanging ? (
                       <Loader2 size={12} className="animate-spin" />
@@ -209,19 +173,7 @@ export default function PRHeader({
                 ? 'Request AI Review (with full codebase context)'
                 : `Can't review - ${repoGoneTitle}`
             }
-            style={{
-              padding: '0.25rem 0.75rem',
-              background: requestingAI || !repoAvailable ? '#21262d' : '#238636',
-              color: '#ffffff',
-              fontSize: '0.75rem',
-              border: '1px solid #238636',
-              borderRadius: '4px',
-              cursor: requestingAI ? 'wait' : repoAvailable ? 'pointer' : 'not-allowed',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.25rem',
-              opacity: requestingAI || !repoAvailable ? 0.7 : 1,
-            }}
+            className={`pr-action primary${requestingAI ? ' busy' : ''}`}
           >
             {requestingAI ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
             {requestingAI ? 'Reviewing...' : 'AI Review'}
@@ -233,19 +185,7 @@ export default function PRHeader({
             onClick={onDelete}
             disabled={deleting}
             title="Permanently delete this PR and all its review data"
-            style={{
-              padding: '0.25rem 0.75rem',
-              background: '#21262d',
-              color: '#f85149',
-              fontSize: '0.75rem',
-              border: '1px solid #30363d',
-              borderRadius: '4px',
-              cursor: deleting ? 'wait' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.25rem',
-              opacity: deleting ? 0.7 : 1,
-            }}
+            className={`pr-action danger${deleting ? ' busy' : ''}`}
           >
             {deleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
             Delete
