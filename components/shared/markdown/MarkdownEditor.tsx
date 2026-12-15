@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader } from '@mantine/core';
+import { ActionIcon, Box, Button, Group, Tabs, Text, Textarea } from '@mantine/core';
 import {
   Bold,
   Code,
@@ -13,8 +13,9 @@ import {
   Quote,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import classes from './MarkdownEditor.module.css';
 import MarkdownContent from '@/components/shared/markdown/MarkdownContent';
 import { confirm } from '@/lib/confirm';
 import {
@@ -81,16 +82,6 @@ export default function MarkdownEditor({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const dirty = value !== initialValue;
-
-  // Grow with the content, as the comment forms do; the CSS max-height caps it
-  // so a long description scrolls inside the box instead of pushing the diff
-  // a screen away.
-  useLayoutEffect(() => {
-    const el = textareaRef.current;
-    if (!el || tab !== 'write') return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight + 2}px`;
-  }, [value, tab]);
 
   // Focus with the caret at the end when the editor opens.
   useEffect(() => {
@@ -193,92 +184,92 @@ export default function MarkdownEditor({
   }, []);
 
   return (
-    <div className="md-editor" ref={rootRef}>
-      <div className="md-editor-header">
-        <div className="md-editor-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'write'}
-            className={tab === 'write' ? 'active' : undefined}
-            onClick={() => setTab('write')}
-          >
+    <Box className={classes.root} ref={rootRef}>
+      <Tabs
+        value={tab}
+        onChange={(next) => setTab(next === 'preview' ? 'preview' : 'write')}
+        variant="outline"
+        keepMounted={false}
+      >
+        <Tabs.List className={classes.header}>
+          <Tabs.Tab value="write" fz="xs">
             Write
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'preview'}
-            className={tab === 'preview' ? 'active' : undefined}
-            onClick={() => setTab('preview')}
-          >
+          </Tabs.Tab>
+          <Tabs.Tab value="preview" fz="xs">
             Preview
-          </button>
-        </div>
-        {tab === 'write' && (
-          <div className="md-editor-toolbar" role="toolbar" aria-label="Formatting">
-            {TOOLS.map((tool) => {
-              const Icon = tool.icon;
-              const title = tool.shortcut
-                ? `${tool.label} (${MOD}${tool.shortcut.toUpperCase()})`
-                : tool.label;
-              return (
-                <button
-                  key={tool.label}
-                  type="button"
-                  title={title}
-                  aria-label={tool.label}
-                  // Keep focus (and so the selection) in the textarea.
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => runTool(tool)}
-                >
-                  <Icon size={14} />
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+          </Tabs.Tab>
+          {tab === 'write' && (
+            <Group gap={2} ml="auto" pb={6} role="toolbar" aria-label="Formatting">
+              {TOOLS.map((tool) => {
+                const Icon = tool.icon;
+                const title = tool.shortcut
+                  ? `${tool.label} (${MOD}${tool.shortcut.toUpperCase()})`
+                  : tool.label;
+                return (
+                  <ActionIcon
+                    key={tool.label}
+                    variant="subtle"
+                    color="gray"
+                    title={title}
+                    aria-label={tool.label}
+                    // Keep focus (and so the selection) in the textarea.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => runTool(tool)}
+                  >
+                    <Icon size={14} />
+                  </ActionIcon>
+                );
+              })}
+            </Group>
+          )}
+        </Tabs.List>
 
-      {tab === 'write' ? (
-        <textarea
-          ref={textareaRef}
-          className="md-editor-input"
-          aria-label="Markdown"
-          placeholder={placeholder}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-      ) : (
-        <div className="md-editor-preview">
+        <Tabs.Panel value="write" p="xs">
+          {/* Grows with the content, as the comment forms do, up to maxRows,
+              so a long description scrolls inside the box instead of
+              pushing the diff a screen away. */}
+          <Textarea
+            ref={textareaRef}
+            classNames={{ input: classes.input }}
+            aria-label="Markdown"
+            placeholder={placeholder}
+            autosize
+            minRows={6}
+            maxRows={24}
+            value={value}
+            onChange={(e) => setValue(e.currentTarget.value)}
+          />
+        </Tabs.Panel>
+        <Tabs.Panel value="preview" p="sm" mih="8rem">
           {value.trim() ? (
             <MarkdownContent>{value}</MarkdownContent>
           ) : (
-            <span className="md-editor-empty">Nothing to preview</span>
+            <Text span c="dimmed" fs="italic">
+              Nothing to preview
+            </Text>
           )}
-        </div>
-      )}
+        </Tabs.Panel>
+      </Tabs>
 
       {error && (
-        <div className="md-editor-error" role="alert">
+        <Text mx="xs" mb="xs" fz="xs" c="var(--gh-danger-fg)" role="alert">
           {error}
-        </div>
+        </Text>
       )}
 
-      <div className="md-editor-footer">
-        <span className="md-editor-hint">
+      <Group justify="space-between" gap="xs" px="xs" pb="xs">
+        <Text span fz="xs" c="dimmed">
           Markdown supported · {MOD}Enter to save · Esc to cancel
-        </span>
-        <div className="comment-actions">
-          <button type="button" onClick={() => void save()} disabled={saving}>
-            {saving ? <Loader size={12} /> : null}
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-          <button type="button" className="cancel" onClick={() => void cancel()} disabled={saving}>
+        </Text>
+        <Group gap="xs">
+          <Button size="xs" color="green" onClick={() => void save()} loading={saving}>
+            Save
+          </Button>
+          <Button size="xs" variant="default" onClick={() => void cancel()} disabled={saving}>
             Cancel
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </Group>
+      </Group>
+    </Box>
   );
 }

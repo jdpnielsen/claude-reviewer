@@ -5,7 +5,7 @@ import { vi } from 'vitest';
  * description entry points, the Write/Preview editor, saving (and keeping the
  * draft when a save fails), and that cancelling a changed draft asks first.
  */
-import { act, fireEvent, render, screen, waitFor } from '../test-config/render';
+import { act, fireEvent, render, screen, waitFor, within } from '../test-config/render';
 import PRDescription from '@/components/pr/header/PRDescription';
 
 function renderDescription(
@@ -32,11 +32,13 @@ describe('PRDescription', () => {
   });
 
   test('Preview renders the draft as markdown', () => {
-    const { container } = renderDescription('');
+    renderDescription('');
     fireEvent.click(screen.getByRole('button', { name: /add description/i }));
     fireEvent.change(textarea(), { target: { value: '## Heading' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
-    expect(container.querySelector('.md-editor-preview h2')?.textContent).toBe('Heading');
+    expect(
+      within(screen.getByRole('tabpanel')).getByRole('heading', { level: 2 }).textContent,
+    ).toBe('Heading');
   });
 
   test('Save sends the draft and closes the editor', async () => {
