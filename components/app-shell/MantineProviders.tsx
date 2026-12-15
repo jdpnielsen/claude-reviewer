@@ -2,12 +2,14 @@
 
 import { MantineProvider } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
+import { NavigationProgress } from '@mantine/nprogress';
 import type { ReactNode } from 'react';
 
 import { SyntaxThemeProvider } from '@/lib/syntax-theme';
 import { cssVariablesResolver, theme } from '@/lib/theme';
 
-// MantineProvider with the app's theme, ModalsProvider for lib/confirm, and
+// MantineProvider with the app's theme, ModalsProvider for lib/confirm,
+// NavigationProgress for the bar useFetchProgress shows, and
 // SyntaxThemeProvider for highlighted code.
 // A client component because the theme's cssVariablesResolver is a function,
 // which app/layout.tsx, a server component, cannot pass to a client
@@ -19,6 +21,7 @@ export function MantineProviders({ children }: { children: ReactNode }) {
       cssVariablesResolver={cssVariablesResolver}
       defaultColorScheme="auto"
     >
+      <NavigationProgress size={2} />
       <ModalsProvider>
         <SyntaxThemeProvider>{children}</SyntaxThemeProvider>
       </ModalsProvider>

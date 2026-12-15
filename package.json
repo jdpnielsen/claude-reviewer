@@ -25,6 +25,7 @@
     "@mantine/core": "^9.9.1",
     "@mantine/hooks": "^9.9.1",
     "@mantine/modals": "^9.9.1",
+    "@mantine/nprogress": "^9.9.1",
     "@tanstack/react-query": "^5.101.2",
     "commander": "^14.0.3",
     "lucide-react": "^1.24.0",

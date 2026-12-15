@@ -19,9 +19,10 @@ function filesUnder(dir: string, test: (file: string) => boolean): string[] {
 }
 
 // Names imported from '@mantine/core' in the app's source and stories, plus
-// Modal, which @mantine/modals renders.
+// Modal, which @mantine/modals renders, and Progress, which @mantine/nprogress
+// renders.
 function importedComponents(): Set<string> {
-  const names = new Set(['Modal']);
+  const names = new Set(['Modal', 'Progress']);
   const sources = ['app', 'components', 'lib', '.storybook'].flatMap((dir) =>
     filesUnder(path.join(ROOT, dir), (file) => /\.tsx?$/.test(file)),
   );
