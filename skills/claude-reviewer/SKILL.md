@@ -113,6 +113,10 @@ line, so deal with each one before handing the PR back:
   `claude-reviewer move <id> <comment-uuid> -l file:line[-end]` (plus `--old` / `-c sha`
   if it belongs on the deleted side or one commit's diff). The thread keeps its
   replies and gets a fresh anchor for later updates.
+- **The commit it was on was rewritten**: a comment on a commit's message follows
+  its commit by patch, by message, or by a subject no other commit has. When a
+  rebase changed all three, `claude-reviewer move <id> <comment-uuid>
+  --commit-message <ref>` moves it onto the commit it belongs to now.
 - **The code is gone**: `reply` saying what happened to it (e.g. "deleted - this
   path is handled by X now") so the reviewer isn't left guessing.
 
@@ -199,7 +203,7 @@ claude-reviewer comments a1b2c3d4 -f json           # machine-readable, for scri
 | `show <id>` | Full PR detail + diff preview, plus the PR's stack if it's in one - flagging any PR that `needs restack`. |
 | `comments <id> [--unresolved \| --awaiting-agent \| --awaiting-human] [-f json]` | `--awaiting-agent`/`--awaiting-human` list only unresolved threads whose last message (the comment, or its last reply) is not / is by an agent. Inline comments as `file:line` + text; renders/reports a suggested change if present; tags non-default resolution modes (`[discuss]`/`[fix-if-agreed]`) agent-written comments (`[by claude]`), ones `update` couldn't re-anchor (`[orphaned]`), and ones made in the web UI's autosquash preview (`[sha, autosquash preview]`). A review's summary appears here too, tagged "changes requested" or "approved" - `reply` to it like any other comment. |
 | `comment <id> "text" (-l file:line[-end] [--old] [-c sha] \| --commit-message sha) [--mode m] [-a author]` | Leave a review comment on a diff line/range or a commit message, marked in the web UI as an AI review. Anchored like a web UI comment, so `update` relocates it. `--mode` is `fix` (default), `discuss` or `fix-if-agreed`; `-a` defaults to `claude`. |
-| `move <id> <comment-uuid> -l file:line[-end] [--old] [-c sha]` | Re-anchor a line comment where its code is now, for a thread `update` reported it couldn't follow. Validated like `comment`'s `-l`. |
+| `move <id> <comment-uuid> (-l file:line[-end] [--old] [-c sha] \| --commit-message ref)` | Re-anchor a comment `update` reported it couldn't follow: a line comment with `-l` (validated like `comment`'s `-l`) where its code is now, a commit-message comment with `--commit-message` onto a commit of the PR. |
 | `reply <id> <comment-uuid> "text" [-a author]` | Explain what you did about a comment. `-a` defaults to `claude`; use `-a me` to reply as the configured human reviewer instead, or `-a <name>` for any other registered author. |
 | `mirror <id> [file\|-] [--mode m] [--dry-run] [-f json]` | Copy a GitHub PR's comments into this review from GitHub REST JSON on stdin (see Mirroring a GitHub PR below). Re-runnable: only comments not yet mirrored are added. |
 | `edit <id> <uuid> "text" [--force]` | Rewrite a comment or reply you wrote - `<uuid>` is either kind's ID, as `comments` prints them (a reply's is in parentheses after its author). Marked edited in the web UI and `comments`. Prefer it to a second reply that corrects the first. Refuses text a human wrote unless `--force` (use only when they asked), and mirrored GitHub text always. |

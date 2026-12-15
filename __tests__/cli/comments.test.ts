@@ -436,7 +436,23 @@ describe('orphaned threads', () => {
     expect([c?.anchor_content, c?.anchor_context_before]).toEqual(['four', 'one\nthree']);
   });
 
-  test('move rejects a commit message comment', async () => {
+  test('move re-anchors an orphaned commit-message thread', async () => {
+    const repo = shoutRepo();
+    const pr = createRepoPR(repo);
+    await runCli(['comment', pr, 'reword', '--commit-message', 'feature']);
+    const [c] = getComments(pr);
+    rewriteAwayLineTwo(repo, pr);
+    expect(getCommentByUuid(c.uuid)?.status).toBe(CommentRelocationStatus.Orphaned);
+
+    const result = await runCli(['move', pr, c.uuid, '--commit-message', 'feature']);
+
+    expect(result).toMatchObject({ code: 0 });
+    const moved = getCommentByUuid(c.uuid);
+    expect(moved?.commit_sha).toBe(git(repo, ['rev-parse', 'feature']));
+    expect(moved?.status).toBe(CommentRelocationStatus.Active);
+  });
+
+  test('move rejects --line for a commit message comment', async () => {
     const repo = shoutRepo();
     const pr = createRepoPR(repo);
     await runCli(['comment', pr, 'reword', '--commit-message', 'feature']);
@@ -445,7 +461,29 @@ describe('orphaned threads', () => {
     const result = await runCli(['move', pr, c.uuid, '-l', 'app.py:2']);
 
     expect(result.code).not.toBe(0);
-    expect(result.output).toContain('Only line comments');
+    expect(result.output).toContain('move it with --commit-message');
+  });
+
+  test('move rejects --commit-message for a line comment', async () => {
+    const repo = shoutRepo();
+    const pr = createRepoPR(repo);
+    const commentUuid = await comment(pr, 'Why shout?', 'app.py:2');
+
+    const result = await runCli(['move', pr, commentUuid, '--commit-message', 'feature']);
+
+    expect(result.code).not.toBe(0);
+    expect(result.output).toContain('move it with --line');
+  });
+
+  test('move needs exactly one of --line and --commit-message', async () => {
+    const repo = shoutRepo();
+    const pr = createRepoPR(repo);
+    const commentUuid = await comment(pr, 'Why shout?', 'app.py:2');
+
+    const result = await runCli(['move', pr, commentUuid]);
+
+    expect(result.code).not.toBe(0);
+    expect(result.output).toContain('exactly one of --line or --commit-message');
   });
 
   test("move rejects another PR's comment", async () => {
