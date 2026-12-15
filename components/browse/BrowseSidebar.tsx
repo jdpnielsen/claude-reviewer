@@ -3,7 +3,7 @@
 import { MessageSquare } from 'lucide-react';
 
 import type { TreeNode } from '@/app/browse/types';
-import FileTree from '@/components/FileTree';
+import FileTree from '@/components/shared/FileTree';
 import type { FileTreeEntry } from '@/lib/file-tree';
 
 interface BrowseSidebarProps {

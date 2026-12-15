@@ -6,7 +6,7 @@
 import { render, screen, within } from '@testing-library/react';
 
 import type { PRData } from '@/app/prs/[id]/types';
-import StackNavigator from '@/components/pr/StackNavigator';
+import StackNavigator from '@/components/pr/header/StackNavigator';
 import { PullRequestStatus } from '@/lib/enum';
 
 type Stack = NonNullable<PRData['stack']>;

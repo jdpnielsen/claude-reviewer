@@ -1,7 +1,7 @@
 import { Pencil, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
-import { useConfirm } from '@/components/ConfirmDialog';
+import { useConfirm } from '@/components/shared/ui/ConfirmDialog';
 import { AuthorKind } from '@/lib/enum';
 import {
   useDeleteAuthorMutation,

@@ -10,7 +10,7 @@
  */
 import { render, screen, fireEvent } from '@testing-library/react';
 
-import CollapsibleDescription from '@/components/pr/CollapsibleDescription';
+import CollapsibleDescription from '@/components/pr/header/CollapsibleDescription';
 
 const LONG_DESCRIPTION = [
   'A one-line summary that survives the clamp.',

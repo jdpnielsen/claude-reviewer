@@ -3,9 +3,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 
-import { AppHeader } from '@/components/AppHeader';
-import { ConfirmProvider } from '@/components/ConfirmDialog';
-import { QueryProvider } from '@/components/QueryProvider';
+import { AppHeader } from '@/components/app-shell/AppHeader';
+import { QueryProvider } from '@/components/app-shell/QueryProvider';
+import { ConfirmProvider } from '@/components/shared/ui/ConfirmDialog';
 
 export const metadata: Metadata = {
   title: 'Claude Reviewer - Local PR Review',

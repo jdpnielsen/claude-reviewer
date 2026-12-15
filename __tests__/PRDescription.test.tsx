@@ -6,8 +6,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 
-import { ConfirmProvider } from '@/components/ConfirmDialog';
-import PRDescription from '@/components/pr/PRDescription';
+import PRDescription from '@/components/pr/header/PRDescription';
+import { ConfirmProvider } from '@/components/shared/ui/ConfirmDialog';
 
 function renderDescription(
   description: string,

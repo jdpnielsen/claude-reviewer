@@ -11,7 +11,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { vi } from 'vitest';
 
 import type { PullRequest } from '@/app/prs/[id]/types';
-import PRHeader from '@/components/pr/PRHeader';
+import PRHeader from '@/components/pr/header/PRHeader';
 import { PullRequestStatus } from '@/lib/enum';
 
 const basePR: PullRequest = {

@@ -8,10 +8,10 @@ import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import ConversationGroups from '@/components/browse/ConversationGroups';
 import ConversationsHeader from '@/components/browse/ConversationsHeader';
 import RepoPathPicker from '@/components/browse/RepoPathPicker';
-import { useConfirm } from '@/components/ConfirmDialog';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorState from '@/components/ui/ErrorState';
-import LoadingState from '@/components/ui/LoadingState';
+import { useConfirm } from '@/components/shared/ui/ConfirmDialog';
+import EmptyState from '@/components/shared/ui/EmptyState';
+import ErrorState from '@/components/shared/ui/ErrorState';
+import LoadingState from '@/components/shared/ui/LoadingState';
 import { ConversationStatus } from '@/lib/enum';
 import {
   useAddReplyMutation,

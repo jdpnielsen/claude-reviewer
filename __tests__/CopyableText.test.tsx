@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
-import CopyableText from '@/components/CopyableText';
+import CopyableText from '@/components/shared/ui/CopyableText';
 
 describe('CopyableText', () => {
   type WriteText = (text: string) => Promise<void>;

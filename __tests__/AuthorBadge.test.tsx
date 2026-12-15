@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import AuthorBadge from '../components/pr/AuthorBadge';
+import AuthorBadge from '../components/pr/comments/AuthorBadge';
 import { AuthorKind } from '../lib/enum';
 
 describe('AuthorBadge', () => {

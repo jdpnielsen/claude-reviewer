@@ -5,10 +5,10 @@ import { Highlight } from 'prism-react-renderer';
 
 import type { ConversationSummary, ConversationMessage } from '@/app/browse/types';
 import ConversationThread from '@/components/browse/ConversationThread';
-import CommentComposer from '@/components/CommentComposer';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorState from '@/components/ui/ErrorState';
-import LoadingState from '@/components/ui/LoadingState';
+import CommentComposer from '@/components/shared/CommentComposer';
+import EmptyState from '@/components/shared/ui/EmptyState';
+import ErrorState from '@/components/shared/ui/ErrorState';
+import LoadingState from '@/components/shared/ui/LoadingState';
 import { ConversationStatus } from '@/lib/enum';
 import { getLanguage, githubDarkTheme } from '@/lib/syntax';
 

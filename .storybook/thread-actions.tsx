@@ -5,7 +5,7 @@ import type { EditingComment } from '../app/prs/[id]/types';
 import {
   CommentThreadContext,
   type CommentThreadActions,
-} from '../components/pr/CommentThreadContext';
+} from '../components/pr/comments/CommentThreadContext';
 
 // Provides CommentThreadActions backed by local state, so a story's threads
 // can be edited and replied to. The mutations are storybook/test spies and
