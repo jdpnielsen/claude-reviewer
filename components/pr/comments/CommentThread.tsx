@@ -1,9 +1,13 @@
 'use client';
 
+import { Box, Button, Group, Text } from '@mantine/core';
+
+import { ACTION_PROPS, DELETE_PROPS } from './actionProps';
 import AuthorBadge from './AuthorBadge';
 import CommentBody from './CommentBody';
 import CommentEditForm from './CommentEditForm';
 import CommentReply from './CommentReply';
+import classes from './CommentThread.module.css';
 import { useCommentThreadContext } from './CommentThreadContext';
 import EditedMark from './EditedMark';
 import ReplyForm from './ReplyForm';
@@ -30,8 +34,10 @@ export default function CommentThread({ item: { comment: c, replies } }: Comment
     setReplyingTo,
   } = useCommentThreadContext();
 
+  // The inline-comment class is for the rules in globals.css that fit a
+  // thread into a conversation row or a commit's comment list.
   return (
-    <div className={`inline-comment ${c.resolved ? 'resolved' : ''}`}>
+    <Box className={`inline-comment ${classes.thread}`} data-resolved={c.resolved || undefined}>
       {editingComment?.uuid === c.uuid ? (
         <CommentEditForm
           editing={editingComment}
@@ -41,53 +47,55 @@ export default function CommentThread({ item: { comment: c, replies } }: Comment
       ) : (
         <>
           {(c.author_kind === AuthorKind.Agent || isMirroredAuthor(c.author)) && (
-            <div className="comment-author">
+            <Box mb="xs">
               <AuthorBadge comment={c} />
-            </div>
+            </Box>
           )}
           <ResolutionModeBadge mode={c.resolution_mode} as="div" />
-          <CommentBody content={c.content} filePath={c.file_path} className="comment-content" />
-          <div className="comment-buttons">
+          <CommentBody content={c.content} filePath={c.file_path} className={classes.content} />
+          <Group gap="xs">
             {replies.length === 0 && (
-              <button
-                className="edit-btn"
+              <Button
+                {...ACTION_PROPS}
                 onClick={() => setEditingComment({ uuid: c.uuid, content: c.content })}
               >
                 Edit
-              </button>
+              </Button>
             )}
-            <button className="resolve-btn" onClick={() => resolveComment(c.uuid, !c.resolved)}>
+            <Button {...ACTION_PROPS} onClick={() => resolveComment(c.uuid, !c.resolved)}>
               {c.resolved ? 'Unresolve' : 'Resolve'}
-            </button>
-            <button className="delete-btn" onClick={() => deleteComment(c.uuid, replies.length)}>
+            </Button>
+            <Button {...DELETE_PROPS} onClick={() => deleteComment(c.uuid, replies.length)}>
               Delete
-            </button>
+            </Button>
             {c.edited_at && <EditedMark at={c.edited_at} />}
             {/* The id `claude-reviewer comments` prints, so the reviewer can
                 point Claude at this thread without quoting it. An optimistic
                 comment's temporary id means nothing to the CLI yet. */}
             {!c.uuid.startsWith('temp-') && (
-              <CopyableText text={c.uuid} className="comment-id" title="Copy comment ID">
-                {c.uuid}
-              </CopyableText>
+              <Text span ml="auto" ff="monospace" fz="xs" c="dimmed">
+                <CopyableText text={c.uuid} title="Copy comment ID">
+                  {c.uuid}
+                </CopyableText>
+              </Text>
             )}
-          </div>
+          </Group>
           {replies.length > 0 && (
-            <div className="comment-replies">
+            <Box className={classes.replies}>
               {replies.map((r) => (
                 <CommentReply key={r.uuid} comment={c} reply={r} />
               ))}
-            </div>
+            </Box>
           )}
           {replyingTo === c.uuid ? (
             <ReplyForm comment={c} />
           ) : (
-            <button className="reply-btn" onClick={() => setReplyingTo(c.uuid)}>
+            <Button {...ACTION_PROPS} mt="xs" onClick={() => setReplyingTo(c.uuid)}>
               Reply
-            </button>
+            </Button>
           )}
         </>
       )}
-    </div>
+    </Box>
   );
 }

@@ -1,3 +1,4 @@
+import { Button } from '@mantine/core';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
@@ -50,6 +51,10 @@ export const Disabled: Story = {
 
 export const WithExtraActions: Story = {
   args: {
-    children: <button className="suggest-change-btn">Insert suggestion</button>,
+    children: (
+      <Button size="xs" variant="default">
+        Insert suggestion
+      </Button>
+    ),
   },
 };

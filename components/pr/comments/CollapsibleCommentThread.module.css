@@ -1,0 +1,55 @@
+/* Resets the monospace font and size of the diff around it. */
+.root {
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height);
+}
+
+/* The thread a "View in Files" link landed on flashes, so the eye finds it
+   among the diff, then settles back. */
+.root[data-targeted] {
+  animation: targeted 2s ease-out;
+  border-radius: 6px;
+}
+
+@keyframes targeted {
+  from {
+    box-shadow: 0 0 0 2px var(--gh-accent-emphasis);
+  }
+  to {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+/* The 60px left margin lines the toggle up with the code past a diff's line
+   numbers, as CommentThread does. A button doesn't stretch to fill like a
+   block does, so its width subtracts both horizontal margins. */
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: calc(100% - 60px - 1rem);
+  margin: 0.5rem 1rem 0.5rem 60px;
+  padding: 0.5rem 0.75rem;
+  background: var(--gh-canvas-subtle);
+  border: 1px solid var(--gh-border);
+  border-radius: 6px;
+  color: var(--gh-fg-muted);
+  font-size: 0.8rem;
+
+  &:hover {
+    background: var(--gh-hover);
+    color: var(--gh-fg);
+  }
+}
+
+.resolved {
+  color: var(--gh-success-fg);
+  flex-shrink: 0;
+}
+
+.preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

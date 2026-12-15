@@ -1,6 +1,6 @@
 'use client';
 
-import { Textarea } from '@mantine/core';
+import { Box, Button, Group, Text, Textarea } from '@mantine/core';
 import type { ReactNode } from 'react';
 
 import { submitOnModEnter } from '@/lib/keyboard';
@@ -24,7 +24,8 @@ interface CommentComposerProps {
   // The height before the textarea grows to fit its content.
   rows?: number;
   disabled?: boolean;
-  // More actions, shown between the submit and Cancel buttons.
+  // More actions, shown between the submit and Cancel buttons, such as an
+  // InsertSuggestionButton.
   children?: ReactNode;
 }
 
@@ -45,8 +46,12 @@ export default function CommentComposer({
   children,
 }: CommentComposerProps) {
   return (
-    <div className={`comment-composer ${className}`}>
-      {label && <div className="comment-range-label">{label}</div>}
+    <Box className={className}>
+      {label && (
+        <Text size="xs" c="dimmed" mb="xs">
+          {label}
+        </Text>
+      )}
       <Textarea
         // A new ref callback on each render, so the textarea is focused on
         // every render while autoFocus is on, as soon as a form opens.
@@ -62,17 +67,17 @@ export default function CommentComposer({
         onKeyDown={submitOnModEnter(onSubmit)}
         disabled={disabled}
       />
-      <div className="comment-actions">
-        <button onClick={onSubmit} disabled={disabled}>
+      <Group gap="xs">
+        <Button size="xs" color="green" onClick={onSubmit} disabled={disabled}>
           {submitLabel}
-        </button>
+        </Button>
         {children}
         {onCancel && (
-          <button className="cancel" onClick={onCancel}>
+          <Button size="xs" variant="default" c="dimmed" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
-      </div>
-    </div>
+      </Group>
+    </Box>
   );
 }

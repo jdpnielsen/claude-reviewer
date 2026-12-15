@@ -1,0 +1,38 @@
+/* An agent's reply is green and a person's blue, in the light variant
+   colours. */
+.reply {
+  --reply-fg: var(--gh-accent-fg);
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+  border-radius: 4px;
+  border-left: 3px solid var(--reply-fg);
+  background: var(--mantine-color-blue-light);
+  font-size: 0.9rem;
+  overflow-wrap: break-word;
+
+  &[data-agent] {
+    --reply-fg: var(--gh-success-fg);
+    background: var(--mantine-color-green-light);
+  }
+}
+
+.author {
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--reply-fg);
+  margin-right: 0.5rem;
+}
+
+/* Keep a reply's first paragraph on the author's line ("claude: Agreed..."). */
+.reply .content,
+.reply .content > p:first-child {
+  display: inline;
+}
+
+.reply .content p {
+  margin-bottom: 0.5rem;
+}
+
+.reply .content > p:first-child + * {
+  margin-top: 0.5rem;
+}

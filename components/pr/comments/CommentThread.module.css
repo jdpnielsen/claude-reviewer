@@ -1,0 +1,34 @@
+/* The 60px left margin lines a thread up with the code past a diff's line
+   numbers. The font resets the diff's monospace and size. */
+.thread {
+  font-family: var(--mantine-font-family);
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height);
+  margin: 0.5rem 1rem 0.5rem 60px;
+  padding: 0.75rem;
+  background: var(--gh-canvas-subtle);
+  border: 1px solid var(--gh-border);
+  border-radius: 6px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+
+  &[data-resolved] {
+    opacity: 0.6;
+  }
+}
+
+.content {
+  margin-bottom: 0.5rem;
+}
+
+/* Comment prose is markdown, so a paragraph break is a margin - tighter than
+   a document's. Nested under .thread to outrank .markdown-body p. */
+.thread .content p {
+  margin-bottom: 0.5rem;
+}
+
+.replies {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--gh-border);
+}

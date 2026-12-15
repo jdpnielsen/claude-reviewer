@@ -1,6 +1,7 @@
 'use client';
 
 import { useCommentThreadContext } from './CommentThreadContext';
+import InsertSuggestionButton from './InsertSuggestionButton';
 import type { Comment } from '@/app/prs/[id]/types';
 import { canSuggestOn } from '@/app/prs/[id]/utils';
 import CommentComposer from '@/components/shared/CommentComposer';
@@ -25,9 +26,7 @@ export default function ReplyForm({ comment }: { comment: Comment }) {
       rows={2}
     >
       {canSuggestOn(comment) && (
-        <button className="suggest-change-btn" onClick={() => insertReplySuggestion(comment)}>
-          Insert suggestion
-        </button>
+        <InsertSuggestionButton onClick={() => insertReplySuggestion(comment)} />
       )}
     </CommentComposer>
   );
