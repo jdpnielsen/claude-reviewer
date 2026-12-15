@@ -121,7 +121,9 @@ export default function FileDiffCard({
     foundAtRef.current = null;
     const row = card.querySelector(`[data-row-idx="${foundAt.rowIdx}"]`);
     const root = scrollingAncestor(card) ?? document.scrollingElement;
-    if (row && root) root.scrollTop += row.getBoundingClientRect().top - foundAt.top;
+    if (row && root) {
+      root.scrollBy({ top: row.getBoundingClientRect().top - foundAt.top, behavior: 'instant' });
+    }
   }, [nearViewport]);
 
   // A commit-specific comment renders inline, right at its matched line,
@@ -259,9 +261,13 @@ function FindablePlaceholder({
     const handleBeforeMatch = () => {
       frame = requestAnimationFrame(() => {
         const root = scrollingAncestor(element);
+        // Without a scrolling ancestor the page scrolls, and its visible part
+        // starts below the scroll padding (the sticky tab bar).
+        const padding =
+          parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
         const { top, height } = root?.getBoundingClientRect() ?? {
-          top: 0,
-          height: window.innerHeight,
+          top: padding,
+          height: window.innerHeight - padding,
         };
         const textTop = element.getBoundingClientRect().top;
         const rowIdx = Math.floor((top + height / 2 - textTop) / LINE_HEIGHT_PX);
