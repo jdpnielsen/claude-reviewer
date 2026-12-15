@@ -475,6 +475,19 @@ describe('parseFileDiff', () => {
   it('has no rows for a binary file', () => {
     expect(parseFileDiff(extendedHeaderDiff, 'logo.png')).toEqual([]);
   });
+
+  it('matches the whole new path, not its end', () => {
+    const diff = 'diff --git a/src/a.ts b/src/a.ts\n@@ -1 +1 @@\n-x\n+y\n';
+    expect(parseFileDiff(diff, 'a.ts')).toEqual([]);
+    expect(parseFileDiff(diff, 'src/a.ts')).toEqual(['@@ -1 +1 @@', '-x', '+y']);
+  });
+
+  it('finds the files of each diff when looked up in turn', () => {
+    const other = 'diff --git a/bin/run.sh b/bin/run.sh\n@@ -1 +1 @@\n-a\n+b\n';
+    expect(parseFileDiff(other, 'bin/run.sh')).toEqual(['@@ -1 +1 @@', '-a', '+b']);
+    expect(parseFileDiff(extendedHeaderDiff, 'bin/run.sh')[0]).toBe('@@ -1,2 +1,2 @@');
+    expect(parseFileDiff(other, 'notes.md')).toEqual([]);
+  });
 });
 
 describe('parseFileDiffMeta', () => {
