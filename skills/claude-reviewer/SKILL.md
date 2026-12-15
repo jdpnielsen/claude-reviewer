@@ -210,6 +210,8 @@ claude-reviewer comments a1b2c3d4 -f json           # machine-readable, for scri
 | `edit <id> <uuid> "text" [--force]` | Rewrite a comment or reply you wrote - `<uuid>` is either kind's ID, as `comments` prints them (a reply's is in parentheses after its author). Marked edited in the web UI and `comments`. Prefer it to a second reply that corrects the first. Refuses text a human wrote unless `--force` (use only when they asked), and mirrored GitHub text always. |
 | `retract <id> <uuid> [--force]` | Delete a comment or reply you wrote, e.g. a reply posted on the wrong thread. A comment takes its thread with it, so one anyone but an agent replied to needs `--force`, as does anything a human or GitHub user wrote. |
 | `resolve <id> <comment-uuid> [--reopen]` | Mark a thread resolved, or unresolved again. Resolving is the reviewer's call once they've read your reply - only do it when they've asked you to. |
+| `since-approval <id> [-f json]` | What changed since the PR's latest approval, e.g. after an `update` reset it: the files whose changes are the same, the diff then and now of each file whose changes differ, and files added to or dropped from the PR. Read-only. Fails when the PR was never approved or its latest review requested changes. |
+| `approve <id> "message" [-a author]` | Approve the PR, recorded as a review summary by `-a` (default `claude`); the message says what you checked. **Only when the user asked you to** - see Approving below. |
 | `authors list` / `add <name> --kind human\|agent` / `edit <name>` / `remove <name>` / `set-default <name>` | Manage the roster of reviewer/agent identities replies get attributed to. |
 | `update <id> [-t title] [-d description] [-b base] [-h head] [-r repo]` | Re-diff after new commits; resets status to pending, except that an approval stays when the PR's changes are the same (a rebase or a reworded commit message; whitespace counts). Relocates comments and the web UI's "reviewed" marks onto rewritten SHAs, so a rebase/amend doesn't reset them - a file mark stays current while the file's changes are the same, and follows them to another commit when a commit is split - and lists any open thread it couldn't re-anchor (see below). `-t` retitles the PR and `-d` replaces its description (markdown, rendered in the web UI - omit to keep the current one, `-d ""` to clear it). `-b` retargets it at a new base branch, `-h` repoints it at a new head branch; either re-diffs and relocates. Warns when PRs stacked on this one are left on its old commits (run `restack`). `-r` moves the PR to another checkout of its repo (saved as its `repo_path`), e.g. after its worktree was removed. Refs are validated first (both of them, in the new checkout, when `-r` moves it), and base can't equal head. |
 | `watch <id> [--until ...]` | Block until feedback arrives. Default `--until feedback_given`. |
@@ -223,6 +225,26 @@ claude-reviewer comments a1b2c3d4 -f json           # machine-readable, for scri
 | `completion zsh\|bash` | Print a shell completion script for the human's shell. Not needed by agents. |
 
 Full flag list: `claude-reviewer <command> --help`.
+
+## Approving
+
+You don't approve PRs as part of the review loop: the human's approval is the point
+of the review. Approve only when the user asks you to in this conversation. The usual
+case is an approval an `update` reset - the user approved, then a rebase or a fix
+changed the PR's changes, and they ask whether the approval still holds:
+
+1. `since-approval <id>` lists what changed since the approval: files with the same
+   changes, the diff then and now of each file that differs, and files added or
+   dropped.
+2. Read every difference. Report it to the user: which differences only follow from
+   the rebase (e.g. context lines from the base branch, a conflict resolved the same
+   way) and which change behavior, so they need the reviewer's eyes again.
+3. If the user asked you to re-apply the approval and nothing changed behavior,
+   `approve <id> "Re-applied the approval of <date>: <what differed and why it's the
+   same change>"`. Otherwise leave the PR pending and say which files need review.
+
+When in doubt, don't approve - ask. Asking "can I approve this?" in the middle of a
+task is not the user asking you to.
 
 ## Mirroring a GitHub PR
 
@@ -271,6 +293,10 @@ what `gh` returns, and re-run the same pipe later to pick up new comments.
   -b <base>` / `-h <head>` / `-t "New title"` fixes any of them in place, keeping
   the review thread. `-h` is the one to reach for when the work was redone on a
   fresh branch and you want the existing review to follow it.
+- **Approving is the reviewer's call**: run `approve` only when the user, in this
+  conversation, asked you to approve this PR or to re-apply its approval - never on
+  your own initiative, after addressing feedback, because review is taking long, or
+  to unblock a merge. See Approving below.
 - **Don't push for a GitHub merge before `approved`**: if status is still `pending`,
   nobody has reviewed it yet; if `changes_requested`, address the comments and
   `update` first.

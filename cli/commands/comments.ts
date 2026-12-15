@@ -20,6 +20,7 @@ import {
   moveCommitMessageComment,
   resolveAuthorId,
   resolveComment,
+  submitReview,
   updateCommentContent,
   updateReplyContent,
   type Comment,
@@ -32,8 +33,10 @@ import {
   CommentResolutionMode,
   CommentTargetType,
   LineType,
+  PullRequestStatus,
   ReviewAction,
 } from '../../lib/enum';
+import { compareSinceApproval } from '../../lib/reapproval';
 import { commentJson, inAutosquashPreview, prCommits, printComment } from '../comment-format';
 import { fail, requirePR } from '../context';
 import { escape, print, printRaw } from '../output';
@@ -374,6 +377,93 @@ function addWithAuthor(author: string, add: (authorId: number) => string): strin
   }
 }
 
+/**
+ * Print what changed in a PR since its latest approval, file by file, so the
+ * approval can be re-applied when the changes are the same or the differences
+ * are understood.
+ */
+function sinceApproval(prId: string, format: string): void {
+  requirePR(prId);
+  let comparison;
+  try {
+    comparison = compareSinceApproval(prId);
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e));
+  }
+  if (format === 'json') {
+    const { approval, ...files } = comparison;
+    printRaw(
+      JSON.stringify(
+        { approvedAt: approval.created_at, summary: approval.summary, ...files },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+
+  const { approval, approvedRevision, currentRevision, same, changed, added, removed } = comparison;
+  print(
+    `Approved ${escape(approval.created_at)} at revision ${approvedRevision}; ` +
+      `the diff is now at revision ${currentRevision}`,
+  );
+  if (approval.summary) print(`[dim]${escape(approval.summary)}[/dim]`);
+  if (!changed.length && !added.length && !removed.length) {
+    print('[green]Every file has the same changes as when it was approved[/green]');
+  }
+  if (same.length)
+    print(`\n[green]Same changes[/green] (${same.length}): ${escape(same.join(', '))}`);
+  for (const file of changed) {
+    print(`\n[yellow]Changed:[/yellow] ${escape(file.path)}`);
+    print('[dim]-- when approved --[/dim]');
+    printRaw(file.approved);
+    print('[dim]-- now --[/dim]');
+    printRaw(file.current);
+  }
+  for (const file of added) {
+    print(`\n[yellow]Not in the approved diff:[/yellow] ${escape(file.path)}`);
+    printRaw(file.diff);
+  }
+  for (const file of removed) {
+    print(`\n[yellow]No longer changed:[/yellow] ${escape(file.path)}`);
+    printRaw(file.diff);
+  }
+}
+
+/**
+ * Approve a PR as an agent. The message becomes the review's summary, a
+ * comment by `author`, so the web UI and `comments` show who approved it.
+ */
+function approve(prId: string, message: string, author: string): void {
+  const pr = requirePR(prId);
+  if (pr.status === PullRequestStatus.Merged || pr.status === PullRequestStatus.Closed) {
+    fail(`PR '${escape(prId)}' is already ${pr.status}`);
+  }
+  if (!message.trim()) fail('Give a message saying what was checked');
+
+  const commentUuid = addWithAuthor(author, (authorId) => {
+    submitReview(prId, ReviewAction.Approve, message);
+    return addComment(
+      prId,
+      '',
+      0,
+      message,
+      LineType.New,
+      0,
+      null,
+      CommentTargetType.ReviewSummary,
+      null,
+      null,
+      null,
+      CommentResolutionMode.Fix,
+      ReviewAction.Approve,
+      AuthorKind.Human,
+      { authorId },
+    );
+  });
+  print(`[green]PR #${prId} approved[/green] [dim](review summary ${commentUuid})[/dim]`);
+}
+
 interface CommentOptions {
   line?: string;
   old?: boolean;
@@ -590,6 +680,35 @@ export function register(program: Command): void {
     .option('--reopen', 'Mark it unresolved again')
     .action((prId: string, commentUuid: string, options: { reopen?: boolean }) =>
       resolve(prId, commentUuid, Boolean(options.reopen)),
+    );
+
+  program
+    .command('since-approval')
+    .description(
+      'Show what changed in a PR since its latest approval: the files whose changes are ' +
+        'the same, and the diff then and now of every file whose changes differ.',
+    )
+    .argument('<pr_id>')
+    .addOption(new Option('-f, --format <format>').choices(['text', 'json']).default('text'))
+    .action((prId: string, options: { format: string }) => sinceApproval(prId, options.format));
+
+  program
+    .command('approve')
+    .description(
+      'Approve a PR, with a message saying what was checked.\n\n' +
+        "Approving is the reviewer's call: approve only when the user asked you to " +
+        'approve this PR, or to re-apply an approval an update reset once you have ' +
+        'checked `since-approval`.',
+    )
+    .argument('<pr_id>')
+    .argument('<message>')
+    .option(
+      '-a, --author <author>',
+      "Author: 'claude' (default agent, default value), 'me' (default human), or a registered author name",
+      'claude',
+    )
+    .action((prId: string, message: string, options: { author: string }) =>
+      approve(prId, message, options.author),
     );
 
   program

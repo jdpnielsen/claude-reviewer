@@ -7,10 +7,14 @@ import {
   ensureAuthor,
   getCommentByUuid,
   getComments,
+  getPRByUuid,
   getReplyByUuid,
+  getReviews,
   resolveAuthorId,
   resolveComment,
+  submitReview,
   updatePRDiff,
+  updatePRStatus,
 } from '../../lib/database';
 import {
   AuthorKind,
@@ -18,6 +22,8 @@ import {
   CommentResolutionMode,
   CommentTargetType,
   LineType,
+  PullRequestStatus,
+  ReviewAction,
 } from '../../lib/enum';
 import { commitAll, git, makeRepo, runCli, writeFile } from './harness';
 
@@ -195,6 +201,146 @@ describe('resolve', () => {
 
     expect(result.code).toBe(1);
     expect(result.output).toContain('is a reply');
+  });
+});
+
+describe('approve', () => {
+  test('approves the PR with a review summary by the agent', async () => {
+    const pr = nowherePR();
+
+    const result = await runCli(['approve', pr, 'Checked the rebase: same changes']);
+
+    expect(result.code).toBe(0);
+    expect(getPRByUuid(pr)?.status).toBe(PullRequestStatus.Approved);
+    expect(getReviews(pr).map((r) => [r.action, r.summary])).toEqual([
+      [ReviewAction.Approve, 'Checked the rebase: same changes'],
+    ]);
+    const [summary] = getComments(pr);
+    expect(summary).toMatchObject({
+      target_type: CommentTargetType.ReviewSummary,
+      review_action: ReviewAction.Approve,
+      content: 'Checked the rebase: same changes',
+      author_kind: AuthorKind.Agent,
+    });
+  });
+
+  test('refuses an empty message', async () => {
+    const pr = nowherePR();
+
+    const result = await runCli(['approve', pr, '  ']);
+
+    expect(result.code).toBe(1);
+    expect(getPRByUuid(pr)?.status).toBe(PullRequestStatus.Pending);
+  });
+
+  test('refuses an unknown author without approving', async () => {
+    const pr = nowherePR();
+
+    const result = await runCli(['approve', pr, 'ok', '-a', 'nobody']);
+
+    expect(result.code).toBe(1);
+    expect(getPRByUuid(pr)?.status).toBe(PullRequestStatus.Pending);
+    expect(getReviews(pr)).toEqual([]);
+  });
+
+  test('refuses a closed PR', async () => {
+    const pr = nowherePR();
+    await runCli(['close', pr, '-y']);
+
+    const result = await runCli(['approve', pr, 'ok']);
+
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('already closed');
+  });
+});
+
+function fileDiff(path: string, added: string): string {
+  return [
+    `diff --git a/${path} b/${path}`,
+    'index 1111111..2222222 100644',
+    `--- a/${path}`,
+    `+++ b/${path}`,
+    '@@ -1 +1,2 @@',
+    ' context',
+    `+${added}`,
+    '',
+  ].join('\n');
+}
+
+describe('since-approval', () => {
+  /** A PR a human approved on a.txt and b.txt, then updated to `diff`. */
+  function approvedThenUpdated(diff: string): string {
+    const approved = fileDiff('a.txt', 'one') + fileDiff('b.txt', 'two');
+    const pr = createPR(
+      '/nowhere',
+      't',
+      'main',
+      'feature',
+      'a'.repeat(40),
+      'b'.repeat(40),
+      approved,
+    );
+    submitReview(pr, ReviewAction.Approve, 'Looks good');
+    updatePRDiff(pr, diff, 'c'.repeat(40), 'd'.repeat(40));
+    updatePRStatus(pr, PullRequestStatus.Pending);
+    return pr;
+  }
+
+  test('lists the files whose changes are the same and the ones that differ', async () => {
+    const pr = approvedThenUpdated(
+      fileDiff('a.txt', 'one') + fileDiff('b.txt', 'two, changed') + fileDiff('c.txt', 'new'),
+    );
+
+    const result = await runCli(['since-approval', pr, '-f', 'json']);
+
+    expect(result.code).toBe(0);
+    const comparison = JSON.parse(result.output);
+    expect(comparison).toMatchObject({
+      summary: 'Looks good',
+      approvedRevision: 1,
+      currentRevision: 2,
+      same: ['a.txt'],
+      removed: [],
+    });
+    expect(comparison.changed.map((f: { path: string }) => f.path)).toEqual(['b.txt']);
+    expect(comparison.changed[0].approved).toContain('+two');
+    expect(comparison.changed[0].current).toContain('+two, changed');
+    expect(comparison.added.map((f: { path: string }) => f.path)).toEqual(['c.txt']);
+  });
+
+  test('reports when every file has the same changes', async () => {
+    const pr = approvedThenUpdated(fileDiff('a.txt', 'one') + fileDiff('b.txt', 'two'));
+
+    const result = await runCli(['since-approval', pr]);
+
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('Every file has the same changes as when it was approved');
+  });
+
+  test('lists a file the PR no longer changes', async () => {
+    const pr = approvedThenUpdated(fileDiff('a.txt', 'one'));
+
+    const result = await runCli(['since-approval', pr]);
+
+    expect(result.output).toContain('No longer changed:');
+    expect(result.output).toContain('b.txt');
+  });
+
+  test('refuses a PR whose latest review requested changes', async () => {
+    const pr = approvedThenUpdated(fileDiff('a.txt', 'one'));
+    submitReview(pr, ReviewAction.RequestChanges, 'Not yet');
+
+    const result = await runCli(['since-approval', pr]);
+
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('requested changes');
+  });
+
+  test('refuses a PR that was never approved', async () => {
+    const result = await runCli(['since-approval', nowherePR()]);
+
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('never been approved');
   });
 });
 
