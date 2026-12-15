@@ -21,7 +21,7 @@ import {
  * already-expanded lines under a colliding cache key) splices in text that
  * commit never contained.
  */
-import { act, render, fireEvent, within } from '../test-config/render';
+import { act, render, fireEvent, waitFor, within } from '../test-config/render';
 import { WithThreadActions } from './helpers/thread-actions';
 
 const OLD_SHA = 'a'.repeat(40);
@@ -593,6 +593,25 @@ describe('FileDiffCard rendering near the visible area', () => {
 
     expect(container.querySelectorAll('.diff-line').length).toBeGreaterThan(0);
     expect(container.querySelector('[class*="placeholder"]')).toBeNull();
+  });
+
+  it("renders once the browser's find in page matches its text", async () => {
+    stubObserver();
+    const { container } = renderCard({ fileComments: [thread] });
+
+    const findable = container.querySelector<HTMLElement>('[hidden="until-found"]');
+    expect(findable?.textContent).toContain('  return sum;');
+    expect(findable?.textContent).toContain('use reduce');
+    expect(container.querySelector('.diff-line')).toBeNull();
+
+    act(() => {
+      findable!.dispatchEvent(new Event('beforematch'));
+    });
+
+    // The lines render in the frame after the match.
+    await waitFor(() => {
+      expect(container.querySelectorAll('.diff-line').length).toBeGreaterThan(0);
+    });
   });
 
   it('renders right away when it holds the comment a link jumps to', () => {
