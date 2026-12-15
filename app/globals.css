@@ -28,10 +28,12 @@ button {
   font-weight: 500;
 }
 
-/* Darken button on hover for visual feedback. Zero-specificity :where() wrapper
-   keeps this a fallback for plain buttons instead of outranking every button's
-   own color via the :hover pseudo-class's specificity bump. */
-:where(button):hover {
+/* Darken button on hover for visual feedback. The :hover sits inside :where()
+   so the rule has zero specificity and is a fallback for plain buttons only:
+   `:where(button):hover` would count the pseudo-class, tie with a component's
+   own class, and win by coming later, giving Mantine's UnstyledButton (and so
+   CopyableText) this background on hover. */
+:where(button:hover) {
   background-color: var(--gh-accent-fg);
 }
 
