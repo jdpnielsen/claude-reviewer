@@ -69,25 +69,64 @@ export const VIA_TITLES: Record<ReviewedVia, string> = {
   commits: 'Reviewed in every commit folded into this one',
 };
 
-export const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// A multi-file unified diff split into its files' sections, each starting at
+// its `diff --git` header. Both ends of a section anchor to line starts, since
+// content rows always carry a +/-/space prefix and so can never be mistaken
+// for a header.
+interface DiffIndex {
+  diff: string;
+  sections: string[];
+  // Each looked-up path's section, split into lines.
+  byPath: Map<string, string[] | null>;
+}
+
+// The index of the last diff looked up. A PR page renders a card for every
+// file, and each card looks up its file several times per render: searching
+// the whole diff each time took ~300 ms on a 237-file PR.
+let lastIndex: DiffIndex | null = null;
+
+const indexDiff = (diff: string): DiffIndex => {
+  if (lastIndex?.diff !== diff) {
+    lastIndex = {
+      diff,
+      sections: diff.split(/^(?=diff --git )/m).filter((s) => s.startsWith('diff --git ')),
+      byPath: new Map(),
+    };
+  }
+  return lastIndex;
+};
 
 // One file's section of a multi-file unified diff, split into lines, or null
 // when the diff doesn't touch the file. Matches on the b/ (new) path alone: a
 // renamed file's header reads `diff --git a/old b/new`, and callers only know
-// the new path. Both ends anchor to line starts, since content rows always
-// carry a +/-/space prefix and so can never be mistaken for a header.
-const findFileDiffChunk = (diff: string, filePath: string): string[] | null => {
-  const start = diff.search(new RegExp(`^diff --git a/.+ b/${escapeRegex(filePath)}$`, 'm'));
-  if (start < 0) return null;
-  const rest = diff.slice(start);
-  const next = rest.slice(1).search(/^diff --git /m);
-  const lines = (next < 0 ? rest : rest.slice(0, next + 1)).split('\n');
-  // Every row of a unified diff carries a prefix character, even an empty
-  // context line (a lone space), so a truly empty string can only be what
-  // split() leaves behind after the chunk's final newline. Left in, it renders
-  // as a blank row and - worse - counts as a context line in the old/new line
-  // walk, putting every reader of those numbers one line past the truth.
-  while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+// the new path. Callers get the cached array, so they must not change it.
+const findFileDiffChunk = (diff: string, filePath: string): readonly string[] | null => {
+  const index = indexDiff(diff);
+  if (index.byPath.has(filePath)) return index.byPath.get(filePath)!;
+  const prefix = 'diff --git a/';
+  const suffix = ` b/${filePath}`;
+  const section = index.sections.find((s) => {
+    const end = s.indexOf('\n');
+    const header = end < 0 ? s : s.slice(0, end);
+    // The a/ path between prefix and suffix is at least one character.
+    return (
+      header.startsWith(prefix) &&
+      header.endsWith(suffix) &&
+      header.length > prefix.length + suffix.length
+    );
+  });
+  let lines: string[] | null = null;
+  if (section !== undefined) {
+    lines = section.split('\n');
+    // Every row of a unified diff carries a prefix character, even an empty
+    // context line (a lone space), so a truly empty string can only be what
+    // split() leaves behind after the chunk's final newline. Left in, it
+    // renders as a blank row and - worse - counts as a context line in the
+    // old/new line walk, putting every reader of those numbers one line past
+    // the truth.
+    while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  }
+  index.byPath.set(filePath, lines);
   return lines;
 };
 
