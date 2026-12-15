@@ -1,6 +1,6 @@
 import { CheckCheck, Combine } from 'lucide-react';
 
-import CommitSelector from './CommitSelector';
+import CommitSelector, { type StackLink } from './CommitSelector';
 import FileViewControls from './FileViewControls';
 import type { CommitInfo } from '@/app/prs/[id]/types';
 import ToggleButton from '@/components/shared/ui/ToggleButton';
@@ -12,6 +12,9 @@ interface FilesToolbarProps {
   selectCommit: (sha: string | null) => void;
   reviewedCommits: string[];
   partiallyReviewedCommits: string[];
+  // Where the commit selector's buttons go past either end of the commits.
+  previousPR?: StackLink | null;
+  nextPR?: StackLink | null;
   onExpandAll: () => void;
   onCollapseAll: () => void;
   canExpand: boolean;
@@ -28,6 +31,8 @@ export default function FilesToolbar({
   selectCommit,
   reviewedCommits,
   partiallyReviewedCommits,
+  previousPR,
+  nextPR,
   onExpandAll,
   onCollapseAll,
   canExpand,
@@ -42,6 +47,8 @@ export default function FilesToolbar({
         selectCommit={selectCommit}
         reviewedCommits={reviewedCommits}
         partiallyReviewedCommits={partiallyReviewedCommits}
+        previousPR={previousPR}
+        nextPR={nextPR}
       />
       <FileViewControls
         onExpandAll={onExpandAll}

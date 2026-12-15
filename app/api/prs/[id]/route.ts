@@ -32,7 +32,7 @@ import {
   type MessageMark,
 } from '@/lib/reviewed-cascade';
 import { isMarkCurrent } from '@/lib/reviewed-marks';
-import { getStack } from '@/lib/stack';
+import { getAdjacentPRs, getStack } from '@/lib/stack';
 import { isOpenStatus } from '@/lib/stack-grouping';
 
 interface RouteParams {
@@ -208,6 +208,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     // The stack this PR is part of, if any. Staleness needs git, so without
     // the repo every entry reads as up to date.
     const stack = getStack(pr, repoAvailable);
+    const adjacentPRs = stack && getAdjacentPRs(stack, pr.uuid, repoAvailable);
 
     return NextResponse.json({
       pr: toPublicPR(pr),
@@ -222,6 +223,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       autosquash,
       previewCommits,
       stack,
+      adjacentPRs,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';

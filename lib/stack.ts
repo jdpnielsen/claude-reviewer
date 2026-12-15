@@ -1,5 +1,5 @@
-import { listOpenPRs, type PullRequest } from './database';
-import { isAncestor } from './git';
+import { getPRByUuid, listOpenPRs, type PullRequest } from './database';
+import { isAncestor, listCommits } from './git';
 import { findChildren, findParent, isOpenStatus } from './stack-grouping';
 
 // Server-side stack derivation - see lib/stack-grouping.ts for the rule.
@@ -65,4 +65,37 @@ export function getStack(pr: PullRequest, checkStale = true): StackEntry[] | nul
   visit(root, null, 0);
 
   return entries.length > 1 ? entries : null;
+}
+
+// A PR next to another in its stack, with the commit to open it at.
+export interface AdjacentPR {
+  uuid: string;
+  title: string;
+  // Null when the repo is unavailable or the PR has no commits, in which case
+  // the PR opens on all of its commits.
+  commit: string | null;
+}
+
+// The PRs before and after `uuid` in the stack's depth-first order, which is
+// the order the PR list shows them in. The previous PR opens at its last
+// commit and the next at its first, so stepping through commits continues
+// from one PR into the next. `listsCommits` is false when the repo may be
+// unavailable.
+export function getAdjacentPRs(
+  stack: StackEntry[],
+  uuid: string,
+  listsCommits = true,
+): { previous: AdjacentPR | null; next: AdjacentPR | null } {
+  const index = stack.findIndex((e) => e.uuid === uuid);
+  const adjacent = (entry: StackEntry | undefined, end: 'first' | 'last'): AdjacentPR | null => {
+    if (index < 0 || !entry) return null;
+    const pr = listsCommits ? getPRByUuid(entry.uuid) : null;
+    const commits = pr ? listCommits(pr.repo_path, pr.base_commit, pr.head_commit) : [];
+    const commit = end === 'first' ? commits[0] : commits.at(-1);
+    return { uuid: entry.uuid, title: entry.title, commit: commit?.sha ?? null };
+  };
+  return {
+    previous: adjacent(stack[index - 1], 'last'),
+    next: adjacent(stack[index + 1], 'first'),
+  };
 }

@@ -51,6 +51,23 @@ export const SingleCommitPR: Story = {
   args: { commits: commits.slice(0, 1), reviewedCommits: [], partiallyReviewedCommits: [] },
 };
 
+// At the first and last commit of a stacked PR, the buttons link to the
+// previous and next PR in the stack.
+export const FirstCommitInStack: Story = {
+  args: {
+    selectedCommit: commits[0].sha,
+    previousPR: { title: 'Add LineItem model', href: '/prs/root-pr?commit=abc1234' },
+    nextPR: { title: 'Show totals in the cart', href: '/prs/child-pr?commit=def5678' },
+  },
+};
+
+export const LastCommitInStack: Story = {
+  args: {
+    ...FirstCommitInStack.args,
+    selectedCommit: commits[commits.length - 1].sha,
+  },
+};
+
 export const MenuOpen: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: /All commits/ }));

@@ -1,7 +1,16 @@
 'use client';
 
 import { ActionIcon, Badge, Button, Group, Menu, Text } from '@mantine/core';
-import { ChevronDown, ChevronLeft, ChevronRight, GitCommit, Layers } from 'lucide-react';
+import {
+  ArrowLeftToLine,
+  ArrowRightToLine,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  GitCommit,
+  Layers,
+} from 'lucide-react';
+import Link from 'next/link';
 
 import classes from './CommitSelector.module.css';
 import type { CommitInfo } from '@/app/prs/[id]/types';
@@ -23,6 +32,15 @@ interface CommitSelectorProps {
   selectCommit: (sha: string | null) => void;
   reviewedCommits: string[];
   partiallyReviewedCommits: string[];
+  // The PRs before and after this one in its stack. The previous and next
+  // buttons link to them on the first and last commit.
+  previousPR?: StackLink | null;
+  nextPR?: StackLink | null;
+}
+
+export interface StackLink {
+  title: string;
+  href: string;
 }
 
 export default function CommitSelector({
@@ -31,6 +49,8 @@ export default function CommitSelector({
   selectCommit,
   reviewedCommits,
   partiallyReviewedCommits,
+  previousPR = null,
+  nextPR = null,
 }: CommitSelectorProps) {
   if (commits.length === 0) return null;
 
@@ -66,18 +86,21 @@ export default function CommitSelector({
 
   return (
     <Group gap={4} wrap="nowrap" miw={0}>
-      {current && (
-        <ActionIcon
-          variant="default"
-          size="input-xs"
-          onClick={goPrev}
-          disabled={!canGoPrev}
-          title="Previous commit"
-          aria-label="Previous commit"
-        >
-          <ChevronLeft size={14} />
-        </ActionIcon>
-      )}
+      {current &&
+        (!canGoPrev && previousPR ? (
+          <StackLinkButton link={previousPR} direction="previous" />
+        ) : (
+          <ActionIcon
+            variant="default"
+            size="input-xs"
+            onClick={goPrev}
+            disabled={!canGoPrev}
+            title="Previous commit"
+            aria-label="Previous commit"
+          >
+            <ChevronLeft size={14} />
+          </ActionIcon>
+        ))}
 
       <Menu
         position="bottom-start"
@@ -158,18 +181,40 @@ export default function CommitSelector({
         </Menu.Dropdown>
       </Menu>
 
-      {current && (
-        <ActionIcon
-          variant="default"
-          size="input-xs"
-          onClick={goNext}
-          disabled={!canGoNext}
-          title="Next commit"
-          aria-label="Next commit"
-        >
-          <ChevronRight size={14} />
-        </ActionIcon>
-      )}
+      {current &&
+        (!canGoNext && nextPR ? (
+          <StackLinkButton link={nextPR} direction="next" />
+        ) : (
+          <ActionIcon
+            variant="default"
+            size="input-xs"
+            onClick={goNext}
+            disabled={!canGoNext}
+            title="Next commit"
+            aria-label="Next commit"
+          >
+            <ChevronRight size={14} />
+          </ActionIcon>
+        ))}
     </Group>
+  );
+}
+
+// Takes the place of the previous or next commit button at either end of the
+// commit list, with an icon that ends in a bar so it doesn't look like another
+// step within this PR.
+function StackLinkButton({ link, direction }: { link: StackLink; direction: 'previous' | 'next' }) {
+  const label = `${direction === 'previous' ? 'Previous' : 'Next'} PR: ${link.title}`;
+  return (
+    <ActionIcon
+      component={Link}
+      href={link.href}
+      variant="default"
+      size="input-xs"
+      title={label}
+      aria-label={label}
+    >
+      {direction === 'previous' ? <ArrowLeftToLine size={14} /> : <ArrowRightToLine size={14} />}
+    </ActionIcon>
   );
 }
