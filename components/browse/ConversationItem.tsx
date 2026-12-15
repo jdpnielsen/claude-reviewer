@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader } from '@mantine/core';
+import { Box, Button, Group, Loader, Paper, Text } from '@mantine/core';
 import {
   Bot,
   CheckCircle,
@@ -13,21 +13,43 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
+import classes from './ConversationItem.module.css';
 import type { Conversation, ConversationMessage } from '@/app/browse/types';
 import ConversationThread from '@/components/browse/ConversationThread';
+import { ACTION_PROPS, DELETE_PROPS } from '@/components/shared/ui/actionProps';
 import DisclosureRow from '@/components/shared/ui/DisclosureRow';
 import { ConversationStatus } from '@/lib/enum';
 import { formatDateTime } from '@/lib/format';
 
-function getStatusIcon(conv: Conversation) {
+function StatusIcon({ conv }: { conv: Conversation }) {
   if (conv.status === ConversationStatus.Resolved) {
-    return <CheckCircle size={14} className="status-icon resolved" />;
+    return (
+      <Box component="span" c="dimmed" display="flex" role="img" aria-label="Resolved">
+        <CheckCircle size={14} />
+      </Box>
+    );
   }
   if (conv.status === ConversationStatus.Orphaned || !conv.file_exists) {
-    return <AlertCircle size={14} className="status-icon orphaned" />;
+    return (
+      <Box
+        component="span"
+        c="var(--gh-attention-fg)"
+        display="flex"
+        role="img"
+        aria-label="Orphaned"
+      >
+        <AlertCircle size={14} />
+      </Box>
+    );
   }
-  return <Clock size={14} className="status-icon active" />;
+  return (
+    <Box component="span" c="var(--gh-success-fg)" display="flex" role="img" aria-label="Active">
+      <Clock size={14} />
+    </Box>
+  );
 }
+
+const CLAUDE_PROPS = { size: 'compact-sm', variant: 'gradient', fz: 'xs' } as const;
 
 interface ConversationItemProps {
   conv: Conversation;
@@ -61,33 +83,37 @@ export default function ConversationItem({
   onDeleteConversation,
 }: ConversationItemProps) {
   return (
-    <div className={`conversation-item ${conv.status} ${isExpanded ? 'expanded' : ''}`}>
-      <DisclosureRow className="conversation-summary" expanded={isExpanded} onToggle={onToggle}>
-        <div className="summary-left">
-          {getStatusIcon(conv)}
-          <span className="line-number">Line {conv.current_line_number || conv.line_number}</span>
-          {conv.current_line_number && conv.current_line_number !== conv.line_number && (
-            <span className="line-moved">(was {conv.line_number})</span>
-          )}
-        </div>
-        <div className="summary-right">
-          <span className="message-count">
+    <Box className={classes.item} data-status={conv.status}>
+      <DisclosureRow className={classes.summary} expanded={isExpanded} onToggle={onToggle}>
+        <StatusIcon conv={conv} />
+        <Text span ff="monospace" fz="sm">
+          Line {conv.current_line_number || conv.line_number}
+        </Text>
+        {conv.current_line_number && conv.current_line_number !== conv.line_number && (
+          <Text span fz="xs" c="dimmed">
+            (was {conv.line_number})
+          </Text>
+        )}
+        <Group gap="md" ml="auto" c="dimmed" fz="xs" wrap="nowrap">
+          <Group component="span" gap={4} wrap="nowrap">
             <MessageSquare size={12} />
             {conv.message_count || 0}
-          </span>
-          <span className="date">{formatDateTime(conv.created_at)}</span>
-        </div>
+          </Group>
+          <span>{formatDateTime(conv.created_at)}</span>
+        </Group>
       </DisclosureRow>
 
       {conv.latest_message && !isExpanded && (
-        <div className="conversation-preview">
-          <span className="preview-author">{conv.latest_message.author}:</span>
-          <span className="preview-content">{conv.latest_message.content}</span>
-        </div>
+        <Text className={classes.preview} fz="sm" c="dimmed" truncate>
+          <Text span inherit fw={500} mr="xs">
+            {conv.latest_message.author}:
+          </Text>
+          {conv.latest_message.content}
+        </Text>
       )}
 
       {isExpanded && (
-        <div className="conversation-messages">
+        <Box className={classes.messages}>
           <ConversationThread
             messages={messages}
             claudeResponding={claudeResponding}
@@ -101,69 +127,76 @@ export default function ConversationItem({
                   }
             }
           />
-          {claudeError && <div className="claude-status-message">{claudeError}</div>}
-          <div className="conversation-actions">
+          {claudeError && (
+            <Paper withBorder px="sm" py="xs" mt="xs" fz="xs" c="dimmed">
+              {claudeError}
+            </Paper>
+          )}
+          <Group className={classes.actions} gap="xs">
             {conv.status !== ConversationStatus.Resolved && conv.file_exists && (
               <>
-                <button
-                  className="claude-respond-btn"
+                <Button
+                  {...CLAUDE_PROPS}
+                  gradient={{ from: 'var(--gh-claude)', to: 'var(--gh-claude-emphasis)', deg: 135 }}
+                  leftSection={claudeResponding ? <Loader size={14} /> : <Bot size={14} />}
                   onClick={(e) => {
                     e.stopPropagation();
                     onRespondWithClaude(conv.uuid, false);
                   }}
                   disabled={claudeResponding}
                 >
-                  {claudeResponding ? <Loader size={14} /> : <Bot size={14} />}
                   {claudeResponding ? 'Thinking...' : 'Ask Claude'}
-                </button>
-                <button
-                  className="claude-respond-commit-btn"
+                </Button>
+                <Button
+                  {...CLAUDE_PROPS}
+                  gradient={{ from: '#6e40c9', to: '#553098', deg: 135 }}
+                  leftSection={claudeResponding ? <Loader size={14} /> : <GitCommit size={14} />}
                   onClick={(e) => {
                     e.stopPropagation();
                     onRespondWithClaude(conv.uuid, true);
                   }}
                   disabled={claudeResponding}
                 >
-                  {claudeResponding ? <Loader size={14} /> : <GitCommit size={14} />}
                   Ask & Commit
-                </button>
+                </Button>
               </>
             )}
             {conv.status !== ConversationStatus.Resolved && (
-              <button
-                className="resolve-btn"
+              <Button
+                {...ACTION_PROPS}
+                leftSection={<CheckCircle size={14} />}
                 onClick={(e) => {
                   e.stopPropagation();
                   onResolveConversation(conv.uuid);
                 }}
               >
-                <CheckCircle size={14} />
                 Resolve
-              </button>
+              </Button>
             )}
-            <button
-              className="delete-btn"
+            <Button
+              {...DELETE_PROPS}
+              leftSection={<Trash2 size={14} />}
               onClick={(e) => {
                 e.stopPropagation();
                 onDeleteConversation(conv.uuid);
               }}
             >
-              <Trash2 size={14} />
               Delete
-            </button>
+            </Button>
             {conv.file_exists && (
-              <Link
+              <Button
+                {...ACTION_PROPS}
+                component={Link}
                 href={`/browse?repo=${encodeURIComponent(repoPath)}&file=${encodeURIComponent(conv.file_path)}&line=${conv.current_line_number || conv.line_number}`}
-                className="view-file-btn"
+                leftSection={<File size={14} />}
                 onClick={(e) => e.stopPropagation()}
               >
-                <File size={14} />
                 View in File
-              </Link>
+              </Button>
             )}
-          </div>
-        </div>
+          </Group>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }

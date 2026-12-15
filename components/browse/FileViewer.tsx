@@ -1,12 +1,25 @@
 'use client';
 
-import { Alert, Center, EmptyState, Group, Loader } from '@mantine/core';
+import {
+  Alert,
+  Badge,
+  Box,
+  Button,
+  Center,
+  EmptyState,
+  Group,
+  Loader,
+  Paper,
+  Text,
+} from '@mantine/core';
 import { AlertCircle, CheckCircle, File, MessageSquare, Send } from 'lucide-react';
 import { Highlight } from 'prism-react-renderer';
 
+import classes from './FileViewer.module.css';
 import type { ConversationSummary, ConversationMessage } from '@/app/browse/types';
 import ConversationThread from '@/components/browse/ConversationThread';
 import CommentComposer from '@/components/shared/CommentComposer';
+import { ACTION_PROPS } from '@/components/shared/ui/actionProps';
 import { ConversationStatus } from '@/lib/enum';
 import { getLanguage } from '@/lib/syntax';
 import { useSyntaxTheme } from '@/lib/syntax-theme';
@@ -52,7 +65,7 @@ export default function FileViewer({
 }: FileViewerProps) {
   const syntaxTheme = useSyntaxTheme();
   return (
-    <div className="browse-main">
+    <Paper className={classes.main} withBorder radius="md">
       {loading && (
         <Center py={64} c="dimmed" role="status">
           <Group gap="xs">
@@ -77,12 +90,12 @@ export default function FileViewer({
       )}
 
       {selectedFile && fileContent.length > 0 && (
-        <div className="file-viewer">
-          <div className="file-header">
+        <div className={classes.viewer}>
+          <Group className={classes.header} gap="xs" fz="sm">
             <File size={16} />
             <span>{selectedFile}</span>
-          </div>
-          <div className="file-content">
+          </Group>
+          <div className={classes.content}>
             <Highlight
               theme={syntaxTheme}
               code={fileContent.join('\n')}
@@ -98,7 +111,7 @@ export default function FileViewer({
                       <div key={lineIdx}>
                         <div
                           {...getLineProps({ line })}
-                          className="code-line"
+                          className={classes.line}
                           role="button"
                           tabIndex={0}
                           onClick={() => onLineClick(lineNumber)}
@@ -109,16 +122,16 @@ export default function FileViewer({
                             }
                           }}
                         >
-                          <span className="line-number">{lineNumber}</span>
-                          <span className="line-content">
+                          <span className={classes.lineNumber}>{lineNumber}</span>
+                          <span className={classes.lineContent}>
                             {line.map((token, tokenIdx) => (
                               <span key={tokenIdx} {...getTokenProps({ token })} />
                             ))}
                           </span>
                           {lineConversations.length > 0 && (
-                            <span className="line-comment-indicator">
+                            <Box component="span" px="xs" c="var(--gh-accent-fg)">
                               <MessageSquare size={12} />
-                            </span>
+                            </Box>
                           )}
                         </div>
 
@@ -142,43 +155,58 @@ export default function FileViewer({
 
                         {/* Existing Conversations */}
                         {lineConversations.map((conv) => (
-                          <div
+                          <Paper
                             key={conv.uuid}
-                            className={`inline-comment ${conv.status === ConversationStatus.Orphaned ? 'orphaned' : ''}`}
+                            component="section"
+                            aria-label={`Conversation on line ${lineNumber}`}
+                            className={classes.conversation}
+                            data-orphaned={conv.status === ConversationStatus.Orphaned || undefined}
+                            withBorder
+                            p="sm"
                           >
-                            <div className="comment-header">
-                              <span className="comment-meta">
+                            <Group justify="space-between" mb="xs">
+                              <Group gap="xs" fz="xs" c="dimmed">
                                 {conv.status === ConversationStatus.Orphaned && (
-                                  <span className="orphaned-badge">
-                                    <AlertCircle size={12} />
+                                  <Badge
+                                    size="sm"
+                                    variant="light"
+                                    color="yellow"
+                                    tt="none"
+                                    leftSection={<AlertCircle size={12} />}
+                                  >
                                     Line changed
-                                  </span>
+                                  </Badge>
                                 )}
-                                {conv.message_count} message
-                                {conv.message_count !== 1 ? 's' : ''}
-                              </span>
-                              <div className="comment-actions">
-                                <button onClick={() => onResolveConversation(conv.uuid)}>
-                                  <CheckCircle size={14} />
-                                  Resolve
-                                </button>
-                              </div>
-                            </div>
+                                <Text span inherit>
+                                  {conv.message_count} message
+                                  {conv.message_count !== 1 ? 's' : ''}
+                                </Text>
+                              </Group>
+                              <Button
+                                {...ACTION_PROPS}
+                                leftSection={<CheckCircle size={14} />}
+                                onClick={() => onResolveConversation(conv.uuid)}
+                              >
+                                Resolve
+                              </Button>
+                            </Group>
 
-                            <ConversationThread
-                              messages={conversationMessages[conv.uuid]}
-                              claudeResponding={claudeResponding.has(conv.uuid)}
-                              reply={
-                                conv.status === ConversationStatus.Resolved
-                                  ? undefined
-                                  : {
-                                      value: replyContent,
-                                      onChange: onReplyChange,
-                                      onSubmit: () => onAddReply(conv.uuid),
-                                    }
-                              }
-                            />
-                          </div>
+                            <Box className={classes.thread}>
+                              <ConversationThread
+                                messages={conversationMessages[conv.uuid]}
+                                claudeResponding={claudeResponding.has(conv.uuid)}
+                                reply={
+                                  conv.status === ConversationStatus.Resolved
+                                    ? undefined
+                                    : {
+                                        value: replyContent,
+                                        onChange: onReplyChange,
+                                        onSubmit: () => onAddReply(conv.uuid),
+                                      }
+                                }
+                              />
+                            </Box>
+                          </Paper>
                         ))}
                       </div>
                     );
@@ -189,6 +217,6 @@ export default function FileViewer({
           </div>
         </div>
       )}
-    </div>
+    </Paper>
   );
 }

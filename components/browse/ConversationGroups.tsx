@@ -1,5 +1,6 @@
 'use client';
 
+import { Group, Paper, Stack, Text } from '@mantine/core';
 import { File } from 'lucide-react';
 
 import type { Conversation, ConversationMessage } from '@/app/browse/types';
@@ -37,38 +38,50 @@ export default function ConversationGroups({
   onDeleteConversation,
 }: ConversationGroupsProps) {
   return (
-    <div className="conversations-grouped">
+    <Stack gap={24}>
       {Object.entries(groupedConversations).map(([filePath, convs]) => (
-        <div key={filePath} className="file-group">
-          <div className="file-group-header">
+        <Paper
+          key={filePath}
+          component="section"
+          withBorder
+          radius="md"
+          style={{ overflow: 'hidden' }}
+        >
+          <Group
+            gap="xs"
+            px="md"
+            py="sm"
+            bg="var(--gh-canvas-subtle)"
+            style={{ borderBottom: '1px solid var(--gh-border)' }}
+          >
             <File size={14} />
-            <span className="file-path">{filePath}</span>
-            <span className="conv-count">
+            <Text span ff="monospace" fz="sm">
+              {filePath}
+            </Text>
+            <Text span ml="auto" fz="xs" c="dimmed">
               {convs.length} conversation{convs.length !== 1 ? 's' : ''}
-            </span>
-          </div>
-          <div className="file-conversations">
-            {convs.map((conv, idx) => (
-              <ConversationItem
-                key={`${conv.uuid}-${idx}`}
-                conv={conv}
-                repoPath={repoPath}
-                isExpanded={expandedConversation === conv.uuid}
-                messages={conversationMessages[conv.uuid]}
-                replyContent={replyContent}
-                claudeResponding={claudeResponding.has(conv.uuid)}
-                claudeError={expandedConversation === conv.uuid ? claudeError : null}
-                onToggle={() => onToggleConversation(conv.uuid)}
-                onReplyChange={onReplyChange}
-                onAddReply={onAddReply}
-                onRespondWithClaude={onRespondWithClaude}
-                onResolveConversation={onResolveConversation}
-                onDeleteConversation={onDeleteConversation}
-              />
-            ))}
-          </div>
-        </div>
+            </Text>
+          </Group>
+          {convs.map((conv, idx) => (
+            <ConversationItem
+              key={`${conv.uuid}-${idx}`}
+              conv={conv}
+              repoPath={repoPath}
+              isExpanded={expandedConversation === conv.uuid}
+              messages={conversationMessages[conv.uuid]}
+              replyContent={replyContent}
+              claudeResponding={claudeResponding.has(conv.uuid)}
+              claudeError={expandedConversation === conv.uuid ? claudeError : null}
+              onToggle={() => onToggleConversation(conv.uuid)}
+              onReplyChange={onReplyChange}
+              onAddReply={onAddReply}
+              onRespondWithClaude={onRespondWithClaude}
+              onResolveConversation={onResolveConversation}
+              onDeleteConversation={onDeleteConversation}
+            />
+          ))}
+        </Paper>
       ))}
-    </div>
+    </Stack>
   );
 }

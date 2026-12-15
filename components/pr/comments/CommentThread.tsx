@@ -2,7 +2,6 @@
 
 import { Box, Button, Group, Text } from '@mantine/core';
 
-import { ACTION_PROPS, DELETE_PROPS } from './actionProps';
 import AuthorBadge from './AuthorBadge';
 import CommentBody from './CommentBody';
 import CommentEditForm from './CommentEditForm';
@@ -13,6 +12,7 @@ import EditedMark from './EditedMark';
 import ReplyForm from './ReplyForm';
 import ResolutionModeBadge from './ResolutionModeBadge';
 import type { CommentWithReplies } from '@/app/prs/[id]/types';
+import { ACTION_PROPS, DELETE_PROPS } from '@/components/shared/ui/actionProps';
 import CopyableText from '@/components/shared/ui/CopyableText';
 import { AuthorKind } from '@/lib/enum';
 import { isMirroredAuthor } from '@/lib/mirrored-author';

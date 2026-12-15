@@ -1,0 +1,69 @@
+/* The second column of the browse page's grid, scrolling on its own. */
+.main {
+  height: 100%;
+  overflow-y: auto;
+  background: var(--gh-canvas);
+}
+
+.viewer {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  padding: 0.75rem 1rem;
+  background: var(--gh-canvas-subtle);
+  border-bottom: 1px solid var(--gh-border);
+}
+
+.content {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  min-height: 1.5rem;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--gh-accent-fg) 10%, transparent);
+  }
+}
+
+.lineNumber {
+  min-width: 50px;
+  padding: 0 1rem;
+  text-align: right;
+  color: var(--gh-fg-subtle);
+  user-select: none;
+  font-size: 0.875rem;
+}
+
+.lineContent {
+  flex: 1;
+  padding: 0 1rem 0 0.5rem;
+  white-space: pre;
+}
+
+/* The 60px left margin lines a conversation up with the code past the line
+   numbers. The font and white-space reset the code's. */
+.conversation {
+  margin: 0.5rem 1rem 0.5rem 60px;
+  background: var(--gh-canvas-subtle);
+  overflow-wrap: break-word;
+  font-family: var(--mantine-font-family);
+  white-space: normal;
+
+  &[data-orphaned] {
+    border-color: var(--gh-attention-fg);
+    opacity: 0.8;
+  }
+}
+
+.thread {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--gh-border);
+}

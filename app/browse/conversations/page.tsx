@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Center, EmptyState, Group, Loader } from '@mantine/core';
+import { Alert, Anchor, Center, EmptyState, Group, Loader, Stack } from '@mantine/core';
 import { AlertCircle, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -155,7 +155,7 @@ export default function ConversationsListPage() {
       )}
 
       {repoPath && (
-        <div className="conversations-layout">
+        <Stack gap={24}>
           <ConversationsHeader
             repoPath={repoPath}
             filter={filter}
@@ -187,9 +187,9 @@ export default function ConversationsListPage() {
               icon={<MessageSquare size={48} strokeWidth={1} />}
               description="No conversations found"
             >
-              <Link href="/browse" className="browse-link">
+              <Anchor component={Link} href="/browse">
                 Browse files to start a conversation
-              </Link>
+              </Anchor>
             </EmptyState>
           )}
 
@@ -210,7 +210,7 @@ export default function ConversationsListPage() {
               onDeleteConversation={deleteConversation}
             />
           )}
-        </div>
+        </Stack>
       )}
     </main>
   );

@@ -1,5 +1,7 @@
 'use client';
 
+import { Button, Container, Group, Stack, Text, TextInput, Title } from '@mantine/core';
+
 interface RepoPathPickerProps {
   heading: string;
   description: string;
@@ -23,32 +25,51 @@ export default function RepoPathPicker({
   recentRepos,
 }: RepoPathPickerProps) {
   return (
-    <div className="repo-input-section">
-      <h1>{heading}</h1>
-      <p>{description}</p>
-      <div className="repo-input-form">
-        <input
-          type="text"
+    <Container size={600} my={64} ta="center">
+      <Title order={1} mb="xs">
+        {heading}
+      </Title>
+      <Text c="dimmed" mb="xl">
+        {description}
+      </Text>
+      <Group gap="xs" wrap="nowrap">
+        <TextInput
+          flex={1}
+          size="md"
           placeholder="/path/to/your/repo"
+          aria-label="Repository path"
           value={inputPath}
-          onChange={(e) => onInputPathChange(e.target.value)}
+          onChange={(e) => onInputPathChange(e.currentTarget.value)}
           onKeyDown={(e) => e.key === 'Enter' && onSubmit()}
         />
-        <button onClick={() => onSubmit()}>{submitLabel}</button>
-      </div>
+        <Button size="md" color="green" onClick={() => onSubmit()}>
+          {submitLabel}
+        </Button>
+      </Group>
       {recentRepos.length > 0 && (
-        <div className="recent-repos">
-          <p className="recent-repos-label">Recent repositories:</p>
-          <div className="recent-repos-list">
-            {recentRepos.map((path) => (
-              <button key={path} className="recent-repo-btn" onClick={() => onSubmit(path)}>
-                {path.split('/').pop()}
-                <span className="recent-repo-path">{path}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <Stack gap="xs" mt="xl" ta="left">
+          <Text fz="sm" c="dimmed">
+            Recent repositories:
+          </Text>
+          {recentRepos.map((path) => (
+            <Button
+              key={path}
+              variant="default"
+              size="md"
+              h="auto"
+              py="sm"
+              justify="flex-start"
+              onClick={() => onSubmit(path)}
+              styles={{ label: { flexDirection: 'column', alignItems: 'flex-start', gap: 4 } }}
+            >
+              {path.split('/').pop()}
+              <Text span ff="monospace" fz="xs" fw={400} c="dimmed">
+                {path}
+              </Text>
+            </Button>
+          ))}
+        </Stack>
       )}
-    </div>
+    </Container>
   );
 }
