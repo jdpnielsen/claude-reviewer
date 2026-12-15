@@ -16,7 +16,11 @@ describe('AuthorBadge', () => {
     const { container } = render(
       <AuthorBadge comment={{ author: 'Jo', author_kind: AuthorKind.Human }} />,
     );
-    expect(container.innerHTML).toBe('');
+    // The providers render the same markup around nothing at all, apart from
+    // the ids Mantine generates.
+    const html = (el: HTMLElement) => el.innerHTML.replace(/ id="[^"]*"/g, '');
+    const { container: empty } = render(<></>);
+    expect(html(container)).toBe(html(empty));
   });
 
   it('marks a comment mirrored from GitHub, linked to the original', () => {

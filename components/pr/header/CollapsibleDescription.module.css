@@ -1,0 +1,25 @@
+/* The clamp lands on a line boundary for body text, but a heading or fenced
+   code block is taller than one line and gets cut mid-element. The fade makes
+   that read as "continues below" instead of as a rendering glitch. Only on a
+   collapsed Spoiler with hidden content, and kept to well under a line so it
+   doesn't wash out text that IS fully visible. */
+.root[data-has-spoiler]:not([data-expanded]) .content {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 0.7em;
+    background: linear-gradient(to bottom, transparent, var(--gh-canvas));
+    pointer-events: none;
+  }
+}
+
+.root {
+  margin-top: 1rem;
+}
+
+.control {
+  font-size: var(--mantine-font-size-xs);
+}

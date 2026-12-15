@@ -1,5 +1,6 @@
 'use client';
 
+import { Box, Button, Group } from '@mantine/core';
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 
@@ -20,7 +21,7 @@ export default function PRDescription({
 
   if (editing) {
     return (
-      <div className="pr-description">
+      <Box mt="md">
         <MarkdownEditor
           initialValue={description}
           subject="the description"
@@ -30,22 +31,31 @@ export default function PRDescription({
           }}
           onCancel={() => setEditing(false)}
         />
-      </div>
+      </Box>
     );
   }
 
   return (
-    <div className="pr-description-wrap">
-      {description && <CollapsibleDescription description={description} />}
-      <button
-        type="button"
-        className="pr-description-edit"
+    // The description and its Edit button side by side; with no description
+    // the button ("Add description") stands alone on the left.
+    <Group align="flex-start" gap="sm" wrap="nowrap">
+      {description && (
+        <Box flex={1} miw={0}>
+          <CollapsibleDescription description={description} />
+        </Box>
+      )}
+      <Button
+        size="compact-xs"
+        variant="default"
+        c="dimmed"
+        mt="md"
+        style={{ flexShrink: 0 }}
         onClick={() => setEditing(true)}
         title={description ? 'Edit the description' : 'Add a description'}
+        leftSection={<Pencil size={12} />}
       >
-        <Pencil size={12} />
         {description ? 'Edit' : 'Add description'}
-      </button>
-    </div>
+      </Button>
+    </Group>
   );
 }

@@ -1,0 +1,71 @@
+.row {
+  --rail-x0: calc(1rem + 8px);
+  --rail-step: 1.75rem;
+  --rail-y: calc(0.75rem + 10px);
+  --rail-icon: 16px;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--gh-canvas-subtle);
+
+  &[data-current] {
+    background: var(--gh-hover);
+    box-shadow: inset 2px 0 0 var(--gh-accent-fg);
+  }
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.body {
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta > * {
+  white-space: nowrap;
+}
+
+/* The command on its own line, so it never breaks mid-word. The element
+   selector outranks .copyable-text in globals.css. */
+button.command {
+  display: flex;
+  margin-top: 0.25rem;
+  text-align: left;
+
+  & code {
+    overflow-wrap: anywhere;
+  }
+}
+
+.status {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* On a phone, drop the status under the details so the title keeps the row. */
+@media (max-width: 600px) {
+  .row {
+    --rail-step: 1.25rem;
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+
+  .body {
+    flex-basis: calc(100% - 16px - 0.75rem);
+  }
+
+  .status {
+    margin-left: calc(16px + 0.75rem);
+  }
+}

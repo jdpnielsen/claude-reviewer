@@ -2,9 +2,9 @@ import '@testing-library/jest-dom/vitest';
 
 // jsdom doesn't implement ResizeObserver, and it does no layout, so there are
 // no resizes to report anyway. Components that observe an element (e.g.
-// CollapsibleDescription re-measuring its clamp) would otherwise throw on
-// mount. Tests that need a specific size drive it by stubbing the element's
-// scrollHeight/clientHeight directly.
+// Spoiler in CollapsibleDescription measuring its content) would otherwise
+// throw on mount. Tests that need a specific size replace ResizeObserver with
+// one that reports it.
 if (!globalThis.ResizeObserver) {
   globalThis.ResizeObserver = class {
     observe() {}
