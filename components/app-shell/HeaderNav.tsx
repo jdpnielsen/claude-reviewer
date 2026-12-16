@@ -6,7 +6,8 @@ import { usePathname } from 'next/navigation';
 
 import NavTab, { NavTabList } from '@/components/shared/ui/NavTab';
 
-const TABS: { href: string; label: string; icon: LucideIcon }[] = [
+// The app's sections. The command palette lists them too.
+export const SECTIONS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/', label: 'PRs', icon: GitPullRequest },
   { href: '/browse', label: 'Browse', icon: FolderTree },
   { href: '/browse/conversations', label: 'Conversations', icon: MessageSquare },
@@ -25,7 +26,7 @@ export function HeaderNav() {
 
   return (
     <NavTabList>
-      {TABS.map(({ href, label, icon: Icon }) => (
+      {SECTIONS.map(({ href, label, icon: Icon }) => (
         <NavTab
           key={href}
           href={href}

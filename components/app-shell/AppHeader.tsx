@@ -4,11 +4,13 @@ import { Anchor, Box, Group, Text } from '@mantine/core';
 import { GitPullRequest } from 'lucide-react';
 import Link from 'next/link';
 
+import { CommandPalette } from '@/components/app-shell/CommandPalette';
 import { HeaderNav } from '@/components/app-shell/HeaderNav';
 import { KeyboardShortcuts } from '@/components/app-shell/KeyboardShortcuts';
 
 // The bar across the top of every page: the app name, linking to the PR
-// list, the section tabs and the keyboard shortcuts button. On a phone the name and the tab labels are
+// list, the section tabs, and the buttons for the command palette and the
+// keyboard shortcuts. On a phone the name and the tab labels are
 // hidden, leaving their icons. A client component because a server component
 // cannot pass Link to Anchor as its component.
 export function AppHeader() {
@@ -44,7 +46,10 @@ export function AppHeader() {
         <Text size="sm" c="dimmed" visibleFrom="md">
           Local Code Review System
         </Text>
-        <KeyboardShortcuts />
+        <Group gap={4} wrap="nowrap">
+          <CommandPalette />
+          <KeyboardShortcuts />
+        </Group>
       </Group>
     </Group>
   );

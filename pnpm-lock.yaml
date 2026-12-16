@@ -23,6 +23,9 @@ importers:
       '@mantine/nprogress':
         specifier: ^9.9.1
         version: 9.9.1(@mantine/core@9.9.1(@mantine/hooks@9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@mantine/hooks@9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@mantine/spotlight':
+        specifier: 9.9.1
+        version: 9.9.1(@mantine/core@9.9.1(@mantine/hooks@9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@mantine/hooks@9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@tanstack/react-query':
         specifier: ^5.101.2
         version: 5.101.2(react@19.2.7)
@@ -612,6 +615,14 @@ packages:
 
   '@mantine/nprogress@9.9.1':
     resolution: {integrity: sha512-+aDBcjJh8U6od7fBcpWUwltMsKohpHsBpITivgIh3O9jTj1l/VMpAigwKO9yPz29kqCnhLbs+ImeM5aM0UhTqA==}
+    peerDependencies:
+      '@mantine/core': 9.9.1
+      '@mantine/hooks': 9.9.1
+      react: ^19.2.0
+      react-dom: ^19.2.0
+
+  '@mantine/spotlight@9.9.1':
+    resolution: {integrity: sha512-0P3eqk0v3CxnhsCkrapeBiD4z/bG+YgFpzsv5910N2xvz5JtWNB4yKVhgKuU/0XXM80oaR/+Hc5vcvtu1oyAcA==}
     peerDependencies:
       '@mantine/core': 9.9.1
       '@mantine/hooks': 9.9.1
@@ -2976,6 +2987,14 @@ snapshots:
       react-dom: 19.2.7(react@19.2.7)
 
   '@mantine/nprogress@9.9.1(@mantine/core@9.9.1(@mantine/hooks@9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@mantine/hooks@9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
+    dependencies:
+      '@mantine/core': 9.9.1(@mantine/hooks@9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@mantine/hooks': 9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@mantine/store': 9.9.1(react@19.2.7)
+      react: 19.2.7
+      react-dom: 19.2.7(react@19.2.7)
+
+  '@mantine/spotlight@9.9.1(@mantine/core@9.9.1(@mantine/hooks@9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@mantine/hooks@9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
     dependencies:
       '@mantine/core': 9.9.1(@mantine/hooks@9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@mantine/hooks': 9.9.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
