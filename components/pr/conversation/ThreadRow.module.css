@@ -3,10 +3,14 @@
   opacity: 0.6;
 }
 
+/* On a narrow screen the badges and link wrap below a long path, which
+   breaks at any character once it is too long for a row of its own. */
 .location {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  overflow-wrap: anywhere;
   padding: 0.6rem 0.75rem;
   cursor: pointer;
   background: var(--gh-canvas-subtle);

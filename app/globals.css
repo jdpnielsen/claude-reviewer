@@ -11,6 +11,15 @@ html {
   padding: 0 2rem;
 }
 
+/* A phone has no width to spare for the 5% side margins and 2rem padding. */
+@media (max-width: 600px) {
+  .container {
+    max-width: 100%;
+    margin: 1rem auto;
+    padding: 0 0.75rem;
+  }
+}
+
 .card {
   border: 1px solid var(--gh-border);
   border-radius: 6px;
@@ -167,6 +176,7 @@ textarea {
 
 .file-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -190,7 +200,24 @@ textarea {
   align-items: center;
   gap: 0.5rem;
   cursor: pointer;
-  flex: 1;
+  /* An auto basis, not flex: 1's zero, so a long path wraps the buttons
+     instead of being squeezed beside them. */
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.file-header-left > :not(.file-header-path) {
+  flex-shrink: 0;
+}
+
+/* A path too long for the header's row puts the buttons on a row of their
+   own, at the right; a path too long for that row breaks at any character. */
+.file-header-actions {
+  margin-left: auto;
+}
+
+.file-header-path {
+  overflow-wrap: anywhere;
 }
 
 .file-path {
@@ -232,6 +259,24 @@ textarea {
 @container (max-width: 900px) {
   .pr-tabbar-left {
     flex-wrap: wrap;
+  }
+}
+
+/* On a tablet or phone the tabs, the Files Changed controls and ReviewPanel
+   wrap as one row of items, so the sticky tab bar breaks onto a new row only
+   where it has to, with ReviewPanel at the right of the last one. */
+@media (max-width: 900px) {
+  .pr-tabbar {
+    gap: 0.5rem;
+    justify-content: flex-start;
+  }
+
+  .pr-tabbar-left {
+    display: contents;
+  }
+
+  .pr-tabbar > :last-child {
+    margin-left: auto;
   }
 }
 
@@ -560,9 +605,12 @@ textarea {
     grid-template-columns: 1fr;
   }
 
+  /* Above the diffs, so it is kept short enough to leave them on screen. */
   .pr-sidebar {
     position: static;
     order: 1;
+    max-height: 40dvh;
+    min-width: 0;
   }
 
   .pr-main {

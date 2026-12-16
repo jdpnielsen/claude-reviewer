@@ -41,7 +41,7 @@ export default function FileDiffHeader({
         onToggle={onToggle}
         chevronSize={16}
       >
-        <Text span ff="monospace" fz="sm">
+        <Text span ff="monospace" fz="sm" className="file-header-path">
           {file.path}
         </Text>
         <Badge size="sm" variant="default" radius="sm" tt="none" fw={400} c="dimmed">
@@ -53,7 +53,7 @@ export default function FileDiffHeader({
           </Text>
         )}
       </DisclosureRow>
-      <Group gap="xs" wrap="nowrap">
+      <Group gap="xs" wrap="nowrap" className="file-header-actions">
         {preview && isExpanded && (
           <Button
             {...BUTTON_PROPS}

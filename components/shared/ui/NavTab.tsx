@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Group } from '@mantine/core';
+import { Badge, Box, Button, Group, type MantineBreakpoint } from '@mantine/core';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -14,10 +14,14 @@ interface NavTabProps {
   // Shown after the count, e.g. a warning icon.
   extra?: ReactNode;
   title?: string;
-  children: ReactNode;
+  // Below this breakpoint the tab shows only its icon, and the label moves to
+  // its aria-label.
+  iconOnlyBelow?: MantineBreakpoint;
+  children: string;
 }
 
 // A row of NavTabs on a raised background, as in the AppHeader and above a PR.
+// The row doesn't wrap: on a screen too narrow for it, it scrolls sideways.
 export function NavTabList({ children, ...props }: { children: ReactNode; 'aria-label'?: string }) {
   return (
     <Group
@@ -26,7 +30,9 @@ export function NavTabList({ children, ...props }: { children: ReactNode; 'aria-
       p={4}
       bg="var(--gh-surface)"
       w="fit-content"
-      style={{ borderRadius: 6 }}
+      maw="100%"
+      wrap="nowrap"
+      style={{ borderRadius: 6, overflowX: 'auto', scrollbarWidth: 'thin' }}
       {...props}
     >
       {children}
@@ -35,7 +41,16 @@ export function NavTabList({ children, ...props }: { children: ReactNode; 'aria-
 }
 
 // A tab that links to a page. The active tab has aria-current="page".
-export default function NavTab({ href, active, icon, count, extra, title, children }: NavTabProps) {
+export default function NavTab({
+  href,
+  active,
+  icon,
+  count,
+  extra,
+  title,
+  iconOnlyBelow,
+  children,
+}: NavTabProps) {
   const rightSection =
     count !== undefined || extra ? (
       <Group gap={6} wrap="nowrap">
@@ -63,12 +78,25 @@ export default function NavTab({ href, active, icon, count, extra, title, childr
       variant="subtle"
       color="gray"
       fw={500}
-      leftSection={icon}
+      leftSection={iconOnlyBelow ? undefined : icon}
       rightSection={rightSection}
       bg={active ? 'var(--gh-border)' : undefined}
       c={active ? 'var(--gh-fg)' : 'var(--gh-fg-muted)'}
+      aria-label={iconOnlyBelow ? children : undefined}
+      styles={iconOnlyBelow ? { label: { gap: 8 } } : undefined}
     >
-      {children}
+      {/* The icon goes in the label rather than in leftSection, so no gap is
+          left beside it when the label text is hidden. */}
+      {iconOnlyBelow ? (
+        <>
+          {icon}
+          <Box component="span" visibleFrom={iconOnlyBelow}>
+            {children}
+          </Box>
+        </>
+      ) : (
+        children
+      )}
     </Button>
   );
 }
