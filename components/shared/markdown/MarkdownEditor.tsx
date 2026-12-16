@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import classes from './MarkdownEditor.module.css';
 import MarkdownContent from '@/components/shared/markdown/MarkdownContent';
 import { confirm } from '@/lib/confirm';
+import { FORMAT_SHORTCUTS, modKey } from '@/lib/keyboard';
 import {
   applyEdit,
   insertLink,
@@ -36,23 +37,32 @@ interface Tool {
 
 const TOOLS: Tool[] = [
   { label: 'Heading', icon: Heading, run: (s) => toggleLinePrefix(s, '### ') },
-  { label: 'Bold', icon: Bold, shortcut: 'b', run: (s) => wrapSelection(s, '**', '**', 'bold') },
+  {
+    label: 'Bold',
+    icon: Bold,
+    shortcut: FORMAT_SHORTCUTS.bold,
+    run: (s) => wrapSelection(s, '**', '**', 'bold'),
+  },
   {
     label: 'Italic',
     icon: Italic,
-    shortcut: 'i',
+    shortcut: FORMAT_SHORTCUTS.italic,
     run: (s) => wrapSelection(s, '_', '_', 'italic'),
   },
-  { label: 'Code', icon: Code, shortcut: 'e', run: (s) => wrapSelection(s, '`', '`', 'code') },
-  { label: 'Link', icon: LinkIcon, shortcut: 'k', run: insertLink },
+  {
+    label: 'Code',
+    icon: Code,
+    shortcut: FORMAT_SHORTCUTS.code,
+    run: (s) => wrapSelection(s, '`', '`', 'code'),
+  },
+  { label: 'Link', icon: LinkIcon, shortcut: FORMAT_SHORTCUTS.link, run: insertLink },
   { label: 'Quote', icon: Quote, run: (s) => toggleLinePrefix(s, '> ') },
   { label: 'Bulleted list', icon: List, run: (s) => toggleLinePrefix(s, '- ') },
   { label: 'Numbered list', icon: ListOrdered, run: (s) => toggleLinePrefix(s, 'ordered') },
   { label: 'Task list', icon: ListChecks, run: (s) => toggleLinePrefix(s, '- [ ] ') },
 ];
 
-const MOD =
-  typeof navigator !== 'undefined' && /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+const MOD = modKey();
 
 interface MarkdownEditorProps {
   initialValue: string;

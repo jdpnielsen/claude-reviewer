@@ -9,3 +9,12 @@ export const submitOnModEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTe
     submit();
   }
 };
+
+// The modifier key for shortcuts, as macOS (⌘) or other systems (Ctrl+)
+// label it. Reads navigator, so call it only from code that runs in the browser.
+export const modKey = () =>
+  typeof navigator !== 'undefined' && /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+
+// The letters that, with the modifier key, apply the markdown editor's
+// formatting. KeyboardShortcuts lists them too.
+export const FORMAT_SHORTCUTS = { bold: 'b', italic: 'i', code: 'e', link: 'k' } as const;

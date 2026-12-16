@@ -5,9 +5,10 @@ import { GitPullRequest } from 'lucide-react';
 import Link from 'next/link';
 
 import { HeaderNav } from '@/components/app-shell/HeaderNav';
+import { KeyboardShortcuts } from '@/components/app-shell/KeyboardShortcuts';
 
 // The bar across the top of every page: the app name, linking to the PR
-// list, and the section tabs. On a phone the name and the tab labels are
+// list, the section tabs and the keyboard shortcuts button. On a phone the name and the tab labels are
 // hidden, leaving their icons. A client component because a server component
 // cannot pass Link to Anchor as its component.
 export function AppHeader() {
@@ -39,9 +40,12 @@ export function AppHeader() {
         </Anchor>
         <HeaderNav />
       </Group>
-      <Text size="sm" c="dimmed" visibleFrom="md">
-        Local Code Review System
-      </Text>
+      <Group gap="md" wrap="nowrap">
+        <Text size="sm" c="dimmed" visibleFrom="md">
+          Local Code Review System
+        </Text>
+        <KeyboardShortcuts />
+      </Group>
     </Group>
   );
 }
