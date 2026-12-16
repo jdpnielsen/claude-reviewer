@@ -7,6 +7,10 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    // The autosquash and stack tests run git a hundred or more times each,
+    // about 2s alone, and up to three times that while every test file runs
+    // in parallel, past the 5s default.
+    testTimeout: 15000,
     setupFiles: ['./test-config/vitest.setup.ts'],
     exclude: [...configDefaults.exclude, '.next/**', 'tests/e2e/**', '.claude/worktrees/**'],
     coverage: {
