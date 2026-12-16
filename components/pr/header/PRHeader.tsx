@@ -87,12 +87,20 @@ export default function PRHeader({
         Back
       </Anchor>
 
-      <Group gap="sm" mb="xs" wrap="nowrap">
-        <GitPullRequest size={24} color="var(--gh-success-fg)" style={{ flexShrink: 0 }} />
-        <Title order={1} fz={24} style={{ flex: 1 }}>
-          {pr.title}
-        </Title>
-        <Group gap="xs" wrap="nowrap">
+      {/* The title takes the row; below 24rem beside the buttons, they wrap
+          onto a row of their own instead of squeezing it. */}
+      <Group gap="sm" mb="xs" align="flex-start">
+        <Group gap="sm" wrap="nowrap" align="flex-start" style={{ flex: '1 1 24rem' }}>
+          <GitPullRequest
+            size={24}
+            color="var(--gh-success-fg)"
+            style={{ flexShrink: 0, marginTop: 4 }}
+          />
+          <Title order={1} fz={24} style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            {pr.title}
+          </Title>
+        </Group>
+        <Group gap="xs">
           {pr.status !== PullRequestStatus.Merged &&
             (pr.status === PullRequestStatus.Closed ? (
               <Button
@@ -224,8 +232,11 @@ export default function PRHeader({
           px={6}
           style={{
             display: 'inline-flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
-            gap: '1.5rem',
+            columnGap: '1.5rem',
+            maxWidth: '100%',
+            overflowWrap: 'anywhere',
           }}
         >
           <CopyableText text={pr.base_ref} title="Copy branch name" iconSpace="gap">

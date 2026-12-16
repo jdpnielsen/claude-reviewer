@@ -26,7 +26,13 @@ export function HeaderNav() {
   return (
     <NavTabList>
       {TABS.map(({ href, label, icon: Icon }) => (
-        <NavTab key={href} href={href} active={isActive(pathname, href)} icon={<Icon size={16} />}>
+        <NavTab
+          key={href}
+          href={href}
+          active={isActive(pathname, href)}
+          icon={<Icon size={16} />}
+          iconOnlyBelow="sm"
+        >
           {label}
         </NavTab>
       ))}
