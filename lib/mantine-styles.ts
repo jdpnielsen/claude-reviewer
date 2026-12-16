@@ -51,3 +51,4 @@ import '@mantine/core/styles/Table.css';
 import '@mantine/core/styles/Tabs.css';
 import '@mantine/core/styles/Title.css';
 import '@mantine/nprogress/styles.css';
+import '@mantine/spotlight/styles.css';

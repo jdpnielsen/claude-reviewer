@@ -185,6 +185,13 @@ textarea {
   border-bottom: 1px solid var(--gh-border);
 }
 
+/* The file the keyboard shortcuts apply to (see useReviewKeyboard). An
+   outline rather than a border color, so the card's size doesn't change. */
+.file-diff[data-current] {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
 /* Sticks below .pr-tabbar while this file's own content is in view, so the collapse/reviewed/preview controls stay reachable
    without scrolling back up a long diff. See the .file-diff comment above
    for why its clipping had to move for this to work. */

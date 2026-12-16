@@ -1,15 +1,15 @@
 'use client';
 
 import { ActionIcon, Group, Kbd, Modal, Stack, Table, Text, Tooltip } from '@mantine/core';
-import { useDisclosure, useHotkeys } from '@mantine/hooks';
+import { useHotkeys } from '@mantine/hooks';
 import { Keyboard } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useEffect, useSyncExternalStore } from 'react';
 
-import { FORMAT_SHORTCUTS, modKey } from '@/lib/keyboard';
+import { FORMAT_SHORTCUTS, HOTKEYS, formatHotkey } from '@/lib/keyboard';
 
 interface Shortcut {
-  // Each entry is one key combination; "+" joins keys pressed together.
-  keys: string[];
+  // Alternative combinations, in useHotkeys notation (see formatHotkey).
+  hotkeys: string[];
   action: string;
 }
 
@@ -18,48 +18,65 @@ interface ShortcutGroup {
   shortcuts: Shortcut[];
 }
 
-// The shortcuts, by where they apply. MOD stands for the modifier key, which
-// shortcutGroups replaces with ⌘ or Ctrl for the browser's system.
+// The shortcuts, by where they apply.
 const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: 'Anywhere',
-    shortcuts: [{ keys: ['?'], action: 'Show keyboard shortcuts' }],
+    shortcuts: [
+      { hotkeys: [HOTKEYS.commandPalette], action: 'Open the command palette' },
+      { hotkeys: [HOTKEYS.keyboardShortcuts], action: 'Show keyboard shortcuts' },
+    ],
+  },
+  {
+    title: 'Files changed',
+    shortcuts: [
+      { hotkeys: [HOTKEYS.nextFile, HOTKEYS.previousFile], action: 'Next or previous file' },
+      { hotkeys: [HOTKEYS.toggleFile], action: 'Expand or collapse the file' },
+      { hotkeys: [HOTKEYS.fileReviewed], action: 'Mark the file reviewed' },
+      { hotkeys: [HOTKEYS.nextCommit, HOTKEYS.previousCommit], action: 'Next or previous commit' },
+      { hotkeys: [HOTKEYS.commitReviewed], action: 'Mark the commit reviewed' },
+      { hotkeys: [HOTKEYS.messageReviewed], action: 'Mark the commit message reviewed' },
+    ],
   },
   {
     title: 'Diff',
     shortcuts: [
-      { keys: ['Enter', 'Space'], action: 'Comment on the focused line number' },
-      { keys: ['Shift+Click'], action: 'Extend the comment to more lines' },
+      { hotkeys: ['enter', 'space'], action: 'Comment on the focused line number' },
+      { hotkeys: ['shift+click'], action: 'Extend the comment to more lines' },
     ],
   },
   {
     title: 'Comment editor',
     shortcuts: [
-      { keys: ['MOD+Enter'], action: 'Save the comment, or submit the review' },
-      { keys: ['Esc'], action: 'Cancel, asking first if there are changes' },
-      { keys: [`MOD+${FORMAT_SHORTCUTS.bold.toUpperCase()}`], action: 'Bold' },
-      { keys: [`MOD+${FORMAT_SHORTCUTS.italic.toUpperCase()}`], action: 'Italic' },
-      { keys: [`MOD+${FORMAT_SHORTCUTS.code.toUpperCase()}`], action: 'Code' },
-      { keys: [`MOD+${FORMAT_SHORTCUTS.link.toUpperCase()}`], action: 'Link' },
+      { hotkeys: ['mod+enter'], action: 'Save the comment, or submit the review' },
+      { hotkeys: ['esc'], action: 'Cancel, asking first if there are changes' },
+      { hotkeys: [`mod+${FORMAT_SHORTCUTS.bold}`], action: 'Bold' },
+      { hotkeys: [`mod+${FORMAT_SHORTCUTS.italic}`], action: 'Italic' },
+      { hotkeys: [`mod+${FORMAT_SHORTCUTS.code}`], action: 'Code' },
+      { hotkeys: [`mod+${FORMAT_SHORTCUTS.link}`], action: 'Link' },
     ],
   },
 ];
 
-const shortcutGroups = (): ShortcutGroup[] => {
-  const mod = modKey().replace(/\+$/, '');
-  return SHORTCUT_GROUPS.map((group) => ({
-    ...group,
-    shortcuts: group.shortcuts.map((s) => ({
-      ...s,
-      keys: s.keys.map((k) => k.replace('MOD', mod)),
-    })),
-  }));
+// Whether the dialog is open, in a module-level store so the command
+// palette can open it too.
+let opened = false;
+const listeners = new Set<() => void>();
+const setOpened = (next: boolean) => {
+  opened = next;
+  for (const listener of listeners) listener();
 };
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+export const openKeyboardShortcuts = () => setOpened(true);
 
-function Keys({ combo }: { combo: string }) {
+// The keys of one combination, as Kbd elements joined by "+".
+export function Hotkey({ hotkey }: { hotkey: string }) {
   return (
     <Group gap={4} wrap="nowrap">
-      {combo.split('+').map((key, i) => (
+      {formatHotkey(hotkey).map((key, i) => (
         <Fragment key={key}>
           {i > 0 && (
             <Text span size="xs" c="dimmed">
@@ -78,7 +95,7 @@ function KeyboardShortcutsModal({ opened, onClose }: { opened: boolean; onClose:
   return (
     <Modal opened={opened} onClose={onClose} title="Keyboard shortcuts" size="md">
       <Stack gap="lg">
-        {shortcutGroups().map((group) => (
+        {SHORTCUT_GROUPS.map((group) => (
           <Stack key={group.title} gap={4}>
             <Text size="sm" fw={600}>
               {group.title}
@@ -92,14 +109,14 @@ function KeyboardShortcutsModal({ opened, onClose }: { opened: boolean; onClose:
                     </Table.Td>
                     <Table.Td w="1%">
                       <Group gap={6} wrap="nowrap" justify="flex-end">
-                        {s.keys.map((combo, i) => (
-                          <Fragment key={combo}>
+                        {s.hotkeys.map((hotkey, i) => (
+                          <Fragment key={hotkey}>
                             {i > 0 && (
                               <Text span size="xs" c="dimmed">
                                 or
                               </Text>
                             )}
-                            <Keys combo={combo} />
+                            <Hotkey hotkey={hotkey} />
                           </Fragment>
                         ))}
                       </Group>
@@ -118,8 +135,16 @@ function KeyboardShortcutsModal({ opened, onClose }: { opened: boolean; onClose:
 // The app header's button that opens the list of keyboard shortcuts. "?"
 // opens it too, except while typing in a text field.
 export function KeyboardShortcuts({ defaultOpened = false }: { defaultOpened?: boolean }) {
-  const [opened, { open, close, toggle }] = useDisclosure(defaultOpened);
-  useHotkeys([['shift+?', toggle]]);
+  const isOpened = useSyncExternalStore(
+    subscribe,
+    () => opened,
+    () => false,
+  );
+  useEffect(() => {
+    if (defaultOpened) setOpened(true);
+    return () => setOpened(false);
+  }, [defaultOpened]);
+  useHotkeys([[HOTKEYS.keyboardShortcuts, () => setOpened(!opened)]]);
   return (
     <>
       <Tooltip label="Keyboard shortcuts (?)">
@@ -128,12 +153,12 @@ export function KeyboardShortcuts({ defaultOpened = false }: { defaultOpened?: b
           color="gray"
           size="lg"
           aria-label="Keyboard shortcuts"
-          onClick={open}
+          onClick={openKeyboardShortcuts}
         >
           <Keyboard size={18} />
         </ActionIcon>
       </Tooltip>
-      <KeyboardShortcutsModal opened={opened} onClose={close} />
+      <KeyboardShortcutsModal opened={isOpened} onClose={() => setOpened(false)} />
     </>
   );
 }

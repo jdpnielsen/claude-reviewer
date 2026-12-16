@@ -13,6 +13,8 @@ import { useContextLines } from '@/app/prs/[id]/hooks/useContextLines';
 import { useFetchProgress } from '@/app/prs/[id]/hooks/useFetchProgress';
 import { useFileExpansion } from '@/app/prs/[id]/hooks/useFileExpansion';
 import { useHeightVariable } from '@/app/prs/[id]/hooks/useHeightVariable';
+import { useReviewKeyboard } from '@/app/prs/[id]/hooks/useReviewKeyboard';
+import { prCommands } from '@/app/prs/[id]/pr-commands';
 import {
   useAddCommentMutation,
   useDeletePRMutation,
@@ -36,6 +38,7 @@ import {
   commentAnchorId,
   commentUuidFromHash,
   findReviewedMark,
+  commitNeighbours,
   findReviewedMessageMark,
   shouldCollapseByDefault,
 } from '@/app/prs/[id]/utils';
@@ -55,6 +58,7 @@ import PRPageSkeleton from '@/components/pr/PRPageSkeleton';
 import ReviewPanel from '@/components/pr/ReviewPanel';
 import { ApiError, buildQuery } from '@/lib/api-client';
 import { isFixupishSubject } from '@/lib/autosquash';
+import { useRegisterCommands } from '@/lib/commands';
 import { confirm } from '@/lib/confirm';
 import { ChangeType, CommentTargetType, PullRequestStatus, ReviewAction } from '@/lib/enum';
 import type { AdjacentPR } from '@/lib/stack';
@@ -537,6 +541,79 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     }
   };
 
+  // The commit selector's buttons past either end of the commits open the
+  // adjacent PR in the stack, on the commit getAdjacentPRs picked.
+  // From the "All commits" view, the commit selector's links open the
+  // adjacent PRs' "All commits" views too.
+  const stackLink = (adjacent: AdjacentPR | null | undefined) =>
+    adjacent && {
+      title: adjacent.title,
+      href: `/prs/${adjacent.uuid}${buildQuery({
+        commit: displayedCommitSha === null ? null : adjacent.commit,
+      })}`,
+    };
+  const previousPR = stackLink(data?.adjacentPRs?.previous);
+  const nextPR = stackLink(data?.adjacentPRs?.next);
+
+  // The commits on either side for the "[" and "]" keys, or past either end,
+  // the adjacent PRs, as the commit selector's buttons step.
+  const neighbours = commitNeighbours(displayCommits, selectedCommit);
+  const commitStep = (
+    commit: { sha: string } | null,
+    adjacent: { href: string } | null | undefined,
+  ) =>
+    commit ? () => selectCommit(commit.sha) : adjacent ? () => router.push(adjacent.href) : null;
+  const previousCommit = commitStep(neighbours.previous, previousPR);
+  const nextCommit = commitStep(neighbours.next, nextPR);
+
+  const keyboard = useReviewKeyboard({
+    enabled: activeTab === 'files' && !!data,
+    files: data?.files.map((f) => f.path) ?? [],
+    cardId: diffCardId,
+    scrollToCard: scrollToDiff,
+    toggleFile: expansion.toggle,
+    isFileReviewed,
+    toggleFileReviewed,
+    previousCommit,
+    nextCommit,
+    toggleCommitReviewed: displayedCommitSha ? toggleDisplayedCommitReviewed : null,
+    toggleMessageReviewed: displayedCommitSha ? toggleDisplayedMessageReviewed : null,
+  });
+
+  useRegisterCommands(
+    'pr',
+    data
+      ? prCommands({
+          id,
+          data,
+          activeTab,
+          view,
+          displayCommits,
+          selectedCommit,
+          displayedCommitSha,
+          isCommitReviewed: isDisplayedCommitReviewed(),
+          isMessageReviewed: isDisplayedMessageReviewed(),
+          previousCommit,
+          nextCommit,
+          previousPR,
+          nextPR,
+          autosquash:
+            data.repoAvailable && (hasFixupCommits || autosquashOn)
+              ? { on: autosquashOn, toggle: toggleAutosquash }
+              : null,
+          keyboard,
+          navigate: (href) => router.push(href),
+          selectCommit,
+          toggleCommitReviewed: toggleDisplayedCommitReviewed,
+          toggleMessageReviewed: toggleDisplayedMessageReviewed,
+          expandAll,
+          collapseAll,
+          sync: () => syncPRMutation.mutate(),
+          requestAIReview,
+        })
+      : [],
+  );
+
   if (prQuery.isPending || isUnknownCommitError) {
     return <PRPageSkeleton withSidebar={activeTab === 'files'} />;
   }
@@ -597,17 +674,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const commitQuery = buildQuery({ commit: selectedCommit, view });
   const filesHref = `/prs/${id}${commitQuery}`;
   const conversationHref = `/prs/${id}/conversation${commitQuery}`;
-  // The commit selector's buttons past either end of the commits open the
-  // adjacent PR in the stack, on the commit getAdjacentPRs picked.
-  // From the "All commits" view, the commit selector's links open the
-  // adjacent PRs' "All commits" views too.
-  const stackLink = (adjacent: AdjacentPR | null | undefined) =>
-    adjacent && {
-      title: adjacent.title,
-      href: `/prs/${adjacent.uuid}${buildQuery({
-        commit: displayedCommitSha === null ? null : adjacent.commit,
-      })}`,
-    };
   const stackTab = data.stack && {
     href: `/prs/${id}/stack${commitQuery}`,
     size: data.stack.length,
@@ -663,8 +729,8 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
               selectCommit={selectCommit}
               reviewedCommits={data.reviewedCommits}
               partiallyReviewedCommits={partiallyReviewedCommits}
-              previousPR={stackLink(data.adjacentPRs?.previous)}
-              nextPR={stackLink(data.adjacentPRs?.next)}
+              previousPR={previousPR}
+              nextPR={nextPR}
               onExpandAll={expandAll}
               onCollapseAll={collapseAll}
               canExpand={effectiveExpandedFiles.size < files.length}
@@ -706,7 +772,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
             collapsedFolders={collapsedFolders}
             setCollapsedFolders={setCollapsedFolders}
             toggleFile={expansion.toggle}
-            scrollToDiff={scrollToDiff}
+            scrollToDiff={keyboard.goToFile}
           />
         )}
 
@@ -750,6 +816,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
                       toggleReviewed={() => toggleFileReviewed(file.path)}
                       prId={id}
                       onJumpToComment={jumpToComment}
+                      isCurrent={keyboard.currentFile === file.path}
                       isExpanded={effectiveExpandedFiles.has(file.path)}
                       toggleFile={expansion.toggle}
                       isPreview={previewMode.has(file.path)}

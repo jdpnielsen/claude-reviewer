@@ -7,6 +7,7 @@ import {
   commentHref,
   commentUuidFromHash,
   commitFullMessage,
+  commitNeighbours,
   contextCacheKey,
   findAnchorMatchInDiff,
   getCrossSideRange,
@@ -578,5 +579,27 @@ describe('canSuggestOn', () => {
   it('refuses a removed line or a review summary', () => {
     expect(canSuggestOn(at(CommentTargetType.Line, LineType.Old))).toBe(false);
     expect(canSuggestOn(at(CommentTargetType.ReviewSummary, LineType.New))).toBe(false);
+  });
+});
+
+describe('commitNeighbours', () => {
+  const commits = [{ sha: 'a' }, { sha: 'b' }, { sha: 'c' }];
+
+  it('returns the commits on either side of the selected one', () => {
+    expect(commitNeighbours(commits, 'b')).toEqual({
+      index: 1,
+      previous: commits[0],
+      next: commits[2],
+    });
+    expect(commitNeighbours(commits, 'a')).toEqual({ index: 0, previous: null, next: commits[1] });
+    expect(commitNeighbours(commits, 'c')).toEqual({ index: 2, previous: commits[1], next: null });
+  });
+
+  it('treats a one-commit PR as on its commit', () => {
+    expect(commitNeighbours([commits[0]], null)).toEqual({ index: 0, previous: null, next: null });
+  });
+
+  it('returns no neighbours in the "All commits" view', () => {
+    expect(commitNeighbours(commits, null)).toEqual({ index: -1, previous: null, next: null });
   });
 });

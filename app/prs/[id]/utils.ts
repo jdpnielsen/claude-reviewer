@@ -534,3 +534,25 @@ export const commitFullMessage = (commit: CommitInfo): string =>
 export const canSuggestOn = (comment: Comment): boolean =>
   comment.target_type === CommentTargetType.CommitMessage ||
   (comment.target_type === CommentTargetType.Line && comment.line_type !== LineType.Old);
+
+// The commits on either side of the selected one, for the commit selector's
+// previous and next buttons and the "[" and "]" keys. `commits` is
+// oldest-first (see lib/git.ts listCommits). A one-commit PR has no "All
+// commits" view distinct from that commit's own diff (see page.tsx's
+// soleCommit), so its commit counts as selected even when selectedCommit is
+// null. In the "All commits" view, `index` is -1 and both sides are null.
+export const commitNeighbours = <T extends { sha: string }>(
+  commits: T[],
+  selectedCommit: string | null,
+): { index: number; previous: T | null; next: T | null } => {
+  const index = selectedCommit
+    ? commits.findIndex((c) => c.sha === selectedCommit)
+    : commits.length === 1
+      ? 0
+      : -1;
+  return {
+    index,
+    previous: index > 0 ? commits[index - 1] : null,
+    next: index >= 0 && index < commits.length - 1 ? commits[index + 1] : null,
+  };
+};

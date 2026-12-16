@@ -14,6 +14,7 @@ import Link from 'next/link';
 
 import classes from './CommitSelector.module.css';
 import type { CommitInfo } from '@/app/prs/[id]/types';
+import { commitNeighbours } from '@/app/prs/[id]/utils';
 import type { AbsorbedCommit } from '@/lib/git';
 
 // Green tint for a commit's icon once every file it touches has a current
@@ -55,19 +56,10 @@ export default function CommitSelector({
 }: CommitSelectorProps) {
   if (commits.length === 0) return null;
 
-  // `commits` is oldest-first (see lib/git.ts listCommits) so index order
-  // matches authorship order - prev/next just walk the array.
-  // A one-commit PR has no real "All commits" view distinct from that
-  // commit's own diff (see page.tsx's soleCommit) - so it's treated as
-  // selected here too, even before the user has ever picked it explicitly.
-  const selectedIndex = selectedCommit
-    ? commits.findIndex((c) => c.sha === selectedCommit)
-    : commits.length === 1
-      ? 0
-      : -1;
+  const { index: selectedIndex, previous, next } = commitNeighbours(commits, selectedCommit);
   const current = selectedIndex >= 0 ? commits[selectedIndex] : null;
-  const canGoPrev = selectedIndex > 0;
-  const canGoNext = selectedIndex >= 0 && selectedIndex < commits.length - 1;
+  const canGoPrev = previous !== null;
+  const canGoNext = next !== null;
 
   const reviewColor = (sha: string) =>
     reviewedCommits.includes(sha)
@@ -82,8 +74,8 @@ export default function CommitSelector({
         ? ' - partially reviewed'
         : '';
 
-  const goPrev = () => canGoPrev && selectCommit(commits[selectedIndex - 1].sha);
-  const goNext = () => canGoNext && selectCommit(commits[selectedIndex + 1].sha);
+  const goPrev = () => previous && selectCommit(previous.sha);
+  const goNext = () => next && selectCommit(next.sha);
 
   // The buttons stay in place in the "All commits" view, as links to the
   // adjacent PRs or disabled, and the trigger has a fixed width (see CommitSelector.module.css), so nothing

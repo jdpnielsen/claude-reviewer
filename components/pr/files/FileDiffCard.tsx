@@ -59,6 +59,9 @@ interface FileDiffCardProps {
   toggleReviewed: () => void;
   prId: string;
   onJumpToComment: (comment: Comment) => void;
+  // The file the Files tab's keyboard shortcuts apply to - see
+  // useReviewKeyboard.
+  isCurrent?: boolean;
   isExpanded: boolean;
   toggleFile: (path: string) => void;
   isPreview: boolean;
@@ -91,6 +94,7 @@ export default function FileDiffCard({
   toggleReviewed,
   prId,
   onJumpToComment,
+  isCurrent = false,
   isExpanded,
   toggleFile,
   isPreview,
@@ -151,7 +155,12 @@ export default function FileDiffCard({
       : null;
 
   return (
-    <div ref={cardRef} id={`file-${file.path.replace(/[^a-zA-Z0-9]/g, '-')}`} className="file-diff">
+    <div
+      ref={cardRef}
+      id={`file-${file.path.replace(/[^a-zA-Z0-9]/g, '-')}`}
+      className="file-diff"
+      data-current={isCurrent || undefined}
+    >
       <FileDiffHeader
         file={file}
         modeChange={diffMeta.modeChange}
