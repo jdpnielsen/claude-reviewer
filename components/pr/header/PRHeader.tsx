@@ -25,7 +25,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import type { PullRequest } from '@/app/prs/[id]/types';
 import PRStatusBadge from '@/components/shared/PRStatusBadge';
@@ -90,15 +90,13 @@ export default function PRHeader({
       {/* The title takes the row; below 24rem beside the buttons, they wrap
           onto a row of their own instead of squeezing it. */}
       <Group gap="sm" mb="xs" align="flex-start">
-        <Group gap="sm" wrap="nowrap" align="flex-start" style={{ flex: '1 1 24rem' }}>
+        <Group gap="sm" wrap="nowrap" align="flex-start" miw={0} style={{ flex: '1 1 24rem' }}>
           <GitPullRequest
             size={24}
             color="var(--gh-success-fg)"
             style={{ flexShrink: 0, marginTop: 4 }}
           />
-          <Title order={1} fz={24} style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-            {pr.title}
-          </Title>
+          <PRTitle key={pr.uuid} title={pr.title} />
         </Group>
         <Group gap="xs">
           {pr.status !== PullRequestStatus.Merged &&
@@ -249,5 +247,44 @@ export default function PRHeader({
         </Code>
       </Group>
     </Box>
+  );
+}
+
+// The title on one line, so the tab bar below the header is at the same
+// height on every PR, and doesn't move when the stack links step between PRs
+// with titles of different lengths. A title cut short shows in full in its
+// tooltip, and on a click, for a touch screen.
+function PRTitle({ title }: { title: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const [truncated, setTruncated] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || expanded) return;
+    const update = () => setTruncated(el.scrollWidth > el.clientWidth);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [expanded]);
+
+  return (
+    <Title
+      ref={ref}
+      order={1}
+      fz={24}
+      title={truncated || expanded ? title : undefined}
+      onClick={truncated || expanded ? () => setExpanded((e) => !e) : undefined}
+      style={{
+        minWidth: 0,
+        cursor: truncated || expanded ? 'pointer' : undefined,
+        ...(expanded
+          ? { overflowWrap: 'anywhere' }
+          : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
+      }}
+    >
+      {title}
+    </Title>
   );
 }
