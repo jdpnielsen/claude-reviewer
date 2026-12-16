@@ -35,20 +35,27 @@ const prQueryOptions = (id: string, commit: string | null, view: string | null) 
   meta: { isExpectedError: isUnknownCommitError },
 });
 
-// Fetches the PRs before and after this one in its stack, at the commit each
-// opens on, so following the commit selector's link to one renders it from
-// the cache instead of replacing the page with a loader first.
-export function usePrefetchAdjacentPRs(adjacentPRs: PRData['adjacentPRs'] | undefined) {
+// Fetches the PRs before and after this one in its stack, as the commit
+// selector's links open them: all of their commits when `allCommits` is set
+// (the "All commits" view), otherwise at the commit each opens on. Following
+// a link then renders the PR from the cache instead of replacing the page
+// with a loader first.
+export function usePrefetchAdjacentPRs(
+  adjacentPRs: PRData['adjacentPRs'] | undefined,
+  allCommits: boolean,
+) {
   const queryClient = useQueryClient();
   const previous = adjacentPRs?.previous;
   const next = adjacentPRs?.next;
   useEffect(() => {
     for (const adjacent of [previous, next]) {
       if (adjacent) {
-        void queryClient.prefetchQuery(prQueryOptions(adjacent.uuid, adjacent.commit, null));
+        void queryClient.prefetchQuery(
+          prQueryOptions(adjacent.uuid, allCommits ? null : adjacent.commit, null),
+        );
       }
     }
-  }, [queryClient, previous, next]);
+  }, [queryClient, previous, next, allCommits]);
 }
 
 // GET /api/prs/[id]'s 400 for a `?commit=` that isn't one of the PR's (or

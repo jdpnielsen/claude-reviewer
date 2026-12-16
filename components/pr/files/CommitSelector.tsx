@@ -33,7 +33,8 @@ interface CommitSelectorProps {
   reviewedCommits: string[];
   partiallyReviewedCommits: string[];
   // The PRs before and after this one in its stack. The previous and next
-  // buttons link to them on the first and last commit.
+  // buttons link to them on the first and last commit, and in the "All
+  // commits" view.
   previousPR?: StackLink | null;
   nextPR?: StackLink | null;
 }
@@ -84,12 +85,12 @@ export default function CommitSelector({
   const goPrev = () => canGoPrev && selectCommit(commits[selectedIndex - 1].sha);
   const goNext = () => canGoNext && selectCommit(commits[selectedIndex + 1].sha);
 
-  // The buttons stay in place in the "All commits" view, disabled, and the
-  // trigger has a fixed width (see CommitSelector.module.css), so nothing
+  // The buttons stay in place in the "All commits" view, as links to the
+  // adjacent PRs or disabled, and the trigger has a fixed width (see CommitSelector.module.css), so nothing
   // in the tab bar moves while stepping through commits and PRs.
   return (
     <Group gap={4} wrap="nowrap" miw={0}>
-      {current && !canGoPrev && previousPR ? (
+      {!canGoPrev && previousPR ? (
         <StackLinkButton link={previousPR} direction="previous" />
       ) : (
         <ActionIcon
@@ -183,7 +184,7 @@ export default function CommitSelector({
         </Menu.Dropdown>
       </Menu>
 
-      {current && !canGoNext && nextPR ? (
+      {!canGoNext && nextPR ? (
         <StackLinkButton link={nextPR} direction="next" />
       ) : (
         <ActionIcon
@@ -202,7 +203,7 @@ export default function CommitSelector({
 }
 
 // Takes the place of the previous or next commit button at either end of the
-// commit list, with an icon that ends in a bar so it doesn't look like another
+// commit list and in the "All commits" view, with an icon that ends in a bar so it doesn't look like another
 // step within this PR.
 function StackLinkButton({ link, direction }: { link: StackLink; direction: 'previous' | 'next' }) {
   const label = `${direction === 'previous' ? 'Previous' : 'Next'} PR: ${link.title}`;
