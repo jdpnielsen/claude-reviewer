@@ -31,6 +31,19 @@ type Story = StoryObj<typeof meta>;
 
 export const Pending: Story = {};
 
+// A title too long for its line ends in an ellipsis, so the header has the
+// same height on every PR. Hover it for the whole title, or click it to
+// show it in full.
+export const LongTitle: Story = {
+  args: {
+    pr: {
+      ...pr,
+      title:
+        'List orders on /orders, with paging, sorting by date and total, and a filter for the order status',
+    },
+  },
+};
+
 export const Approved: Story = {
   args: withStatus(PullRequestStatus.Approved),
 };
