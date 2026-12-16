@@ -61,6 +61,16 @@ export const FirstCommitInStack: Story = {
   },
 };
 
+// In the "All commits" view of a stacked PR, both buttons link to the
+// adjacent PRs.
+export const AllCommitsInStack: Story = {
+  args: {
+    selectedCommit: null,
+    previousPR: { title: 'Add LineItem model', href: '/prs/root-pr' },
+    nextPR: { title: 'Show totals in the cart', href: '/prs/child-pr' },
+  },
+};
+
 export const LastCommitInStack: Story = {
   args: {
     ...FirstCommitInStack.args,

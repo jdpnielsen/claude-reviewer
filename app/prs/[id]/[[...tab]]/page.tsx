@@ -92,7 +92,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const prQuery = usePRQuery(id, selectedCommit, view);
   // Deliberately a separate, always-polled query - see queries.ts for why.
   const commentsQuery = usePRCommentsPollQuery(id);
-  usePrefetchAdjacentPRs(prQuery.data?.adjacentPRs);
   useFetchProgress(prQuery.isFetching);
 
   const addCommentMutation = useAddCommentMutation(id);
@@ -151,6 +150,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   // null) visible inline instead of orphaned.
   const soleCommit = displayCommits.length === 1 ? displayCommits[0] : null;
   const displayedCommitSha = selectedCommit ?? soleCommit?.sha ?? null;
+  usePrefetchAdjacentPRs(prQuery.data?.adjacentPRs, displayedCommitSha === null);
   const displayedSquashed = squashed?.commits.find((c) => c.sha === displayedCommitSha);
   const normalizeCommitSha = (sha: string | null) =>
     soleCommit && sha === null ? soleCommit.sha : sha;
@@ -599,10 +599,14 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const conversationHref = `/prs/${id}/conversation${commitQuery}`;
   // The commit selector's buttons past either end of the commits open the
   // adjacent PR in the stack, on the commit getAdjacentPRs picked.
+  // From the "All commits" view, the commit selector's links open the
+  // adjacent PRs' "All commits" views too.
   const stackLink = (adjacent: AdjacentPR | null | undefined) =>
     adjacent && {
       title: adjacent.title,
-      href: `/prs/${adjacent.uuid}${buildQuery({ commit: adjacent.commit })}`,
+      href: `/prs/${adjacent.uuid}${buildQuery({
+        commit: displayedCommitSha === null ? null : adjacent.commit,
+      })}`,
     };
   const stackTab = data.stack && {
     href: `/prs/${id}/stack${commitQuery}`,
