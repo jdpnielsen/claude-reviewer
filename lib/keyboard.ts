@@ -30,8 +30,8 @@ export const HOTKEYS = {
   fileReviewed: 'v',
   commitReviewed: 'shift+v',
   messageReviewed: 'm',
-  previousCommit: '[',
-  nextCommit: ']',
+  previousCommit: 'u',
+  nextCommit: 'i',
 } as const;
 
 // A useHotkeys combination as the keys to press, for example "mod+k" as

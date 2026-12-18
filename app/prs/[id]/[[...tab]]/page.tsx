@@ -619,7 +619,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const previousPR = stackLink(data?.adjacentPRs?.previous);
   const nextPR = stackLink(data?.adjacentPRs?.next);
 
-  // The commits on either side for the "[" and "]" keys, or past either end,
+  // The commits on either side for the "u" and "i" keys, or past either end,
   // the adjacent PRs, as the commit selector's buttons step.
   const neighbours = commitNeighbours(displayCommits, selectedCommit);
   const commitStep = (

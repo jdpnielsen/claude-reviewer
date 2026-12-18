@@ -641,7 +641,7 @@ export const canSuggestOn = (comment: Comment): boolean =>
   (comment.target_type === CommentTargetType.Line && comment.line_type !== LineType.Old);
 
 // The commits on either side of the selected one, for the commit selector's
-// previous and next buttons and the "[" and "]" keys. `commits` is
+// previous and next buttons and the "u" and "i" keys. `commits` is
 // oldest-first (see lib/git.ts listCommits). A one-commit PR has no "All
 // commits" view distinct from that commit's own diff (see page.tsx's
 // soleCommit), so its commit counts as selected even when selectedCommit is

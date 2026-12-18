@@ -91,10 +91,10 @@ describe('useReviewKeyboard', () => {
     expect(screen.getByRole('status')).toHaveTextContent('b.ts');
   });
 
-  test('"]" runs nextCommit', () => {
+  test('"i" runs nextCommit', () => {
     const nextCommit = vi.fn<() => void>();
     render(<Harness nextCommit={nextCommit} />);
-    press(']');
+    press('i');
     expect(nextCommit).toHaveBeenCalledOnce();
   });
 
@@ -102,7 +102,7 @@ describe('useReviewKeyboard', () => {
     const nextCommit = vi.fn<() => void>();
     const { rerender } = render(<Harness enabled={false} nextCommit={nextCommit} />);
     press('j');
-    press(']');
+    press('i');
     expect(screen.getByRole('status')).toHaveTextContent('none');
     rerender(
       <>
@@ -110,7 +110,7 @@ describe('useReviewKeyboard', () => {
         <Harness nextCommit={nextCommit} />
       </>,
     );
-    press(']');
+    press('i');
     expect(nextCommit).not.toHaveBeenCalled();
   });
 });
