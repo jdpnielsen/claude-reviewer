@@ -1,12 +1,5 @@
-import type {
-  Comment,
-  CommitInfo,
-  FileInfo,
-  ReviewedMark,
-  ReviewedMessageMark,
-  ReviewedVia,
-} from './types';
-import { CommentTargetType, LineType } from '@/lib/enum';
+import type { Comment, CommitInfo, FileInfo, ReviewedMark, ReviewedMessageMark } from './types';
+import { CommentTargetType, LineType, ReviewedVia } from '@/lib/enum';
 
 // Limit lines rendered per file for performance on large diffs.
 export const MAX_LINES_DEFAULT = 300;
@@ -63,10 +56,13 @@ export const findReviewedMessageMark = (
 ): ReviewedMessageMark | undefined =>
   commitSha === null ? undefined : marks.find((m) => m.commit_sha === commitSha && m.current);
 
-// A derived mark's reviewed button's tooltip - where the mark comes from.
+// A derived mark's reviewed button's tooltip - where the mark comes from,
+// and what unmarking it removes.
 export const VIA_TITLES: Record<ReviewedVia, string> = {
-  preview: 'Reviewed in the autosquash preview, in the commit this one folds into',
-  commits: 'Reviewed in every commit folded into this one',
+  preview:
+    'Reviewed in the autosquash preview, in the commit this one folds into - unmarking unmarks it there too',
+  commits: 'Reviewed in every commit folded into this one - unmarking unmarks it there too',
+  changes: 'Every change in this file is marked reviewed - unmarking unmarks them',
 };
 
 // A multi-file unified diff split into its files' sections, each starting at

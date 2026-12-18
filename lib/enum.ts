@@ -87,3 +87,15 @@ export const FileListMode = {
   List: 'list',
 } as const;
 export type FileListMode = (typeof FileListMode)[keyof typeof FileListMode];
+
+// Where a reviewed mark that isn't stored comes from: the squashed commit this
+// commit folds into in the autosquash preview has it (Preview), every commit
+// folded into this squashed one has it (Commits; see lib/reviewed-cascade.ts),
+// or every change of the file is marked reviewed (Changes; see
+// lib/reviewed-changes.ts).
+export const ReviewedVia = {
+  Preview: 'preview',
+  Commits: 'commits',
+  Changes: 'changes',
+} as const;
+export type ReviewedVia = (typeof ReviewedVia)[keyof typeof ReviewedVia];

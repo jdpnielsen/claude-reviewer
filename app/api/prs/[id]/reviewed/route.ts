@@ -3,11 +3,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPRByUuid, unsetReviewedFile } from '@/lib/database';
 import { isPRCommit } from '@/lib/git';
 import { cascadeGroups, commitFilePaths, unmarkFileCascade } from '@/lib/reviewed-cascade';
+import { scopeChangeKeys, unmarkChangesReviewed } from '@/lib/reviewed-changes';
 import { markFileReviewed } from '@/lib/reviewed-marks';
 
-interface RouteParams {
+type RouteParams = {
   params: Promise<{ id: string }>;
-}
+};
 
 // POST /api/prs/[id]/reviewed - Mark a file reviewed, either for the
 // cumulative/PR-wide diff (commitSha omitted/null) or scoped to one specific
@@ -47,6 +48,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 // `commit` omitted means the cumulative/PR-wide mark. A commit-scoped mark
 // may be one derived from the autosquash preview or the commits it folds
 // (see lib/reviewed-cascade.ts) - its sources go too, so it stays unmarked.
+// The marks of the file's changes there go as well (see
+// lib/reviewed-changes.ts), so a file reviewed by marking each change unmarks.
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
@@ -70,6 +73,12 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
         commitFilePaths(pr.repo_path, sha),
       );
     }
+    removed += unmarkChangesReviewed(
+      pr,
+      filePath,
+      commitSha || null,
+      scopeChangeKeys(pr, filePath, commitSha || null),
+    );
     if (removed === 0) {
       return NextResponse.json({ error: 'Not marked reviewed' }, { status: 404 });
     }

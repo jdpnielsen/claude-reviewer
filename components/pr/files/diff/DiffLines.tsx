@@ -1,8 +1,11 @@
 'use client';
 
+import { useState } from 'react';
+
 import CollapsibleCommentThread from '../../comments/CollapsibleCommentThread';
 import CommitTaggedThread from '../CommitTaggedThread';
 import NewCommentForm from '../NewCommentForm';
+import ChangeReviewedToggle from './ChangeReviewedToggle';
 import ContextLine from './ContextLine';
 import DiffLine from './DiffLine';
 import ExpandContextButton from './ExpandContextButton';
@@ -27,12 +30,14 @@ import {
   MAX_LINES_DEFAULT,
   parseHunkRanges,
 } from '@/app/prs/[id]/utils';
+import { diffChanges } from '@/lib/diff-changes';
+import type { DiffChange } from '@/lib/diff-changes';
 import { LineType } from '@/lib/enum';
 import { getLanguage } from '@/lib/syntax';
 
 const EXPAND_STEP = 10;
 
-interface DiffLinesProps {
+type DiffLinesProps = {
   filePath: string;
   diffLines: string[];
   // A deleted file has no new-side content at all, so there is nothing to
@@ -51,7 +56,18 @@ interface DiffLinesProps {
   addComment: () => void;
   prId: string;
   onJumpToComment: (comment: Comment) => void;
-}
+  // The indexes, in diffChanges(diffLines), of the changes marked reviewed.
+  // Left out, the diff has no ChangeReviewedToggle controls.
+  reviewedChanges?: number[];
+  // Set when the file has a current reviewed mark in the diff shown, which
+  // covers every change in it.
+  allChangesReviewed?: boolean;
+  // Marks and unmarks not yet in reviewedChanges, by change index.
+  // They take the place of reviewedChanges and allChangesReviewed.
+  pendingReviewedChanges?: Record<number, boolean>;
+  // Marks the change reviewed, or unmarks it.
+  onToggleChangeReviewed?: (change: DiffChange, index: number, isReviewed: boolean) => void;
+};
 
 // The lines of a file's diff, with the comment threads, the comment form and
 // the context-expanding controls between them.
@@ -68,6 +84,10 @@ export default function DiffLines({
   addComment,
   prId,
   onJumpToComment,
+  reviewedChanges,
+  allChangesReviewed = false,
+  onToggleChangeReviewed,
+  pendingReviewedChanges,
 }: DiffLinesProps) {
   const language = getLanguage(filePath);
   const rows = buildDiffRows(diffLines);
@@ -75,6 +95,23 @@ export default function DiffLines({
   // be bounded by its neighbours - see linesAvailableAbove/Below.
   const hunkRanges = parseHunkRanges(diffLines);
   const { commentingAt, lastClickedLine } = draft;
+
+  // Each change by the index of its first row, where its ChangeReviewedToggle
+  // goes, and the index of the change each changed row belongs to.
+  const changes = onToggleChangeReviewed ? diffChanges(diffLines) : [];
+  const changeAt = new Map<number, { change: DiffChange; index: number; isReviewed: boolean }>();
+  const rowChange = new Map<number, number>();
+  changes.forEach((change, i) => {
+    changeAt.set(change.start, {
+      change,
+      index: i,
+      isReviewed:
+        pendingReviewedChanges?.[i] ?? (allChangesReviewed || !!reviewedChanges?.includes(i)),
+    });
+    for (let r = change.start; r <= change.end; r++) rowChange.set(r, i);
+  });
+  // The change under the pointer, whose rows show its ChangeReviewedToggle.
+  const [hoveredChange, setHoveredChange] = useState<number | null>(null);
 
   const isLargeDiff = diffLines.length > MAX_LINES_DEFAULT;
   const shouldLimit = isLargeDiff && !contextLines.showsAllLines(filePath);
@@ -148,7 +185,10 @@ export default function DiffLines({
   };
 
   return (
-    <div className="diff-content">
+    <div
+      className="diff-content"
+      onMouseLeave={onToggleChangeReviewed ? () => setHoveredChange(null) : undefined}
+    >
       {rowsToRender.map((row) => {
         const isHunk = row.kind === 'hunk';
 
@@ -185,6 +225,15 @@ export default function DiffLines({
         // running out of lines to offer.
         const hunkNewEnd = hunkRanges[row.hunkIndex]?.newEnd ?? row.currentLine;
 
+        const changeStart = changeAt.get(row.idx);
+        const changeIndex = rowChange.get(row.idx);
+        const rowClasses =
+          changeIndex === undefined
+            ? undefined
+            : hoveredChange === changeIndex
+              ? 'change-row change-hovered'
+              : 'change-row';
+
         const matchedHere = isHunk
           ? []
           : matchedCommitComments.filter(
@@ -193,7 +242,32 @@ export default function DiffLines({
             );
 
         return (
-          <div key={row.idx} data-row-idx={row.idx}>
+          <div
+            key={row.idx}
+            data-row-idx={row.idx}
+            className={rowClasses}
+            onMouseEnter={
+              onToggleChangeReviewed
+                ? () => {
+                    const hovered = changeIndex ?? null;
+                    if (hovered !== hoveredChange) setHoveredChange(hovered);
+                  }
+                : undefined
+            }
+          >
+            {changeStart && onToggleChangeReviewed && (
+              <ChangeReviewedToggle
+                isReviewed={changeStart.isReviewed}
+                onToggle={() =>
+                  onToggleChangeReviewed(
+                    changeStart.change,
+                    changeStart.index,
+                    !changeStart.isReviewed,
+                  )
+                }
+              />
+            )}
+
             {/* Hide @@ header, just show expand buttons */}
             {!isHunk && (
               <DiffLine

@@ -2,9 +2,10 @@ import { Badge, Button, Group, Text, VisuallyHidden } from '@mantine/core';
 import { Code, ExternalLink, Eye } from 'lucide-react';
 
 import ReviewedToggle from '../ReviewedToggle';
-import type { FileInfo, ReviewedVia } from '@/app/prs/[id]/types';
+import type { FileInfo } from '@/app/prs/[id]/types';
 import { shortenRenamedPath } from '@/app/prs/[id]/utils';
 import DisclosureRow from '@/components/shared/ui/DisclosureRow';
+import type { ReviewedVia } from '@/lib/enum';
 
 interface FileDiffHeaderProps {
   file: FileInfo;

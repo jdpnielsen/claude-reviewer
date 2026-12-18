@@ -6,6 +6,7 @@ import {
   LineType,
   PullRequestStatus,
   ReviewAction,
+  ReviewedVia,
 } from '@/lib/enum';
 import type { AutosquashResult, SquashedCommit } from '@/lib/git';
 import type { AdjacentPR, StackEntry } from '@/lib/stack';
@@ -105,30 +106,26 @@ export interface CommitInfo {
 // lib/reviewed-marks.ts) - the UI treats a non-current mark the same as no
 // mark at all.
 //
-// `via` is set on a mark that isn't stored but follows from the ones that are,
-// across the autosquash preview (see lib/reviewed-cascade.ts): 'preview' when
-// the squashed commit this commit folds into has it marked, 'commits' when
-// every commit folded into this squashed one has.
-export type ReviewedVia = 'preview' | 'commits';
-
-export interface ReviewedMark {
+// `via` is set on a mark that isn't stored but follows from the ones that
+// are - see ReviewedVia.
+export type ReviewedMark = {
   file_path: string;
   commit_sha: string | null;
   current: boolean;
   marked_at: string;
   via?: ReviewedVia;
-}
+};
 
 // A commit message flagged as already reviewed, tracked independently of the
 // files the same commit touches. `current` goes false once the message has
 // been reworded since marking (a rebase that only re-SHA'd the commit doesn't
 // flip it - see lib/git.ts's getCommitMessageHash).
-export interface ReviewedMessageMark {
+export type ReviewedMessageMark = {
   commit_sha: string;
   current: boolean;
   marked_at: string;
   via?: ReviewedVia;
-}
+};
 
 export interface PRData {
   pr: PullRequest;
@@ -138,6 +135,10 @@ export interface PRData {
   commits: CommitInfo[];
   reviewedFiles: ReviewedMark[];
   reviewedMessages: ReviewedMessageMark[];
+  // The indexes, as diffChanges (lib/diff-changes.ts) counts them, of the
+  // changes marked reviewed in each file of `diff`, by file path. A file with
+  // no reviewed change has no entry.
+  reviewedChanges: Record<string, number[]>;
   // Shas (from `commits`) that are reviewed in full - message marked AND
   // every file that commit's own diff touches marked - which is what the
   // commit selector uses to highlight a commit green, without needing to know

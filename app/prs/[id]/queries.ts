@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
@@ -525,8 +531,59 @@ export function useUnmarkFileReviewedMutation(id: string) {
       apiClient.delete(
         `/api/prs/${id}/reviewed${buildQuery({ file: params.filePath, commit: params.commitSha })}`,
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
+    // The PR query too: a file reviewed by marking each of its changes
+    // carries its mark there (see reviewedChanges on PRData).
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
+        queryClient.invalidateQueries({ queryKey: ['pr', id] }),
+      ]),
     onError: () => alert('Error unmarking file reviewed'),
+  });
+}
+
+export type ChangeReviewedParams = {
+  filePath: string;
+  commitSha: string | null;
+  // DiffChange.text of the change.
+  change: string;
+  // The change's index in diffChanges of the diff shown, for showing the
+  // mark before the request completes. Not sent.
+  index: number;
+  // Mark (true) or unmark (false).
+  reviewed: boolean;
+};
+
+const changeReviewedMutationKey = (id: string) => ['change-reviewed', id] as const;
+
+// Marks one change in a file reviewed, or unmarks it. The PR query
+// includes reviewedChanges for the diff on screen, so it's refreshed with
+// the polled one. The mutation stays pending until both are refetched, so
+// usePendingReviewedChanges covers the time until the new marks load.
+export function useSetChangeReviewedMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: changeReviewedMutationKey(id),
+    mutationFn: ({ index: _index, reviewed, ...body }: ChangeReviewedParams) =>
+      reviewed
+        ? apiClient.post(`/api/prs/${id}/reviewed/change`, body)
+        : apiClient.delete(`/api/prs/${id}/reviewed/change`, { body }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
+        queryClient.invalidateQueries({ queryKey: ['pr', id] }),
+      ]),
+    onError: () => alert('Error marking change reviewed'),
+  });
+}
+
+// The marks and unmarks of useSetChangeReviewedMutation still pending,
+// oldest first, for showing them before the PR query has them. A failed one
+// is removed from them, so its change shows as it was.
+export function usePendingReviewedChanges(id: string): ChangeReviewedParams[] {
+  return useMutationState({
+    filters: { mutationKey: changeReviewedMutationKey(id), status: 'pending' },
+    select: (mutation) => mutation.state.variables as ChangeReviewedParams,
   });
 }
 

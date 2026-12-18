@@ -14,6 +14,7 @@
 import { isFixupishSubject } from './autosquash';
 import { unsetReviewedCommitMessage, unsetReviewedFile } from './database';
 import { parseDiffFiles } from './diff';
+import { ReviewedVia } from './enum';
 import {
   getAutosquashPreview,
   getCommitDiff,
@@ -36,22 +37,20 @@ export interface CascadeGroup {
   messageCovers: string[];
 }
 
-export type MarkVia = 'preview' | 'commits';
-
-export interface FileMark {
+export type FileMark = {
   file_path: string;
   commit_sha: string | null;
   marked_at: string;
   current: boolean;
-  via?: MarkVia;
-}
+  via?: ReviewedVia;
+};
 
-export interface MessageMark {
+export type MessageMark = {
   commit_sha: string;
   marked_at: string;
   current: boolean;
-  via?: MarkVia;
-}
+  via?: ReviewedVia;
+};
 
 /**
  * The groups the cascade runs over, for a PR's current base and head - none
@@ -138,7 +137,7 @@ export function deriveReviewedMarks(
             commit_sha: member,
             marked_at: own.marked_at,
             current: true,
-            via: 'preview',
+            via: ReviewedVia.Preview,
           });
         }
         continue;
@@ -150,7 +149,7 @@ export function deriveReviewedMarks(
           commit_sha: group.sha,
           marked_at: latest(memberMarks as FileMark[]),
           current: true,
-          via: 'commits',
+          via: ReviewedVia.Commits,
         });
       }
     }
@@ -163,7 +162,7 @@ export function deriveReviewedMarks(
           commit_sha: sha,
           marked_at: own.marked_at,
           current: true,
-          via: 'preview',
+          via: ReviewedVia.Preview,
         });
       }
       continue;
@@ -174,7 +173,7 @@ export function deriveReviewedMarks(
         commit_sha: group.sha,
         marked_at: latest(sourceMarks as MessageMark[]),
         current: true,
-        via: 'commits',
+        via: ReviewedVia.Commits,
       });
     }
   }

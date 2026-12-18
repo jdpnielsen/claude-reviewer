@@ -12,13 +12,7 @@ import classes from './FileDiffCard.module.css';
 import type { CommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
 import type { ContextLines } from '@/app/prs/[id]/hooks/useContextLines';
 import { scrollingAncestor, useNearViewport } from '@/app/prs/[id]/hooks/useNearViewport';
-import type {
-  Comment,
-  CommentWithReplies,
-  CommitInfo,
-  FileInfo,
-  ReviewedVia,
-} from '@/app/prs/[id]/types';
+import type { Comment, CommentWithReplies, CommitInfo, FileInfo } from '@/app/prs/[id]/types';
 import type { AnchorMatch } from '@/app/prs/[id]/utils';
 import {
   findAnchorMatchInDiff,
@@ -30,7 +24,8 @@ import {
   parseHunkRanges,
   vscodeFileUrl,
 } from '@/app/prs/[id]/utils';
-import { ChangeType } from '@/lib/enum';
+import type { DiffChange } from '@/lib/diff-changes';
+import { ChangeType, ReviewedVia } from '@/lib/enum';
 
 interface FileDiffCardProps {
   file: FileInfo;
@@ -69,6 +64,10 @@ interface FileDiffCardProps {
   // The page's one comment draft - see useCommentDraft.
   draft: CommentDraft;
   addComment: () => void;
+  // See the props of the same names on DiffLines.
+  reviewedChanges?: number[];
+  pendingReviewedChanges?: Record<number, boolean>;
+  onToggleChangeReviewed?: (change: DiffChange, index: number, isReviewed: boolean) => void;
 }
 
 // The height of a .diff-line in globals.css.
@@ -101,6 +100,9 @@ export default function FileDiffCard({
   togglePreview,
   draft,
   addComment,
+  reviewedChanges,
+  onToggleChangeReviewed,
+  pendingReviewedChanges,
 }: FileDiffCardProps) {
   const diffLines = parseFileDiff(diff, file.path);
   const diffMeta = parseFileDiffMeta(diff, file.path);
@@ -222,6 +224,10 @@ export default function FileDiffCard({
           addComment={addComment}
           prId={prId}
           onJumpToComment={onJumpToComment}
+          reviewedChanges={reviewedChanges}
+          allChangesReviewed={isReviewed}
+          onToggleChangeReviewed={onToggleChangeReviewed}
+          pendingReviewedChanges={pendingReviewedChanges}
         />
       )}
     </div>

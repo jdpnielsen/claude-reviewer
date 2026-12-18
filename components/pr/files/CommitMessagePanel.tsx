@@ -9,9 +9,10 @@ import AbsorbedCommits from './AbsorbedCommits';
 import classes from './CommitMessagePanel.module.css';
 import ReviewedToggle from './ReviewedToggle';
 import type { CommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
-import type { CommentWithReplies, CommitInfo, ReviewedVia } from '@/app/prs/[id]/types';
+import type { CommentWithReplies, CommitInfo } from '@/app/prs/[id]/types';
 import { commitFullMessage } from '@/app/prs/[id]/utils';
 import CopyableText from '@/components/shared/ui/CopyableText';
+import type { ReviewedVia } from '@/lib/enum';
 import type { AbsorbedCommit } from '@/lib/git';
 
 interface CommitMessagePanelProps {

@@ -93,7 +93,10 @@ describe('Review scroll E2E Tests', () => {
       const el = document.querySelector('#file-alpha-ts')!;
       window.scrollBy({ top: el.getBoundingClientRect().top + 400, behavior: 'instant' });
     });
-    await alpha.getByRole('button', { name: 'Mark reviewed', exact: true }).click();
+    // The file header's button, not a change's "Mark reviewed" button in the diff.
+    await alpha
+      .getByRole('button', { name: 'Mark reviewed', description: 'Mark this file as reviewed' })
+      .click();
 
     await alpha.locator('.diff-content').waitFor({ state: 'detached' });
     await waitForScrolledTo('#file-beta-ts');
