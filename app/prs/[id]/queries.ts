@@ -175,10 +175,11 @@ export function useAddCommentMutation(id: string) {
   });
 }
 
-interface EditCommentParams {
+type EditCommentParams = {
   uuid: string;
   content: string;
-}
+  resolutionMode?: CommentResolutionMode;
+};
 
 export function useEditCommentMutation(id: string) {
   const queryClient = useQueryClient();
@@ -187,6 +188,7 @@ export function useEditCommentMutation(id: string) {
       apiClient.patch(`/api/prs/${id}/comments`, {
         commentUuid: params.uuid,
         content: params.content,
+        resolutionMode: params.resolutionMode,
       }),
     onMutate: (params) => {
       let original: CommentWithReplies | undefined;
@@ -194,7 +196,9 @@ export function useEditCommentMutation(id: string) {
         comments.map((c) => {
           if (c.comment.uuid !== params.uuid) return c;
           original = c;
-          return { ...c, comment: { ...c.comment, content: params.content } };
+          const comment = { ...c.comment, content: params.content };
+          if (params.resolutionMode) comment.resolution_mode = params.resolutionMode;
+          return { ...c, comment };
         }),
       );
       return { original };

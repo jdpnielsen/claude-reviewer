@@ -214,12 +214,13 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   }
 }
 
-// PATCH /api/prs/[id]/comments - Resolve/unresolve or edit a comment, or
-// (with replyUuid) edit a reply
+// PATCH /api/prs/[id]/comments - Resolve/unresolve or edit a comment (its
+// content, and with it optionally its resolutionMode), or (with replyUuid)
+// edit a reply
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const { commentUuid, replyUuid, resolved, content } = body;
+    const { commentUuid, replyUuid, resolved, content, resolutionMode } = body;
 
     if (replyUuid) {
       if (typeof content !== 'string' || !content.trim()) {
@@ -235,11 +236,18 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Missing required field: commentUuid' }, { status: 400 });
     }
 
+    if (
+      resolutionMode !== undefined &&
+      (content === undefined || !Object.values(CommentResolutionMode).includes(resolutionMode))
+    ) {
+      return NextResponse.json({ error: 'Invalid resolutionMode' }, { status: 400 });
+    }
+
     let success = false;
 
     // Update content if provided
     if (content !== undefined) {
-      success = updateCommentContent(commentUuid, content);
+      success = updateCommentContent(commentUuid, content, resolutionMode);
     }
 
     // Update resolved status if provided

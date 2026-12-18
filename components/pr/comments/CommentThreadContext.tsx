@@ -23,7 +23,10 @@ export interface CommentThreadActions {
   replyContent: string;
   setReplyContent: Dispatch<SetStateAction<string>>;
   addReply: (commentUuid: string) => void;
+  // Insert a ```suggestion fence for `comment`'s lines into the reply or
+  // edit form's text.
   insertReplySuggestion: (comment: Comment) => void;
+  insertEditSuggestion: (comment: Comment) => void;
 }
 
 export const CommentThreadContext = createContext<CommentThreadActions | null>(null);

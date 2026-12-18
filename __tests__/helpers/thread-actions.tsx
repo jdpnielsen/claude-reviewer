@@ -19,6 +19,7 @@ export const noopThreadActions: CommentThreadActions = {
   setReplyContent: () => {},
   addReply: () => {},
   insertReplySuggestion: () => {},
+  insertEditSuggestion: () => {},
 };
 
 // Provides noopThreadActions, with `actions` replacing any of them.
