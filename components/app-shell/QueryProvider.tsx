@@ -51,11 +51,15 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// Shows the progress bar while any mutation is pending, such as approving a
-// PR or syncing it. It isn't shown here for queries, since some refetch
-// every few seconds; a page shows it for the queries it depends on, as the PR
-// page does for usePRQuery.
+// Shows the progress bar while a mutation is pending, such as closing a PR
+// or syncing it. A mutation whose meta is HIDES_PROGRESS, such as adding a
+// comment, shows its result before the request completes, so it shows no
+// bar. It isn't shown here for queries, since some refetch every few
+// seconds; a page shows it for the queries it depends on, as the PR page
+// does for usePRQuery.
 function MutationProgress() {
-  useFetchProgress(useIsMutating() > 0);
+  useFetchProgress(
+    useIsMutating({ predicate: (mutation) => mutation.meta?.hidesProgress !== true }) > 0,
+  );
   return null;
 }
