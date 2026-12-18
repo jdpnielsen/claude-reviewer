@@ -10,8 +10,14 @@ import { useEffect } from 'react';
 
 import type { CommentReply, CommentWithReplies, PRData } from './types';
 import { ApiError, apiClient, buildQuery } from '@/lib/api-client';
-import { AuthorKind, CommentResolutionMode, CommentTargetType, ReviewAction } from '@/lib/enum';
-import type { LineType, PullRequestStatus } from '@/lib/enum';
+import {
+  AuthorKind,
+  CommentResolutionMode,
+  CommentTargetType,
+  PullRequestStatus,
+  ReviewAction,
+} from '@/lib/enum';
+import type { LineType } from '@/lib/enum';
 
 export const prQueryKey = (id: string, commit: string | null, view: string | null) =>
   ['pr', id, { commit, view }] as const;
@@ -433,15 +439,105 @@ export function useDeleteCommentMutation(id: string) {
   });
 }
 
+// Every cached PRData: each PR page's polled query and its usePRQuery
+// variants. A PR's status is also in the stack of every PR stacked with it.
+const PR_DATA_QUERIES = [{ queryKey: ['pr'] }, { queryKey: ['pr-comments'] }];
+
+// Sets PR `uuid`'s status in every cached PRData, as its own pr.status and
+// as its entry in a stack. Returns the data it replaced, for restoreQueries.
+async function setCachedPRStatus(
+  queryClient: QueryClient,
+  uuid: string,
+  status: PullRequestStatus,
+): Promise<[readonly unknown[], PRData | undefined][]> {
+  await Promise.all(PR_DATA_QUERIES.map((filter) => queryClient.cancelQueries(filter)));
+  const previous = PR_DATA_QUERIES.flatMap((filter) => queryClient.getQueriesData<PRData>(filter));
+  for (const filter of PR_DATA_QUERIES) {
+    queryClient.setQueriesData<PRData>(filter, (old) => {
+      if (!old?.pr) return old;
+      return {
+        ...old,
+        pr: old.pr.uuid === uuid ? { ...old.pr, status } : old.pr,
+        stack: old.stack && old.stack.map((e) => (e.uuid === uuid ? { ...e, status } : e)),
+      };
+    });
+  }
+  return previous;
+}
+
+function restoreQueries(
+  queryClient: QueryClient,
+  previous: [readonly unknown[], PRData | undefined][],
+) {
+  for (const [key, data] of previous) queryClient.setQueryData(key, data);
+}
+
+type SubmitReviewParams = {
+  action: typeof ReviewAction.Approve | typeof ReviewAction.RequestChanges;
+  summary: string;
+};
+
+// Shows the review's status, here and in the stack of every PR stacked with
+// this one, and its summary comment before the request completes. A
+// review requesting changes can take a while: the server infers
+// preferences from the unresolved comments first.
 export function useSubmitReviewMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (params: {
-      action: typeof ReviewAction.Approve | typeof ReviewAction.RequestChanges;
-      summary: string;
-    }) => apiClient.post(`/api/prs/${id}/review`, params),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
-    onError: () => alert('Error submitting review'),
+    mutationFn: (params: SubmitReviewParams) => apiClient.post(`/api/prs/${id}/review`, params),
+    onMutate: async ({ action, summary }) => {
+      const status =
+        action === ReviewAction.Approve
+          ? PullRequestStatus.Approved
+          : PullRequestStatus.ChangesRequested;
+      const previous = await setCachedPRStatus(queryClient, id, status);
+      // The review-summary comment the server adds, as submitReview's
+      // route makes it.
+      if (summary.trim()) {
+        const now = new Date().toISOString();
+        const comment: CommentWithReplies = {
+          comment: {
+            id: Date.now(),
+            uuid: `temp-${Date.now()}`,
+            file_path: '',
+            line_number: 0,
+            end_line_number: 0,
+            commit_sha: null,
+            target_type: CommentTargetType.ReviewSummary,
+            line_type: 'new',
+            content: summary,
+            resolved: false,
+            resolution_mode: CommentResolutionMode.Fix,
+            review_action: action,
+            created_at: now,
+            paired_line_number: null,
+            paired_end_line_number: null,
+            anchor_content: null,
+            anchor_context_before: null,
+            anchor_context_after: null,
+            author: null,
+            author_kind: AuthorKind.Human,
+            source_url: null,
+            edited_at: null,
+          },
+          replies: [],
+        };
+        updateComments(queryClient, id, (comments) => [...comments, comment]);
+      }
+      return { previous };
+    },
+    onError: (_err, _params, context) => {
+      alert('Error submitting review');
+      if (context) restoreQueries(queryClient, context.previous);
+    },
+    // Every PR page's data, since any of them can show this PR in its stack,
+    // and the PR list.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['pr'] }),
+        queryClient.invalidateQueries({ queryKey: ['pr-comments'] }),
+        queryClient.invalidateQueries({ queryKey: ['prs'] }),
+      ]),
   });
 }
 
