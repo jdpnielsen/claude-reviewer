@@ -10,7 +10,6 @@ import { useState, useEffect, useRef, use } from 'react';
 import { useCommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
 import { useCommentThreadActions } from '@/app/prs/[id]/hooks/useCommentThreadActions';
 import { useContextLines } from '@/app/prs/[id]/hooks/useContextLines';
-import { useFetchProgress } from '@/app/prs/[id]/hooks/useFetchProgress';
 import { useFileExpansion } from '@/app/prs/[id]/hooks/useFileExpansion';
 import { useHeightVariable } from '@/app/prs/[id]/hooks/useHeightVariable';
 import { useReviewKeyboard } from '@/app/prs/[id]/hooks/useReviewKeyboard';
@@ -61,6 +60,7 @@ import { isFixupishSubject } from '@/lib/autosquash';
 import { useRegisterCommands } from '@/lib/commands';
 import { confirm } from '@/lib/confirm';
 import { ChangeType, CommentTargetType, PullRequestStatus, ReviewAction } from '@/lib/enum';
+import { useFetchProgress } from '@/lib/fetch-progress';
 import type { AdjacentPR } from '@/lib/stack';
 
 export default function PRPage({ params }: { params: Promise<{ id: string; tab?: string[] }> }) {
