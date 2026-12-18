@@ -6,6 +6,7 @@ import { useState } from 'react';
 import AddAuthorForm from '@/components/settings/AddAuthorForm';
 import AuthorRow from '@/components/settings/AuthorRow';
 import ColorSchemeSetting from '@/components/settings/ColorSchemeSetting';
+import CommentsSetting from '@/components/settings/CommentsSetting';
 import { useAuthorsQuery } from '@/lib/queries/authors';
 
 export default function SettingsPage() {
@@ -64,6 +65,7 @@ export default function SettingsPage() {
         <AddAuthorForm />
       </Stack>
       <ColorSchemeSetting />
+      <CommentsSetting />
     </Container>
   );
 }

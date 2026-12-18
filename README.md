@@ -268,7 +268,9 @@ Marking a squashed commit reviewed carries over to the commits folded into it, a
   branch is autosquashed. Reviewed marks also carry across: marking a squashed commit
   covers the commits folded into it, and marking all of those covers the squashed commit
 - **Review Actions** - Approve or request changes with optional summary
-- **Comment Resolution** - Mark comments as resolved/unresolved
+- **Comment Resolution** - Mark comments as resolved/unresolved. A setting, also in the
+  command palette, hides resolved comments in the Files tab; the Conversation tab still
+  lists them
 - **Resolution Mode** - Tell Claude how to treat a comment: just fix it, discuss it
   first, or fix it only if Claude agrees
 - **PR Housekeeping** - Sync, close/reopen, or permanently delete a PR from its page
