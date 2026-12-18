@@ -20,7 +20,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" {...mantineHtmlProps}>
+    // With data-scroll-behavior, Next.js turns off globals.css's smooth
+    // scrolling during route transitions, so a new page opens at its top
+    // instead of scrolling there.
+    <html lang="en" data-scroll-behavior="smooth" {...mantineHtmlProps}>
       <head>
         <ColorSchemeScript defaultColorScheme="auto" />
       </head>
