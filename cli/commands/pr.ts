@@ -40,6 +40,7 @@ import { findChildren, findParent, groupStacks } from '../../lib/stack-grouping'
 import { printComment } from '../comment-format';
 import {
   DEFAULT_PORT,
+  confirm,
   exit,
   fail,
   getCwd,
@@ -48,7 +49,7 @@ import {
   requirePR,
   resolveRepo,
 } from '../context';
-import { confirm, escape, panel, print, printRaw, table } from '../output';
+import { escape, panel, print, printRaw, table } from '../output';
 import { serverDeps } from './server';
 
 // GitHub-style status colors
@@ -665,7 +666,8 @@ async function close(prId: string, options: CloseOptions): Promise<void> {
   if (pr.status === PullRequestStatus.Merged || pr.status === PullRequestStatus.Closed) {
     print(`[yellow]PR '${escape(prId)}' is already ${pr.status}[/yellow]`);
     if (options.deleteBranch) {
-      if (!options.yes && !(await confirm(`Delete its branch ${escape(pr.head_ref)}?`))) return;
+      if (!options.yes && !(await confirm(`Delete its branch ${escape(pr.head_ref)}?`, '--yes')))
+        return;
       if (!deletePRBranch(pr, repoPath, force)) exit(1);
     }
     return;
@@ -675,7 +677,10 @@ async function close(prId: string, options: CloseOptions): Promise<void> {
   if (options.deleteBranch) action += ` and delete branch ${escape(pr.head_ref)} of`;
   if (
     !options.yes &&
-    !(await confirm(`Are you sure you want to ${action} PR #${prId} '${escape(pr.title)}'?`))
+    !(await confirm(
+      `Are you sure you want to ${action} PR #${prId} '${escape(pr.title)}'?`,
+      '--yes',
+    ))
   ) {
     return;
   }
@@ -726,7 +731,12 @@ async function deleteCommand(prId: string, options: { force?: boolean }): Promis
       `[bold red]Warning: This will permanently delete PR #${prId} and all its ` +
         'comments/reviews.[/bold red]',
     );
-    if (!(await confirm(`Are you sure you want to delete PR #${prId} '${escape(pr.title)}'?`))) {
+    if (
+      !(await confirm(
+        `Are you sure you want to delete PR #${prId} '${escape(pr.title)}'?`,
+        '--force',
+      ))
+    ) {
       print('[dim]Aborted[/dim]');
       return;
     }

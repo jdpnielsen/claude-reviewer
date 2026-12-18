@@ -171,6 +171,26 @@ describe('close and delete', () => {
     expect(pr(uuid).status).toBe(PullRequestStatus.Closed);
   });
 
+  test('close fails, naming --yes, when stdin ends without an answer', async () => {
+    const uuid = createPR(makeRepo(), 'Title', 'main', 'feature', 'a', 'b', 'd');
+
+    const result = await runCli(['close', uuid], { answers: [null] });
+
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('Pass --yes to run without the question.');
+    expect(pr(uuid).status).toBe(PullRequestStatus.Pending);
+  });
+
+  test('delete fails, naming --force, when stdin ends without an answer', async () => {
+    const uuid = createPR(makeRepo(), 'Title', 'main', 'feature', 'a', 'b', 'd');
+
+    const result = await runCli(['delete', uuid], { answers: [null] });
+
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('Pass --force to run without the question.');
+    expect(getPRByUuid(uuid)).not.toBeNull();
+  });
+
   test('close --merged records the PR as merged', async () => {
     const uuid = createPR(makeRepo(), 'Title', 'main', 'feature', 'a', 'b', 'd');
 

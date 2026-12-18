@@ -1,7 +1,7 @@
 import path from 'path';
 
 import { getPRByUuid, type PullRequest } from '../lib/database';
-import { print } from './output';
+import { print, readLine } from './output';
 
 /** Thrown to end a command with an exit code, in place of sys.exit(). */
 export class CliExit extends Error {
@@ -19,6 +19,20 @@ export function exit(code: number): never {
 export function fail(message: string): never {
   print(`[red]Error: ${message}[/red]`);
   exit(1);
+}
+
+/** Ask a yes/no question, as click.confirm did: `[y/N]`, default no.
+ * `skipFlag` is the option that skips the question, such as `--yes`; when
+ * stdin ends without an answer, the command fails with an error that
+ * includes it. */
+export async function confirm(question: string, skipFlag: string): Promise<boolean> {
+  const answer = await readLine(`${question} [y/N]: `);
+  if (answer === null) {
+    print('');
+    fail(`stdin ended without an answer. Pass ${skipFlag} to run without the question.`);
+  }
+  const normalized = answer.trim().toLowerCase();
+  return normalized === 'y' || normalized === 'yes';
 }
 
 // The working directory commands resolve relative paths against. Tests set
