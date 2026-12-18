@@ -80,7 +80,7 @@ gate, not a replacement: iterate locally first, let the human catch the "wrong
 approach, try again" round trips in private, then push the *polished* result as the
 GitHub PR. Collaborators see the reviewed diff, not the seventeen attempts it took to
 get there. Once the GitHub PR is merged, `claude-reviewer close <id> --merged
---delete-branch` records that locally and deletes the local branch; claude-reviewer itself never merges.
+--delete-branch --yes` records that locally and deletes the local branch; claude-reviewer itself never merges.
 
 ## Failure mode to avoid
 
