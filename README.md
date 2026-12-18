@@ -199,7 +199,7 @@ on GitHub works too. The PR page's **Close** menu does the same as
 | `claude-reviewer mark-reviewed <id> [files...] [-c sha] [-m] [--stale]` | Mark files reviewed on the PR's diff or on one commit (`-c`); `-c` with no files marks the whole commit, `-m` its message; `--stale` re-marks every mark `since-reviewed` lists. The bundled skills tell Claude to run it only when you ask |
 | `claude-reviewer authors list\|add\|edit\|remove\|set-default` | Manage reviewer/agent identities used for reply attribution |
 | `claude-reviewer update <id> [-t title] [-d description] [-b base] [-h head] [-r repo]` | Update PR diff after making changes and reset status to pending (an approval stays when a rebase or reword leaves the changes the same), listing threads it couldn't re-anchor; optionally retitle, rewrite the description, retarget the base branch, repoint at a new head branch, or move the PR to another checkout; warns when PRs stacked on it need restacking |
-| `claude-reviewer close <id> [--merged] [--delete-branch [--force]] [-y]` | Close a PR; `--merged` records that its branch was merged elsewhere (e.g. on GitHub). claude-reviewer never merges. PRs stacked on it move to its base branch: with `--merged` they are rebased onto it, otherwise only retargeted. `--delete-branch` then deletes its local branch, unless it has commits the PR doesn't (`--force` overrides) or is checked out; on an already-closed PR it only deletes the branch |
+| `claude-reviewer close <id> [--merged] [--delete-branch [--force]] [-y]` | Close a PR; `--merged` records that its branch was merged elsewhere (e.g. on GitHub). claude-reviewer never merges. PRs stacked on it move to its base branch: with `--merged` they are rebased onto it, otherwise only retargeted. `--delete-branch` then deletes its local branch, unless it has commits the PR doesn't (`--force` overrides) or is checked out; on an already-closed PR it only deletes the branch. Without `-y` it asks for confirmation, and fails when stdin ends without an answer |
 | `claude-reviewer restack <id>` | Rebase every PR stacked above `<id>` onto its parent's current branch and re-diff them |
 | `claude-reviewer serve [--dev]` | Start the web UI from the clone (pnpm); `--dev` runs the Next.js dev server |
 | `claude-reviewer serve --check` | Report whether the web UI is reachable; starts nothing |
@@ -365,7 +365,7 @@ When making significant changes, use the local review system:
 
 5. Once approved, push the branch and merge it on GitHub, then close the PR:
    ```bash
-   claude-reviewer close <pr-id> --merged --delete-branch
+   claude-reviewer close <pr-id> --merged --delete-branch --yes
    ```
 ```
 

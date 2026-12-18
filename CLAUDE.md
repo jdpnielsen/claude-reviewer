@@ -33,7 +33,7 @@ When making significant changes, use the local review system:
 
 5. If approved, push the branch and merge it on GitHub, then close the PR:
    ```bash
-   claude-reviewer close <pr-id> --merged --delete-branch
+   claude-reviewer close <pr-id> --merged --delete-branch --yes
    ```
 
 ## Bundled Skills
