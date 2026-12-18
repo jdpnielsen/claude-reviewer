@@ -182,6 +182,7 @@ export function prCommands(o: PRCommandsOptions): CommandGroup[] {
         label: 'Previous PR in the stack',
         description: o.previousPR.title,
         icon: ArrowLeft,
+        hotkey: HOTKEYS.previousPR,
         run: () => o.navigate(o.previousPR!.href),
       },
       o.nextPR && {
@@ -189,6 +190,7 @@ export function prCommands(o: PRCommandsOptions): CommandGroup[] {
         label: 'Next PR in the stack',
         description: o.nextPR.title,
         icon: ArrowRight,
+        hotkey: HOTKEYS.nextPR,
         run: () => o.navigate(o.nextPR!.href),
       },
       data.repoAvailable && {

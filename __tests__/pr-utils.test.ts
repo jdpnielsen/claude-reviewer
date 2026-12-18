@@ -22,6 +22,7 @@ import {
   shouldCollapseByDefault,
   vscodeFileUrl,
   shortenRenamedPath,
+  prTabHref,
 } from '../app/prs/[id]/utils';
 import { ChangeType, CommentTargetType, LineType } from '../lib/enum';
 
@@ -580,6 +581,18 @@ describe('canSuggestOn', () => {
   it('refuses a removed line or a review summary', () => {
     expect(canSuggestOn(at(CommentTargetType.Line, LineType.Old))).toBe(false);
     expect(canSuggestOn(at(CommentTargetType.ReviewSummary, LineType.New))).toBe(false);
+  });
+});
+
+describe('prTabHref', () => {
+  it("uses the PR's own URL for the Files tab", () => {
+    expect(prTabHref('abc', 'files', null)).toBe('/prs/abc');
+    expect(prTabHref('abc', 'files', 'c1')).toBe('/prs/abc?commit=c1');
+  });
+
+  it('adds the other tabs to the path', () => {
+    expect(prTabHref('abc', 'conversation', null)).toBe('/prs/abc/conversation');
+    expect(prTabHref('abc', 'stack', 'c1')).toBe('/prs/abc/stack?commit=c1');
   });
 });
 
