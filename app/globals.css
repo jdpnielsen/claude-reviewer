@@ -738,3 +738,74 @@ textarea {
   height: 0;
   border-top-width: 1px;
 }
+
+/* Marking one change in a file's diff reviewed - see ChangeReviewedToggle. The control
+   sits over the right end of the change's first row, so showing it moves no
+   rows. */
+.change-row {
+  position: relative;
+}
+
+.change-reviewed {
+  position: absolute;
+  top: 1px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  height: 18px;
+  font-size: 11px;
+}
+
+.change-reviewed-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  color: var(--gh-success-fg);
+}
+
+.change-reviewed-btn {
+  display: inline-flex;
+  position: absolute;
+  right: 0;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  height: 18px;
+  border: 1px solid var(--gh-border);
+  border-radius: 4px;
+  background: var(--gh-canvas);
+  color: var(--gh-fg-muted);
+  font-size: 11px;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* Hidden with opacity rather than display, so the button stays in the tab
+   order and shows when it has focus. */
+.change-hovered .change-reviewed-btn,
+.change-reviewed:focus-within .change-reviewed-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.change-hovered .change-reviewed-mark,
+.change-reviewed:focus-within .change-reviewed-mark {
+  visibility: hidden;
+}
+
+.change-reviewed-btn:hover {
+  color: var(--gh-fg);
+  border-color: var(--gh-fg-subtle);
+}
+
+/* The rows of the change under the pointer, marked in the gutter. */
+.change-hovered .diff-line {
+  box-shadow: inset 3px 0 0 var(--gh-accent-fg);
+}

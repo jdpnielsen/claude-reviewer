@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { fn } from 'storybook/test';
 
 import ReviewedToggle from './ReviewedToggle';
+import { ReviewedVia } from '@/lib/enum';
 
 const meta = {
   component: ReviewedToggle,
@@ -18,11 +19,16 @@ export const FileReviewed: Story = {
 };
 
 export const ReviewedViaPreview: Story = {
-  args: { isReviewed: true, via: 'preview' },
+  args: { isReviewed: true, via: ReviewedVia.Preview },
 };
 
 export const ReviewedViaCommits: Story = {
-  args: { isReviewed: true, via: 'commits' },
+  args: { isReviewed: true, via: ReviewedVia.Commits },
+};
+
+// Every change of the file is marked reviewed: labelled like a marked file.
+export const ReviewedViaChanges: Story = {
+  args: { isReviewed: true, via: ReviewedVia.Changes },
 };
 
 export const MessageNotReviewed: Story = {

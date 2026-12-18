@@ -8,14 +8,16 @@ import {
   getLatestDiff,
   updatePRStatus,
   updatePRDescription,
+  getReviewedChanges,
   getCommentsWithReplies,
   getReviewedCommitMessages,
   getReviewedFiles,
   lookupCommitRelocation,
   toPublicPR,
 } from '@/lib/database';
-import { parseDiffFiles } from '@/lib/diff';
-import { PullRequestStatus } from '@/lib/enum';
+import { splitDiffFiles } from '@/lib/diff';
+import { diffChanges } from '@/lib/diff-changes';
+import { PullRequestStatus, ReviewedVia } from '@/lib/enum';
 import {
   getAutosquashPreview,
   listCommits,
@@ -31,6 +33,11 @@ import {
   type FileMark,
   type MessageMark,
 } from '@/lib/reviewed-cascade';
+import {
+  allChangesReviewed,
+  reviewedChangeIndexes,
+  reviewedChangeKeys,
+} from '@/lib/reviewed-changes';
 import { isMarkCurrent } from '@/lib/reviewed-marks';
 import { getAdjacentPRs, getStack } from '@/lib/stack';
 import { isOpenStatus } from '@/lib/stack-grouping';
@@ -138,13 +145,15 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const comments = getCommentsWithReplies(id);
 
     // Parse diff to get file list
-    const files = parseDiffFiles(diff || '');
+    const sections = splitDiffFiles(diff || '');
+    const files = sections.map((section) => section.info);
+    const storedMarks = getReviewedFiles(id);
 
     // A mark's `current` flag says whether the file's changes still match
     // the ones it was made on - see lib/reviewed-marks.ts. Without the repo
     // (repoAvailable false), there's no way to recompute this, so marks are
     // passed through trusted as-is rather than guessed at.
-    const storedReviewedFiles: FileMark[] = getReviewedFiles(id).map((r) => ({
+    const storedReviewedFiles: FileMark[] = storedMarks.map((r) => ({
       file_path: r.file_path,
       commit_sha: r.commit_sha,
       marked_at: r.marked_at,
@@ -177,7 +186,41 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       storedReviewedMessages,
       (sha) => commitFilePaths(pr.repo_path, sha),
     );
-    const reviewedFiles = [...storedReviewedFiles, ...derived.files];
+    const cascadedFiles = [...storedReviewedFiles, ...derived.files];
+
+    // The changes marked reviewed in each file shown (see
+    // lib/reviewed-changes.ts). A file with every change reviewed counts as
+    // reviewed, like a marked one.
+    // The commit the page treats as shown: the one asked for, or a PR's only
+    // commit, whose diff is the PR's.
+    const scope = commitParam || (viewableCommits.length === 1 ? viewableCommits[0].sha : null);
+    const markedPaths = new Set(
+      cascadedFiles.filter((r) => r.commit_sha === scope && r.current).map((r) => r.file_path),
+    );
+    const changeRows = getReviewedChanges(id);
+    const changeKeys = reviewedChangeKeys(changeRows, storedMarks);
+    const reviewedChanges = reviewedChangeIndexes(sections, changeKeys, markedPaths);
+    const changeMarks: FileMark[] = sections.flatMap(({ info, hunkLines }) => {
+      const count = diffChanges(hunkLines).length;
+      if (markedPaths.has(info.path) || count === 0) return [];
+      if (reviewedChanges[info.path]?.length !== count) return [];
+      // When the last of its changes was marked.
+      const markedAt = [...changeRows, ...storedMarks]
+        .filter((r) => r.file_path === info.path)
+        .map((r) => r.marked_at)
+        .sort()
+        .at(-1);
+      return [
+        {
+          file_path: info.path,
+          commit_sha: scope,
+          marked_at: markedAt ?? '',
+          current: true,
+          via: ReviewedVia.Changes,
+        },
+      ];
+    });
+    const reviewedFiles = [...cascadedFiles, ...changeMarks];
     const reviewedMessages = [...storedReviewedMessages, ...derived.messages];
 
     // A commit is "reviewed" (shown green in the commit selector) once both
@@ -186,7 +229,9 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     // reviewed" button clears in one shot, but it's equally true of a commit
     // signed off a piece at a time. The message mark is the cheap gate here -
     // a commit without one can't qualify however its files are marked, so
-    // most commits in a fresh PR cost no getCommitDiff call at all.
+    // most commits in a fresh PR cost no getCommitDiff call at all. A file
+    // whose every change in the commit is marked reviewed counts as marked,
+    // also when the diff shown is another commit's or the whole PR's.
     const candidateCommitShas = reviewedMessages.filter((r) => r.current).map((r) => r.commit_sha);
     const reviewedCommits = repoAvailable
       ? candidateCommitShas.filter((sha) => {
@@ -199,8 +244,11 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
           }
           // A commit touching no files (an empty commit) is fully reviewed
           // once its message is - there is nothing else to look at.
-          return commitFilePaths(pr.repo_path, sha).every((path) =>
-            reviewedFiles.some((r) => r.file_path === path && r.commit_sha === sha && r.current),
+          return commitFilePaths(pr.repo_path, sha).every(
+            (path) =>
+              reviewedFiles.some(
+                (r) => r.file_path === path && r.commit_sha === sha && r.current,
+              ) || allChangesReviewed(pr, path, sha, changeKeys.get(path)),
           );
         })
       : [];
@@ -218,6 +266,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       commits,
       reviewedFiles,
       reviewedMessages,
+      reviewedChanges,
       reviewedCommits,
       repoAvailable,
       autosquash,

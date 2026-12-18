@@ -314,6 +314,7 @@ export const prData: PRData = {
   commits,
   reviewedFiles: [],
   reviewedMessages: [],
+  reviewedChanges: {},
   reviewedCommits: [],
   repoAvailable: true,
   autosquash,

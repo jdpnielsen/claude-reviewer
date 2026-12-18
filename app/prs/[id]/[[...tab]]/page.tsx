@@ -21,6 +21,8 @@ import {
   useMarkCommitReviewedMutation,
   useMarkFileReviewedMutation,
   usePRCommentsPollQuery,
+  useSetChangeReviewedMutation,
+  usePendingReviewedChanges,
   usePrefetchAdjacentPRs,
   usePRQuery,
   useRequestAIReviewMutation,
@@ -59,7 +61,13 @@ import { ApiError, buildQuery } from '@/lib/api-client';
 import { isFixupishSubject } from '@/lib/autosquash';
 import { useRegisterCommands } from '@/lib/commands';
 import { confirm } from '@/lib/confirm';
-import { ChangeType, CommentTargetType, PullRequestStatus, ReviewAction } from '@/lib/enum';
+import {
+  ChangeType,
+  CommentTargetType,
+  PullRequestStatus,
+  ReviewAction,
+  ReviewedVia,
+} from '@/lib/enum';
 import { useFetchProgress } from '@/lib/fetch-progress';
 import { useHideResolvedComments } from '@/lib/hide-resolved-comments';
 import type { AdjacentPR } from '@/lib/stack';
@@ -114,6 +122,8 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const deletePRMutation = useDeletePRMutation(id);
   const markFileReviewedMutation = useMarkFileReviewedMutation(id);
   const unmarkFileReviewedMutation = useUnmarkFileReviewedMutation(id);
+  const setChangeReviewedMutation = useSetChangeReviewedMutation(id);
+  const pendingReviewedChanges = usePendingReviewedChanges(id);
   const markCommitReviewedMutation = useMarkCommitReviewedMutation(id);
   const unmarkCommitReviewedMutation = useUnmarkCommitReviewedMutation(id);
   const markCommitMessageReviewedMutation = useMarkCommitMessageReviewedMutation(id);
@@ -123,7 +133,15 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     ...prQuery.data,
     comments: commentsQuery.data?.comments ?? prQuery.data.comments,
     commits: commentsQuery.data?.commits ?? prQuery.data.commits,
-    reviewedFiles: commentsQuery.data?.reviewedFiles ?? prQuery.data.reviewedFiles,
+    // The marks that reviewed changes make are for the diff on screen, which
+    // the polled query (always the whole PR) doesn't load - see
+    // reviewedChanges.
+    reviewedFiles: [
+      ...(commentsQuery.data?.reviewedFiles ?? prQuery.data.reviewedFiles).filter(
+        (m) => m.via !== ReviewedVia.Changes,
+      ),
+      ...prQuery.data.reviewedFiles.filter((m) => m.via === ReviewedVia.Changes),
+    ],
     reviewedMessages: commentsQuery.data?.reviewedMessages ?? prQuery.data.reviewedMessages,
     reviewedCommits: commentsQuery.data?.reviewedCommits ?? prQuery.data.reviewedCommits,
     previewCommits: commentsQuery.data?.previewCommits ?? prQuery.data.previewCommits,
@@ -833,6 +851,23 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
                       togglePreview={togglePreview}
                       draft={draft}
                       addComment={addComment}
+                      reviewedChanges={data.reviewedChanges[file.path] ?? []}
+                      pendingReviewedChanges={Object.fromEntries(
+                        pendingReviewedChanges
+                          .filter(
+                            (p) => p.filePath === file.path && p.commitSha === displayedCommitSha,
+                          )
+                          .map((p) => [p.index, p.reviewed]),
+                      )}
+                      onToggleChangeReviewed={(change, index, reviewed) =>
+                        setChangeReviewedMutation.mutate({
+                          filePath: file.path,
+                          commitSha: displayedCommitSha,
+                          change: change.text,
+                          index,
+                          reviewed,
+                        })
+                      }
                     />
                   ))}
                 </>

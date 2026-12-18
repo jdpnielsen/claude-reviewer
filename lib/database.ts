@@ -514,6 +514,19 @@ function initSchema(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_reviewed_commit_messages_pr
         ON reviewed_commit_messages(pr_id);
+
+    -- Changes in a file's diff marked reviewed one at a time (see
+    -- lib/diff-changes.ts). Not scoped to a commit: a change marked in one
+    -- view counts in every view that has the same change. A reviewed_files
+    -- mark's diff covers its changes too, so a file mark adds no rows here.
+    CREATE TABLE IF NOT EXISTS reviewed_changes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pr_id INTEGER NOT NULL REFERENCES pull_requests(id) ON DELETE CASCADE,
+        file_path TEXT NOT NULL,
+        change TEXT NOT NULL,
+        marked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(pr_id, file_path, change)
+    );
   `);
 
   seedAuthors(db);
@@ -1508,6 +1521,61 @@ export function getReviewedFiles(prUuid: string): ReviewedFile[] {
   return db
     .prepare('SELECT * FROM reviewed_files WHERE pr_id = ?')
     .all(pr.id) as unknown as ReviewedFile[];
+}
+
+/** A change in a file's diff marked reviewed on its own (see lib/diff-changes.ts). */
+export type ReviewedChange = {
+  id: number;
+  file_path: string;
+  /** The change's text, as DiffChange.text has it. */
+  change: string;
+  marked_at: string;
+};
+
+export function getReviewedChanges(prUuid: string): ReviewedChange[] {
+  const db = getDatabase();
+  const pr = db.prepare('SELECT id FROM pull_requests WHERE uuid = ?').get(prUuid) as
+    | { id: number }
+    | undefined;
+  if (!pr) return [];
+
+  return db
+    .prepare('SELECT id, file_path, change, marked_at FROM reviewed_changes WHERE pr_id = ?')
+    .all(pr.id) as unknown as ReviewedChange[];
+}
+
+/** What unmarking changes removes and keeps, applied by updateReviewedChanges. */
+export type ReviewedChangesUpdate = {
+  /** reviewed_changes rows to delete, by id. */
+  removeChanges: number[];
+  /** reviewed_files marks to delete. */
+  removeMarks: { filePath: string; commitSha: string | null }[];
+  /** Changes to mark on their own, such as the others a removed mark covered. */
+  addChanges: { filePath: string; change: string }[];
+};
+
+// Applies a ReviewedChangesUpdate in one transaction, so a file mark is never
+// removed without its changes that stay reviewed.
+export function updateReviewedChanges(prUuid: string, update: ReviewedChangesUpdate): void {
+  const db = getDatabase();
+  const pr = db.prepare('SELECT id FROM pull_requests WHERE uuid = ?').get(prUuid) as
+    | { id: number }
+    | undefined;
+  if (!pr) throw new Error(`PR ${prUuid} not found`);
+
+  runTransaction(db, () => {
+    const removeChange = db.prepare('DELETE FROM reviewed_changes WHERE pr_id = ? AND id = ?');
+    for (const id of update.removeChanges) removeChange.run(pr.id, id);
+    const removeMark = db.prepare(
+      'DELETE FROM reviewed_files WHERE pr_id = ? AND file_path = ? AND commit_sha IS ?',
+    );
+    for (const mark of update.removeMarks) removeMark.run(pr.id, mark.filePath, mark.commitSha);
+    const addChange = db.prepare(
+      'INSERT OR IGNORE INTO reviewed_changes (pr_id, file_path, change) VALUES (?, ?, ?)',
+    );
+    for (const { filePath, change } of update.addChanges) addChange.run(pr.id, filePath, change);
+  });
+  checkpoint();
 }
 
 // One reviewed-file mark's new place and hash, as planReviewedFileMoves

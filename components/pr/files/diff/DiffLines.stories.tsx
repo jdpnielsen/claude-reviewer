@@ -150,3 +150,13 @@ export const LargeDiff: Story = {
     ],
   },
 };
+
+// Each change with its ChangeReviewedToggle, the first of them reviewed.
+export const ReviewingChanges: Story = {
+  args: { reviewedChanges: [0], onToggleChangeReviewed: fn() },
+};
+
+// A file marked reviewed: every change shows as reviewed.
+export const ReviewedFile: Story = {
+  args: { allChangesReviewed: true, onToggleChangeReviewed: fn() },
+};

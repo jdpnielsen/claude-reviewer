@@ -1,8 +1,8 @@
 import { Check } from 'lucide-react';
 
-import type { ReviewedVia } from '@/app/prs/[id]/types';
 import { VIA_TITLES } from '@/app/prs/[id]/utils';
 import ToggleButton from '@/components/shared/ui/ToggleButton';
+import { ReviewedVia } from '@/lib/enum';
 
 interface ReviewedToggleProps {
   isReviewed: boolean;
@@ -44,15 +44,16 @@ export default function ReviewedToggle({
       stopPropagation
       icon={<Check size={14} />}
       labels={[text.mark, text.reviewed]}
-      title={
-        isReviewed
-          ? via
-            ? `${VIA_TITLES[via]} - unmarking unmarks it there too`
-            : text.reviewedTitle
-          : text.markTitle
-      }
+      title={isReviewed ? (via ? VIA_TITLES[via] : text.reviewedTitle) : text.markTitle}
     >
-      {isReviewed ? (via ? `${text.reviewed} (via ${via})` : text.reviewed) : text.mark}
+      {/* A file whose every change is marked is shown the same as a marked
+          file; the tooltips of the other derived marks show where they come
+          from. */}
+      {isReviewed
+        ? via && via !== ReviewedVia.Changes
+          ? `${text.reviewed} (via ${via})`
+          : text.reviewed
+        : text.mark}
     </ToggleButton>
   );
 }
