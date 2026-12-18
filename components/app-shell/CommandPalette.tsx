@@ -2,13 +2,14 @@
 
 import { ActionIcon, Tooltip } from '@mantine/core';
 import { Spotlight, spotlight, type SpotlightActionGroupData } from '@mantine/spotlight';
-import { Keyboard, Search } from 'lucide-react';
+import { Keyboard, MessageSquareOff, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 import { SECTIONS } from '@/components/app-shell/HeaderNav';
 import { Hotkey, openKeyboardShortcuts } from '@/components/app-shell/KeyboardShortcuts';
 import { type CommandGroup, useRegisteredCommands } from '@/lib/commands';
+import { useHideResolvedComments } from '@/lib/hide-resolved-comments';
 import { HOTKEYS, hotkeyLabel } from '@/lib/keyboard';
 
 const toActions = ({ group, commands }: CommandGroup): SpotlightActionGroupData => ({
@@ -26,7 +27,8 @@ const toActions = ({ group, commands }: CommandGroup): SpotlightActionGroupData 
 
 // The app header's button that opens the command palette, and the palette.
 // ⌘K (Ctrl+K) opens it too. It lists the app's sections and the keyboard
-// shortcuts, and the commands the page registered with useRegisterCommands.
+// shortcuts, the settings it can toggle, and the commands the page
+// registered with useRegisterCommands.
 // `defaultOpened` opens it on mount, for stories.
 export function CommandPalette({ defaultOpened = false }: { defaultOpened?: boolean }) {
   useEffect(() => {
@@ -34,6 +36,7 @@ export function CommandPalette({ defaultOpened = false }: { defaultOpened?: bool
   }, [defaultOpened]);
   const router = useRouter();
   const registered = useRegisteredCommands();
+  const [hideResolvedComments, setHideResolvedComments] = useHideResolvedComments();
   const groups: CommandGroup[] = [
     ...[...registered.values()].flat(),
     {
@@ -44,6 +47,19 @@ export function CommandPalette({ defaultOpened = false }: { defaultOpened?: bool
         icon,
         run: () => router.push(href),
       })),
+    },
+    {
+      group: 'Settings',
+      commands: [
+        {
+          id: 'hide-resolved-comments',
+          label: hideResolvedComments
+            ? 'Show resolved comments in the Files tab'
+            : 'Hide resolved comments in the Files tab',
+          icon: MessageSquareOff,
+          run: () => setHideResolvedComments(!hideResolvedComments),
+        },
+      ],
     },
     {
       group: 'Help',

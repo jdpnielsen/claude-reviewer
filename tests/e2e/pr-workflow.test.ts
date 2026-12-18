@@ -12,7 +12,7 @@ import { chromium, Browser, Page } from 'playwright';
 process.env.DATABASE_DIR = global.__TEST_DB_DIR__;
 process.env.DATABASE_PATH = `${global.__TEST_DB_DIR__}/test.db`;
 
-import { createPR, addComment, addReply, closeDatabase } from '../../lib/database';
+import { createPR, addComment, addReply, closeDatabase, resolveComment } from '../../lib/database';
 
 function git(args: string[], cwd: string): string {
   return execFileSync('git', args, { cwd, encoding: 'utf-8' }).trim();
@@ -482,6 +482,55 @@ ${bigDiffBody}`,
       await new Promise((resolve) => setTimeout(resolve, 300));
 
       expect(await isFileDiffExpanded('yarn.lock')).toBe(true);
+    });
+  });
+
+  describe('Hide resolved comments setting', () => {
+    const resolvedText = 'A resolved thread to hide';
+    const unresolvedText = 'An unresolved thread to keep';
+    let resolvedUuid: string;
+
+    beforeAll(() => {
+      resolvedUuid = addComment(testPRUuid, 'test.ts', 2, resolvedText);
+      resolveComment(resolvedUuid);
+      addComment(testPRUuid, 'test.ts', 3, unresolvedText);
+    });
+
+    afterAll(async () => {
+      await page.evaluate(() => localStorage.removeItem('claude-reviewer-hide-resolved-comments'));
+    });
+
+    async function bodyTextOnceLoaded(url: string): Promise<string> {
+      await page.goto(url);
+      await page.waitForFunction(
+        (text) => document.body.textContent?.includes(text),
+        unresolvedText,
+        { timeout: 20000 },
+      );
+      return (await page.textContent('body')) ?? '';
+    }
+
+    test('the Files tab leaves out resolved threads while the setting is on', async () => {
+      const filesUrl = `${global.__BASE_URL__}/prs/${testPRUuid}`;
+      expect(await bodyTextOnceLoaded(filesUrl)).toContain(resolvedText);
+
+      await page.goto(`${global.__BASE_URL__}/settings`);
+      const toggle = page.getByRole('switch', { name: 'Hide resolved comments in the Files tab' });
+      await toggle.check({ force: true });
+      expect(await toggle.isChecked()).toBe(true);
+
+      expect(await bodyTextOnceLoaded(filesUrl)).not.toContain(resolvedText);
+      expect(
+        await bodyTextOnceLoaded(`${global.__BASE_URL__}/prs/${testPRUuid}/conversation`),
+      ).toContain(resolvedText);
+      // A link to the resolved thread still opens it.
+      expect(await bodyTextOnceLoaded(`${filesUrl}#comment-${resolvedUuid}`)).toContain(
+        resolvedText,
+      );
+
+      await page.goto(`${global.__BASE_URL__}/settings`);
+      await toggle.uncheck({ force: true });
+      expect(await bodyTextOnceLoaded(filesUrl)).toContain(resolvedText);
     });
   });
 });

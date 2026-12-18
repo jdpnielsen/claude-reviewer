@@ -32,7 +32,7 @@ import {
   useUnmarkFileReviewedMutation,
   useUpdatePRDescriptionMutation,
 } from '@/app/prs/[id]/queries';
-import type { Comment, PRData } from '@/app/prs/[id]/types';
+import type { Comment, CommentWithReplies, PRData } from '@/app/prs/[id]/types';
 import {
   commentAnchorId,
   commentUuidFromHash,
@@ -61,6 +61,7 @@ import { useRegisterCommands } from '@/lib/commands';
 import { confirm } from '@/lib/confirm';
 import { ChangeType, CommentTargetType, PullRequestStatus, ReviewAction } from '@/lib/enum';
 import { useFetchProgress } from '@/lib/fetch-progress';
+import { useHideResolvedComments } from '@/lib/hide-resolved-comments';
 import type { AdjacentPR } from '@/lib/stack';
 
 export default function PRPage({ params }: { params: Promise<{ id: string; tab?: string[] }> }) {
@@ -84,6 +85,12 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   // The thread the last "View in Files" link pointed at - highlighted and
   // opened wherever it renders (see TargetedCommentContext).
   const [targetedCommentUuid, setTargetedCommentUuid] = useState<string | null>(null);
+  const [hideResolvedComments] = useHideResolvedComments();
+  // Whether the Files tab includes a thread. With the "Hide resolved
+  // comments" setting on, it leaves out resolved threads, except the one a
+  // "View in Files" link points at.
+  const isShownInFiles = (item: CommentWithReplies) =>
+    !hideResolvedComments || !item.comment.resolved || item.comment.uuid === targetedCommentUuid;
   // Set when a `?commit=` link turned out to be stale (rebase/amend/force-push
   // rewrote it) and couldn't be redirected to where it ended up - see the
   // effect below.
@@ -427,7 +434,8 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
       (c) =>
         c.comment.target_type === CommentTargetType.Line &&
         c.comment.file_path === filePath &&
-        normalizeCommitSha(c.comment.commit_sha) === normalizeCommitSha(selectedCommit),
+        normalizeCommitSha(c.comment.commit_sha) === normalizeCommitSha(selectedCommit) &&
+        isShownInFiles(c),
     );
   };
 
@@ -438,7 +446,8 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     return data.comments.filter(
       (c) =>
         c.comment.target_type === CommentTargetType.CommitMessage &&
-        c.comment.commit_sha === commitSha,
+        c.comment.commit_sha === commitSha &&
+        isShownInFiles(c),
     );
   };
 
@@ -459,7 +468,8 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
       (c) =>
         c.comment.target_type === CommentTargetType.Line &&
         c.comment.file_path === filePath &&
-        c.comment.commit_sha !== null,
+        c.comment.commit_sha !== null &&
+        isShownInFiles(c),
     );
   };
 

@@ -31,6 +31,22 @@ describe('CommandPalette', () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
+  test('toggles the setting that hides resolved comments', async () => {
+    localStorage.removeItem('claude-reviewer-hide-resolved-comments');
+    render(<CommandPalette />);
+    fireEvent.click(screen.getByRole('button', { name: 'Command palette' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Hide resolved comments in the Files tab/ }),
+    );
+    expect(localStorage.getItem('claude-reviewer-hide-resolved-comments')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Command palette' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Show resolved comments in the Files tab/ }),
+    );
+    expect(localStorage.getItem('claude-reviewer-hide-resolved-comments')).toBe('false');
+  });
+
   test('lists the keyboard shortcuts without any page commands', async () => {
     render(<CommandPalette />);
     fireEvent.click(screen.getByRole('button', { name: 'Command palette' }));
