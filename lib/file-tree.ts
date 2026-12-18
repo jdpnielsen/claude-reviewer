@@ -7,12 +7,15 @@ export interface FileTreeFolder<F> {
   children?: FileTreeEntry<F>[];
 }
 
-export interface FileTreeFile<F> {
+export type FileTreeFile<F> = {
   kind: 'file';
   name: string;
   path: string;
   file: F;
-}
+  // The folder the file is in, shown after its name, when the list has no
+  // folder rows: see fileListFromPaths.
+  folder?: string;
+};
 
 export type FileTreeEntry<F> = FileTreeFolder<F> | FileTreeFile<F>;
 
@@ -50,4 +53,42 @@ export function fileTreeFromPaths<F extends { path: string }>(files: F[]): FileT
     );
   }
   return root.children!;
+}
+
+// Merges each folder whose only child is a folder into that child, as one
+// folder named by the path between them (such as "app/components/ApiKeys")
+// with the inner folder's path. A folder whose children aren't loaded is
+// left as it is.
+export function compactFolders<F>(entries: FileTreeEntry<F>[]): FileTreeEntry<F>[] {
+  return entries.map((entry) => {
+    if (entry.kind === 'file' || !entry.children) return entry;
+    let folder = entry;
+    let name = entry.name;
+    while (folder.children?.length === 1 && folder.children[0].kind === 'folder') {
+      folder = folder.children[0];
+      name = `${name}/${folder.name}`;
+    }
+    return {
+      ...folder,
+      name,
+      children: folder.children && compactFolders(folder.children),
+    };
+  });
+}
+
+// Lists files without folder rows, sorted by path. Each includes the folder
+// it is in.
+export function fileListFromPaths<F extends { path: string }>(files: F[]): FileTreeFile<F>[] {
+  return files
+    .map((file) => {
+      const slash = file.path.lastIndexOf('/');
+      return {
+        kind: 'file' as const,
+        name: file.path.slice(slash + 1),
+        path: file.path,
+        file,
+        ...(slash > 0 && { folder: file.path.slice(0, slash) }),
+      };
+    })
+    .sort((a, b) => a.path.localeCompare(b.path));
 }

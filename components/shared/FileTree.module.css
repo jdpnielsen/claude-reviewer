@@ -40,3 +40,31 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A file row's name followed by its folder (see FileTreeFile.folder), as
+   VS Code lists them. The file name doesn't shrink, so the folder is
+   truncated with an ellipsis first, down to 1.75rem: room for a character
+   and the ellipsis, so the cut stays visible. Then the file name is. */
+.name:has(.folderPath) {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  min-width: 0;
+}
+
+.folderPath,
+.fileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fileName {
+  flex-shrink: 0;
+  max-width: calc(100% - 1.75rem - 0.5em);
+}
+
+.folderPath {
+  min-width: 1.75rem;
+  font-size: 0.7rem;
+  color: var(--gh-fg-muted);
+}
