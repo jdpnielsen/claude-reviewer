@@ -145,6 +145,8 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     reviewedMessages: commentsQuery.data?.reviewedMessages ?? prQuery.data.reviewedMessages,
     reviewedCommits: commentsQuery.data?.reviewedCommits ?? prQuery.data.reviewedCommits,
     previewCommits: commentsQuery.data?.previewCommits ?? prQuery.data.previewCommits,
+    // Polled too, so a status change of a PR in the stack shows up here.
+    stack: commentsQuery.data ? commentsQuery.data.stack : prQuery.data.stack,
     // The description is polled too, so a CLI `update --description` (or an
     // edit from another tab) shows up without a reload.
     pr: {
@@ -435,10 +437,11 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const submitReview = (
     action: typeof ReviewAction.Approve | typeof ReviewAction.RequestChanges,
   ) => {
-    submitReviewMutation.mutate(
-      { action, summary: reviewSummary },
-      { onSuccess: () => setReviewSummary('') },
-    );
+    // Cleared before the request completes, like the status and summary
+    // comment the mutation shows; put back if the review fails.
+    const summary = reviewSummary;
+    setReviewSummary('');
+    submitReviewMutation.mutate({ action, summary }, { onError: () => setReviewSummary(summary) });
   };
 
   const requestAIReview = () => {
