@@ -1,7 +1,15 @@
 'use client';
 
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+  useIsMutating,
+} from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+
+import { useFetchProgress } from '@/lib/fetch-progress';
 
 export function QueryProvider({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -35,5 +43,19 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       }),
   );
 
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <MutationProgress />
+      {children}
+    </QueryClientProvider>
+  );
+}
+
+// Shows the progress bar while any mutation is pending, such as approving a
+// PR or syncing it. It isn't shown here for queries, since some refetch
+// every few seconds; a page shows it for the queries it depends on, as the PR
+// page does for usePRQuery.
+function MutationProgress() {
+  useFetchProgress(useIsMutating() > 0);
+  return null;
 }
