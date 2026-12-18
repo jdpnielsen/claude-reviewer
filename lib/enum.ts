@@ -77,3 +77,13 @@ export const ReviewAction = {
   Comment: 'comment',
 } as const;
 export type ReviewAction = (typeof ReviewAction)[keyof typeof ReviewAction];
+
+// How the PR sidebar lists the changed files: by folder; by folder with each
+// chain of folders that contain one folder as one row, as VS Code's compact
+// folders do; or by path, without folders.
+export const FileListMode = {
+  Tree: 'tree',
+  Compact: 'compact',
+  List: 'list',
+} as const;
+export type FileListMode = (typeof FileListMode)[keyof typeof FileListMode];

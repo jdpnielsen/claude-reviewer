@@ -42,7 +42,9 @@ export default function FileTree<F>({
           >
             <ChevronDown size={12} className={classes.chevron} />
             {open ? <FolderOpen size={14} /> : <Folder size={14} />}
-            <span>{entry.name}</span>
+            <span className={classes.name} title={entry.name}>
+              {entry.name}
+            </span>
           </UnstyledButton>,
           ...(open && entry.children ? rows(entry.children, depth + 1) : []),
         ];
@@ -56,7 +58,14 @@ export default function FileTree<F>({
           style={{ paddingLeft }}
         >
           <File size={14} />
-          <span className={classes.name}>{entry.name}</span>
+          {entry.folder ? (
+            <span className={classes.name} title={entry.path}>
+              <span className={classes.fileName}>{entry.name}</span>
+              <span className={classes.folderPath}>{entry.folder}</span>
+            </span>
+          ) : (
+            <span className={classes.name}>{entry.name}</span>
+          )}
           {renderFileMeta?.(entry.file)}
         </UnstyledButton>,
       ];
