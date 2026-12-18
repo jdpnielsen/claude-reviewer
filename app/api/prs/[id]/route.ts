@@ -6,6 +6,8 @@ import {
   deletePR,
   getPRByUuid,
   getLatestDiff,
+  getLinkedRefs,
+  resolveRelocatedCommits,
   updatePRStatus,
   updatePRDescription,
   getReviewedChanges,
@@ -23,9 +25,11 @@ import {
   listCommits,
   getCommitDiff,
   getCommitMessageHash,
+  getGitHubRepo,
   isRepoAvailable,
   type AutosquashPreview,
 } from '@/lib/git';
+import { idCandidates, shaCandidates } from '@/lib/github-refs';
 import {
   cascadeGroups,
   commitFilePaths,
@@ -258,6 +262,26 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const stack = getStack(pr, repoAvailable);
     const adjacentPRs = stack && getAdjacentPRs(stack, pr.uuid, repoAvailable);
 
+    // The PRs, comments and replies whose ids appear in the description,
+    // comments and replies, and the rewritten commits whose SHAs appear there,
+    // for the page to link them.
+    const prose = [
+      pr.description,
+      ...comments.flatMap(({ comment, replies }) => [
+        comment.content,
+        ...replies.map((r) => r.content),
+      ]),
+    ];
+    const currentShas = new Set(commits.map((c) => c.sha));
+    const linkedRefs = {
+      ...getLinkedRefs(idCandidates(prose)),
+      relocatedCommits: resolveRelocatedCommits(
+        id,
+        shaCandidates(prose).filter((sha) => !commits.some((c) => c.sha.startsWith(sha))),
+        currentShas,
+      ),
+    };
+
     return NextResponse.json({
       pr: toPublicPR(pr),
       diff,
@@ -273,6 +297,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       previewCommits,
       stack,
       adjacentPRs,
+      linkedRefs,
+      githubRepo: repoAvailable ? getGitHubRepo(pr.repo_path) : null,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';

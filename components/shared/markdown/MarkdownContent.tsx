@@ -1,13 +1,33 @@
-import type { ComponentProps, Ref } from 'react';
-import ReactMarkdown from 'react-markdown';
+import Link from 'next/link';
+import { useContext, useMemo, type ComponentProps, type Ref } from 'react';
+import ReactMarkdown, { type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import CodeBlock from './CodeBlock';
+import { RefLinksContext } from './RefLinksContext';
 import remarkGitHubRefs from '@/lib/github-refs';
+import { isPlainLeftClick } from '@/lib/plain-click';
 
 // An absolute link leaves the app, so it opens in a new tab rather than
-// replacing the review the reader is in the middle of.
-function MarkdownLink({ href, children, ...props }: ComponentProps<'a'>) {
+// replacing the review the reader is in the middle of. A link within the app
+// navigates client-side; one to a comment thread on this page (see
+// remarkGitHubRefs) also scrolls to the thread on a plain click.
+function MarkdownLink({ href, children, node: _node, ...props }: ComponentProps<'a'> & ExtraProps) {
+  const refLinks = useContext(RefLinksContext);
+  const commentUuid = (props as { 'data-comment-uuid'?: string })['data-comment-uuid'];
+  if (href?.startsWith('/')) {
+    return (
+      <Link
+        href={href}
+        {...props}
+        onClick={(e) => {
+          if (commentUuid && isPlainLeftClick(e)) refLinks?.onJumpToComment(commentUuid);
+        }}
+      >
+        {children}
+      </Link>
+    );
+  }
   const external = href !== undefined && /^https?:\/\//.test(href);
   return (
     <a
@@ -35,19 +55,23 @@ export default function MarkdownContent({
   children: string;
   className?: string;
   // Shorten GitHub commit/compare/PR URLs and bare SHAs the way github.com
-  // does (see lib/github-refs) - for review prose, not a previewed file,
-  // whose SHAs and URLs should show as written.
+  // does, and link the references RefLinksContext resolves (see
+  // lib/github-refs) - for review prose, not a previewed file, whose SHAs
+  // and URLs should show as written.
   githubRefs?: boolean;
   // Exposed so a caller can measure the rendered body - CollapsibleDescription
   // compares its scroll height against its clamped height.
   ref?: Ref<HTMLDivElement>;
 }) {
+  const refLinks = useContext(RefLinksContext);
+  const resolveRef = refLinks?.resolveRef;
+  const remarkPlugins = useMemo<ComponentProps<typeof ReactMarkdown>['remarkPlugins']>(
+    () => (githubRefs ? [remarkGfm, [remarkGitHubRefs, { resolveRef }]] : [remarkGfm]),
+    [githubRefs, resolveRef],
+  );
   return (
     <div ref={ref} className={className ? `markdown-body ${className}` : 'markdown-body'}>
-      <ReactMarkdown
-        remarkPlugins={githubRefs ? [remarkGfm, remarkGitHubRefs] : [remarkGfm]}
-        components={COMPONENTS}
-      >
+      <ReactMarkdown remarkPlugins={remarkPlugins} components={COMPONENTS}>
         {children}
       </ReactMarkdown>
     </div>

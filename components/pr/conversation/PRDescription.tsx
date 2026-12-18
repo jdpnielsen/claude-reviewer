@@ -69,7 +69,7 @@ export default function PRDescription({
         ) : description && clamp ? (
           <CollapsibleDescription description={description} />
         ) : description ? (
-          <MarkdownContent>{description}</MarkdownContent>
+          <MarkdownContent githubRefs>{description}</MarkdownContent>
         ) : (
           <Text size="sm" c="dimmed" fs="italic">
             No description provided.

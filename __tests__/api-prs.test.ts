@@ -1150,6 +1150,64 @@ describe('reviewed commit message marks', () => {
   });
 });
 
+describe('GET /api/prs/[id] - linked references', () => {
+  let repoDir: string;
+  let baseCommit: string;
+  let headCommit: string;
+
+  beforeAll(() => {
+    repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-reviewer-api-refs-repo-'));
+    runGit(repoDir, ['init']);
+    runGit(repoDir, ['config', 'user.email', 'test@example.com']);
+    runGit(repoDir, ['config', 'user.name', 'Test User']);
+    runGit(repoDir, ['remote', 'add', 'origin', 'git@github.com:o/r.git']);
+    fs.writeFileSync(path.join(repoDir, 'base.txt'), 'base\n');
+    runGit(repoDir, ['add', 'base.txt']);
+    runGit(repoDir, ['commit', '-m', 'base commit']);
+    baseCommit = runGit(repoDir, ['rev-parse', 'HEAD']);
+    fs.writeFileSync(path.join(repoDir, 'feature.txt'), 'first\n');
+    runGit(repoDir, ['add', 'feature.txt']);
+    runGit(repoDir, ['commit', '-m', 'feature']);
+    headCommit = runGit(repoDir, ['rev-parse', 'HEAD']);
+  });
+
+  afterAll(() => {
+    fs.rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  test('includes the PRs, comments and replies that comments mention, and the GitHub repo', async () => {
+    const make = (title: string, description = '') =>
+      createPR(repoDir, title, 'main', 'feature', baseCommit, headCommit, 'diff', description);
+    const other = make('other');
+    const otherComment = addComment(other, 'feature.txt', 1, 'on the other PR');
+    const uuid = make('this', `Stacked on ${other}.`);
+    const comment = addComment(uuid, 'feature.txt', 1, `See ${otherComment}`);
+    const reply = addReply(comment, 'noted');
+    const rewritten = 'deadbeefcafe0000000000000000000000000000';
+    upsertCommitRelocation(uuid, rewritten, headCommit);
+    addReply(comment, `As in ${reply}, and not abcdefgh. Fixed in deadbeefc.`);
+
+    const res = await prGetRoute(
+      new Request(`http://test/api/prs/${uuid}`) as never,
+      routeParams(uuid),
+    );
+    const data = await res.json();
+
+    expect(data.githubRepo).toBe('o/r');
+    expect(data.linkedRefs.prs).toEqual([
+      { uuid: other, title: 'other', status: PullRequestStatus.Pending },
+    ]);
+    expect(data.linkedRefs.comments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ uuid: otherComment, pr_uuid: other, thread_uuid: otherComment }),
+        expect.objectContaining({ uuid: reply, pr_uuid: uuid, thread_uuid: comment }),
+      ]),
+    );
+    expect(data.linkedRefs.comments).toHaveLength(2);
+    expect(data.linkedRefs.relocatedCommits).toEqual({ deadbeefc: headCommit });
+  });
+});
+
 describe('GET /api/prs counts', () => {
   let repoDir: string;
   let baseCommit: string;

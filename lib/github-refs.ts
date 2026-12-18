@@ -13,17 +13,22 @@
 // Only a bare URL (GFM autolink, where the link text is the URL itself) is
 // shortened: a markdown link's own text, like [1f9cde2](...), is what its
 // author chose. Shortened text gets the full URL/SHA as its title.
+//
+// Given a `resolveRef` function, it also links references in prose, such as a
+// short SHA of one of the PR's commits, a claude-reviewer PR or comment id, or
+// #7 (see makeRefResolver in app/prs/[id]/ref-resolver.ts).
 
 // The subset of mdast this touches - enough to walk and rewrite the tree
 // without depending on @types/mdast, which react-markdown only pulls in
 // transitively.
-interface MdNode {
+type MdNode = {
   type: string;
   value?: string;
   url?: string;
+  title?: string;
   children?: MdNode[];
-  data?: { hProperties?: Record<string, string> };
-}
+  data?: { hName?: string; hProperties?: Record<string, string> };
+};
 
 const SHA = /^[0-9a-f]{40}$/;
 const shortSha = (ref: string) => (/^[0-9a-f]{7,40}$/.test(ref) ? ref.slice(0, 7) : ref);
@@ -79,21 +84,62 @@ function refNode(ref: GitHubRef, title: string): MdNode {
   };
 }
 
-// A text node with any bare full SHAs in it split out into short code spans.
-function splitShas(node: MdNode): MdNode[] {
-  const value = node.value ?? '';
-  const parts = value.split(/\b([0-9a-f]{40})\b/);
-  if (parts.length === 1) return [node];
-  return parts
-    .map((part, i) =>
-      i % 2 === 1
-        ? refNode({ text: shortSha(part), code: true }, part)
-        : { type: 'text', value: part },
-    )
-    .filter((n) => n.type !== 'text' || n.value);
+// A reference in prose: a GitHub issue or PR number, with or without its
+// repo (#7, o/r#7), or a run of 7-40 lowercase letters and digits, which can
+// be a commit SHA or a claude-reviewer PR, comment or reply id. The
+// lookarounds keep it to whole words: not part of a path, an identifier or an
+// HTML entity.
+const REF = /(?<![\w/#&.@-])((?:[\w.-]+\/[\w.-]+)?#\d+|[0-9a-z]{7,40})(?![\w/@-])/;
+
+// A link for a reference `resolveRef` resolves.
+function linkNode(ref: ResolvedRef): MdNode {
+  return {
+    type: 'link',
+    url: ref.href,
+    title: ref.title,
+    children: [
+      { type: ref.code ? 'inlineCode' : 'text', value: ref.text },
+      // "→ d4a9bc1" after a rewritten commit's SHA, in a span with the
+      // ref-rewritten-as class (see globals.css).
+      ...(ref.rewrittenAs
+        ? [
+            {
+              type: 'emphasis',
+              data: { hName: 'span', hProperties: { className: 'ref-rewritten-as' } },
+              children: [
+                { type: 'text', value: '→ ' },
+                { type: 'inlineCode', value: ref.rewrittenAs },
+              ],
+            },
+          ]
+        : []),
+    ],
+    data: ref.commentUuid ? { hProperties: { 'data-comment-uuid': ref.commentUuid } } : undefined,
+  };
 }
 
-function transform(node: MdNode): void {
+// A text node with its references split out: a resolved one as a link, an
+// unresolved full SHA as a short code span, anything else left as text.
+function splitRefs(node: MdNode, resolveRef: RefResolver | undefined): MdNode[] {
+  const parts = (node.value ?? '').split(new RegExp(REF.source, 'g'));
+  if (parts.length === 1) return [node];
+  const nodes: MdNode[] = [];
+  const pushText = (value: string) => {
+    const last = nodes.at(-1);
+    if (last?.type === 'text') last.value += value;
+    else if (value) nodes.push({ type: 'text', value });
+  };
+  parts.forEach((part, i) => {
+    if (i % 2 === 0) return pushText(part);
+    const resolved = resolveRef?.(part);
+    if (resolved) nodes.push(linkNode(resolved));
+    else if (SHA.test(part)) nodes.push(refNode({ text: shortSha(part), code: true }, part));
+    else pushText(part);
+  });
+  return nodes;
+}
+
+function transform(node: MdNode, resolveRef: RefResolver | undefined): void {
   if (!node.children) return;
   node.children = node.children.flatMap((child) => {
     if (child.type === 'link') {
@@ -102,16 +148,69 @@ function transform(node: MdNode): void {
         child.children?.length === 1 && only.type === 'text' && only.value === child.url;
       const ref = isBare && child.url ? shortenGitHubUrl(child.url) : null;
       if (ref && child.url) child.children = [refNode(ref, child.url)];
-      return [child]; // never split SHAs inside a link's own text
+      return [child]; // never split references inside a link's own text
     }
-    if (child.type === 'text') return splitShas(child);
-    transform(child);
+    if (child.type === 'text') return splitRefs(child, resolveRef);
+    if (child.type === 'inlineCode') {
+      // `8bcc899a1`: a code span that is a whole reference, set as code the
+      // way its author wrote it.
+      const resolved = resolveRef?.(child.value ?? '');
+      return resolved ? [linkNode({ ...resolved, code: true })] : [child];
+    }
+    transform(child, resolveRef);
     return [child];
   });
 }
 
-// remark plugin: <ReactMarkdown remarkPlugins={[remarkGfm, remarkGitHubRefs]}>.
-// Must run after remark-gfm, whose autolinks are what it shortens.
-export default function remarkGitHubRefs() {
-  return (tree: MdNode) => transform(tree);
+export type ResolvedRef = {
+  href: string;
+  text: string;
+  // Rendered as code, the way GitHub sets a commit reference in monospace.
+  code: boolean;
+  title?: string;
+  // The comment thread the link opens, when it is on the page that renders
+  // it: a plain click scrolls to it (see MarkdownLink).
+  commentUuid?: string;
+  // The short SHA of the commit that the referenced commit was rewritten as,
+  // shown after `text`.
+  rewrittenAs?: string;
+};
+
+// The link for a reference found in prose, or null to leave it as written.
+export type RefResolver = (ref: string) => ResolvedRef | null;
+
+// remark plugin: <ReactMarkdown remarkPlugins={[remarkGfm, [remarkGitHubRefs, { resolveRef }]]}>.
+// Must run after remark-gfm, whose autolinks are what it shortens. Without
+// `resolveRef` it links nothing itself, and only shortens full SHAs.
+export default function remarkGitHubRefs(options: { resolveRef?: RefResolver } = {}) {
+  return (tree: MdNode) => transform(tree, options.resolveRef);
 }
+
+// The GitHub repo ("owner/name") a git remote URL points at, or null for any
+// other host: git@github.com:o/r.git, ssh://git@github.com/o/r.git,
+// https://github.com/o/r(.git).
+export function parseGitHubRemote(url: string): string | null {
+  const match =
+    /^(?:git@github\.com:|(?:ssh|https?|git):\/\/(?:[^@/]+@)?github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(
+      url.trim(),
+    );
+  return match ? match[1] : null;
+}
+
+// The distinct words in `texts` that match `pattern` in full.
+function wordsMatching(texts: string[], pattern: string): string[] {
+  const words = new Set<string>();
+  const re = new RegExp(`(?<![\\w/#&.@-])(${pattern})(?![\\w/@-])`, 'g');
+  for (const text of texts) {
+    for (const match of text.matchAll(re)) words.add(match[1]);
+  }
+  return [...words];
+}
+
+// The words in `texts` that could be a claude-reviewer PR, comment or reply
+// id (see generateUuid in lib/database.ts), for looking up which ones are.
+export const idCandidates = (texts: string[]) => wordsMatching(texts, '[0-9a-z]{8}');
+
+// The words in `texts` that could be a commit SHA, for looking up which ones
+// are.
+export const shaCandidates = (texts: string[]) => wordsMatching(texts, '[0-9a-f]{7,40}');

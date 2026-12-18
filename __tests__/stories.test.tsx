@@ -57,6 +57,7 @@ const NOT_COMPONENTS = new Set([
   'components/app-shell/QueryProvider.tsx',
   'components/app-shell/MantineProviders.tsx',
   'components/shared/ui/actionProps.ts',
+  'components/shared/markdown/RefLinksContext.ts',
 ]);
 
 function listComponentFiles(dir: string): string[] {

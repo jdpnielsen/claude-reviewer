@@ -1,3 +1,4 @@
+import type { LinkedComment, LinkedPR } from '@/lib/database';
 import {
   AuthorKind,
   ChangeType,
@@ -163,6 +164,17 @@ export interface PRData {
   // The PRs before and after this one in `stack`, with the commit to open
   // each at (see getAdjacentPRs). Null when the PR isn't stacked.
   adjacentPRs: { previous: AdjacentPR | null; next: AdjacentPR | null } | null;
+  // The PRs, comments and replies whose ids appear in the description,
+  // comments and replies, and the commit that each rewritten commit whose SHA
+  // appears there became, for linking those references.
+  linkedRefs: {
+    prs: LinkedPR[];
+    comments: LinkedComment[];
+    relocatedCommits: Record<string, string>;
+  };
+  // The GitHub repo ("owner/name") of the repo's origin remote, for linking
+  // #7 and full SHAs. Null when origin is not on GitHub or the repo is gone.
+  githubRepo: string | null;
 }
 
 export type AutosquashView = ({ error: null } & AutosquashResult) | { error: string };

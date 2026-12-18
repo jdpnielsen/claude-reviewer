@@ -3,10 +3,11 @@
 import { Button } from '@mantine/core';
 import { File } from 'lucide-react';
 import Link from 'next/link';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import type { Comment } from '@/app/prs/[id]/types';
 import { commentHref } from '@/app/prs/[id]/utils';
+import { isPlainLeftClick } from '@/lib/plain-click';
 
 interface CommentLinkProps {
   prId: string;
@@ -16,9 +17,6 @@ interface CommentLinkProps {
   onJumpToComment: (comment: Comment) => void;
   children: ReactNode;
 }
-
-const isPlainLeftClick = (e: MouseEvent) =>
-  e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 export default function CommentLink({
   prId,

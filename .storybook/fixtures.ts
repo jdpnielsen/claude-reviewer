@@ -324,4 +324,6 @@ export const prData: PRData = {
     previous: { uuid: 'root-pr', title: 'Add LineItem model', commit: null },
     next: { uuid: 'child-pr', title: 'Show totals in the cart', commit: null },
   },
+  linkedRefs: { prs: [], comments: [], relocatedCommits: {} },
+  githubRepo: null,
 };

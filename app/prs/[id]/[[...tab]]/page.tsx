@@ -5,7 +5,7 @@ import { AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryState } from 'nuqs';
-import { useState, useEffect, useRef, use } from 'react';
+import { useState, useEffect, useMemo, useRef, use } from 'react';
 
 import { useCommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
 import { useCommentThreadActions } from '@/app/prs/[id]/hooks/useCommentThreadActions';
@@ -30,6 +30,7 @@ import {
   useSyncPRMutation,
   useUpdatePRDescriptionMutation,
 } from '@/app/prs/[id]/queries';
+import { makeRefResolver } from '@/app/prs/[id]/ref-resolver';
 import type { Comment, CommentWithReplies, PRData } from '@/app/prs/[id]/types';
 import {
   applyPendingMarks,
@@ -54,6 +55,7 @@ import RepoGoneNotice from '@/components/pr/header/RepoGoneNotice';
 import StackNavigator from '@/components/pr/header/StackNavigator';
 import PRPageSkeleton from '@/components/pr/PRPageSkeleton';
 import ReviewPanel from '@/components/pr/ReviewPanel';
+import { RefLinksContext } from '@/components/shared/markdown/RefLinksContext';
 import { ApiError, buildQuery } from '@/lib/api-client';
 import { isFixupishSubject } from '@/lib/autosquash';
 import { useRegisterCommands } from '@/lib/commands';
@@ -151,6 +153,21 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
       description: commentsQuery.data?.pr.description ?? prQuery.data.pr.description,
     },
   };
+
+  // Links the references in the description, comments and replies (see
+  // makeRefResolver), from the polled query, which has the latest of them.
+  const refData = commentsQuery.data ?? prQuery.data;
+  const resolveRef = useMemo(
+    () =>
+      refData &&
+      makeRefResolver({
+        prId: id,
+        commits: refData.commits,
+        linkedRefs: refData.linkedRefs,
+        githubRepo: refData.githubRepo,
+      }),
+    [id, refData],
+  );
 
   // What the commit selector steps through: the PR's own commits, or the
   // squashed ones while the autosquash preview is on. `data.commits` itself
@@ -825,97 +842,111 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
 
         {/* Main Diff View */}
         <div className="pr-main">
-          <TargetedCommentContext value={targetedCommentUuid}>
-            <CommentThreadContext value={threadActions}>
-              {activeTab === 'files' ? (
-                <>
-                  {autosquash && <AutosquashNotice view={autosquash} />}
-                  {displayedCommitSha && displayedCommit && (
-                    <CommitMessagePanel
-                      commit={displayedCommit}
-                      absorbed={displayedSquashed?.absorbed}
-                      messageNeedsEdit={displayedSquashed?.messageNeedsEdit}
-                      comments={getCommitMessageComments(displayedCommitSha)}
-                      isMessageReviewed={isDisplayedMessageReviewed()}
-                      messageReviewedVia={
-                        findReviewedMessageMark(data.reviewedMessages, displayedCommitSha)?.via
-                      }
-                      toggleMessageReviewed={toggleDisplayedMessageReviewed}
-                      draft={draft}
-                      addComment={addCommitMessageComment}
-                    />
-                  )}
-                  {files.map((file) => (
-                    <FileDiffCard
-                      key={file.path}
-                      file={file}
-                      diff={diff}
-                      fileComments={getFileComments(file.path)}
-                      commitSpecificComments={getCommitSpecificFileComments(file.path)}
-                      commits={labelCommits}
-                      displayedCommitSha={displayedCommitSha}
-                      contextLines={contextLines}
-                      repoPath={data.repoAvailable ? pr.repo_path : null}
-                      isReviewed={isFileReviewed(file.path)}
-                      reviewedVia={
-                        findReviewedMark(data.reviewedFiles, file.path, displayedCommitSha)?.via
-                      }
-                      toggleReviewed={() => toggleFileReviewed(file.path)}
-                      prId={id}
-                      onJumpToComment={jumpToComment}
-                      isCurrent={keyboard.currentFile === file.path}
-                      isExpanded={effectiveExpandedFiles.has(file.path)}
-                      toggleFile={expansion.toggle}
-                      isPreview={previewMode.has(file.path)}
-                      togglePreview={togglePreview}
-                      draft={draft}
-                      addComment={addComment}
-                      reviewedChanges={data.reviewedChanges[file.path] ?? []}
-                      pendingReviewedChanges={Object.fromEntries(
-                        pendingReviewedChanges
-                          .filter(
-                            (p) => p.filePath === file.path && p.commitSha === displayedCommitSha,
-                          )
-                          .map((p) => [p.index, p.reviewed]),
-                      )}
-                      onToggleChangeReviewed={(change, index, reviewed) =>
-                        setChangeReviewedMutation.mutate({
-                          filePath: file.path,
-                          commitSha: displayedCommitSha,
-                          change: change.text,
-                          index,
-                          reviewed,
-                        })
-                      }
-                    />
-                  ))}
-                </>
-              ) : activeTab === 'stack' ? (
-                // A /stack link can outlive the stack (its parent merged or
-                // closed), so say so rather than showing an empty tab.
-                data.stack ? (
-                  <StackNavigator stack={data.stack} currentUuid={pr.uuid} />
-                ) : (
-                  <p className="stack-panel-hint">This PR isn&apos;t part of a stack.</p>
-                )
-              ) : (
-                // PR-wide, deliberately not filtered by selectedCommit - the
-                // Conversation tab always shows every thread regardless of
-                // which commit is selected in the sidebar (see getFileComments
-                // above, which the Files tab uses instead).
-                <ConversationTab
-                  description={pr.description}
-                  onSaveDescription={(description) =>
-                    updateDescriptionMutation.mutateAsync(description)
+          <RefLinksContext
+            value={
+              resolveRef
+                ? {
+                    resolveRef,
+                    onJumpToComment: (uuid) => {
+                      const item = data.comments.find((c) => c.comment.uuid === uuid);
+                      if (item) jumpToComment(item.comment);
+                    },
                   }
-                  comments={comments}
-                  commits={labelCommits}
-                  prId={id}
-                  onJumpToComment={jumpToComment}
-                />
-              )}
-            </CommentThreadContext>
-          </TargetedCommentContext>
+                : null
+            }
+          >
+            <TargetedCommentContext value={targetedCommentUuid}>
+              <CommentThreadContext value={threadActions}>
+                {activeTab === 'files' ? (
+                  <>
+                    {autosquash && <AutosquashNotice view={autosquash} />}
+                    {displayedCommitSha && displayedCommit && (
+                      <CommitMessagePanel
+                        commit={displayedCommit}
+                        absorbed={displayedSquashed?.absorbed}
+                        messageNeedsEdit={displayedSquashed?.messageNeedsEdit}
+                        comments={getCommitMessageComments(displayedCommitSha)}
+                        isMessageReviewed={isDisplayedMessageReviewed()}
+                        messageReviewedVia={
+                          findReviewedMessageMark(data.reviewedMessages, displayedCommitSha)?.via
+                        }
+                        toggleMessageReviewed={toggleDisplayedMessageReviewed}
+                        draft={draft}
+                        addComment={addCommitMessageComment}
+                      />
+                    )}
+                    {files.map((file) => (
+                      <FileDiffCard
+                        key={file.path}
+                        file={file}
+                        diff={diff}
+                        fileComments={getFileComments(file.path)}
+                        commitSpecificComments={getCommitSpecificFileComments(file.path)}
+                        commits={labelCommits}
+                        displayedCommitSha={displayedCommitSha}
+                        contextLines={contextLines}
+                        repoPath={data.repoAvailable ? pr.repo_path : null}
+                        isReviewed={isFileReviewed(file.path)}
+                        reviewedVia={
+                          findReviewedMark(data.reviewedFiles, file.path, displayedCommitSha)?.via
+                        }
+                        toggleReviewed={() => toggleFileReviewed(file.path)}
+                        prId={id}
+                        onJumpToComment={jumpToComment}
+                        isCurrent={keyboard.currentFile === file.path}
+                        isExpanded={effectiveExpandedFiles.has(file.path)}
+                        toggleFile={expansion.toggle}
+                        isPreview={previewMode.has(file.path)}
+                        togglePreview={togglePreview}
+                        draft={draft}
+                        addComment={addComment}
+                        reviewedChanges={data.reviewedChanges[file.path] ?? []}
+                        pendingReviewedChanges={Object.fromEntries(
+                          pendingReviewedChanges
+                            .filter(
+                              (p) => p.filePath === file.path && p.commitSha === displayedCommitSha,
+                            )
+                            .map((p) => [p.index, p.reviewed]),
+                        )}
+                        onToggleChangeReviewed={(change, index, reviewed) =>
+                          setChangeReviewedMutation.mutate({
+                            filePath: file.path,
+                            commitSha: displayedCommitSha,
+                            change: change.text,
+                            index,
+                            reviewed,
+                          })
+                        }
+                      />
+                    ))}
+                  </>
+                ) : activeTab === 'stack' ? (
+                  // A /stack link can outlive the stack (its parent merged or
+                  // closed), so say so rather than showing an empty tab.
+                  data.stack ? (
+                    <StackNavigator stack={data.stack} currentUuid={pr.uuid} />
+                  ) : (
+                    <p className="stack-panel-hint">This PR isn&apos;t part of a stack.</p>
+                  )
+                ) : (
+                  // PR-wide, deliberately not filtered by selectedCommit - the
+                  // Conversation tab always shows every thread regardless of
+                  // which commit is selected in the sidebar (see getFileComments
+                  // above, which the Files tab uses instead).
+                  <ConversationTab
+                    description={pr.description}
+                    onSaveDescription={(description) =>
+                      updateDescriptionMutation.mutateAsync(description)
+                    }
+                    comments={comments}
+                    commits={labelCommits}
+                    prId={id}
+                    onJumpToComment={jumpToComment}
+                  />
+                )}
+              </CommentThreadContext>
+            </TargetedCommentContext>
+          </RefLinksContext>
         </div>
       </div>
     </main>
