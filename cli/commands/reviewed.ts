@@ -9,6 +9,7 @@ import {
   markCommitReviewed,
   markFileReviewed,
 } from '../../lib/reviewed-marks';
+import { shortSha } from '../../lib/short-sha';
 import {
   listPRCommits,
   listStaleMarks,
@@ -35,7 +36,7 @@ function resolveCommit(commits: PRCommit[], sha: string): PRCommit {
 
 function scopeLabel(commitSha: string | null, subject: string | null): string {
   if (commitSha === null) return "the PR's diff";
-  const short = commitSha.slice(0, 7);
+  const short = shortSha(commitSha);
   return subject ? `${short} (${escape(subject)})` : short;
 }
 

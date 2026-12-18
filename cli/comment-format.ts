@@ -11,6 +11,7 @@ import {
 } from '../lib/enum';
 import { listCommits } from '../lib/git';
 import { isMirroredAuthor } from '../lib/mirrored-author';
+import { shortSha } from '../lib/short-sha';
 import { parseComment } from '../lib/suggestions';
 import { escape, print, printRaw } from './output';
 
@@ -69,9 +70,7 @@ export function printComment(
 ): void {
   const sideNote = c.line_type === LineType.Old ? ' [dim]\\[old-side][/dim]' : '';
   const previewNote = inPreview ? ', autosquash preview' : '';
-  const commitNote = c.commit_sha
-    ? ` [dim]\\[${c.commit_sha.slice(0, 7)}${previewNote}][/dim]`
-    : '';
+  const commitNote = c.commit_sha ? ` [dim]\\[${shortSha(c.commit_sha)}${previewNote}][/dim]` : '';
   const resolvedNote = c.resolved ? ' [dim]\\[resolved][/dim]' : '';
   const orphanedNote =
     c.status === CommentRelocationStatus.Orphaned ? ' [yellow]\\[orphaned][/yellow]' : '';

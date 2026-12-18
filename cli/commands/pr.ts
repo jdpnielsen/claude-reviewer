@@ -35,6 +35,7 @@ import {
 } from '../../lib/git';
 import { sameChanges } from '../../lib/patch-hash';
 import { statusAfterUpdate } from '../../lib/pr-sync';
+import { shortSha } from '../../lib/short-sha';
 import { getStack, type StackEntry } from '../../lib/stack';
 import { findChildren, findParent, groupStacks } from '../../lib/stack-grouping';
 import { printComment } from '../comment-format';
@@ -437,8 +438,8 @@ function deletePRBranch(pr: PullRequest, repoPath: string, force: boolean): bool
 
   if (!force && pr.head_commit && tip !== pr.head_commit) {
     print(
-      `[yellow]Kept branch ${branch}: its tip ${tip.slice(0, 7)} isn't the PR's head ` +
-        `${pr.head_commit.slice(0, 7)}, so it has commits the review never included. ` +
+      `[yellow]Kept branch ${branch}: its tip ${shortSha(tip)} isn't the PR's head ` +
+        `${shortSha(pr.head_commit)}, so it has commits the review never included. ` +
         'Pass --force to delete it anyway.[/yellow]',
     );
     return false;
@@ -461,7 +462,7 @@ function deletePRBranch(pr: PullRequest, repoPath: string, force: boolean): bool
     print(`[red]Couldn't delete branch ${branch}: ${escape(result.message)}[/red]`);
     return false;
   }
-  print(`[dim]Deleted branch ${branch} (was ${tip.slice(0, 7)})[/dim]`);
+  print(`[dim]Deleted branch ${branch} (was ${shortSha(tip)})[/dim]`);
   return true;
 }
 

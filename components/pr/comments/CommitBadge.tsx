@@ -3,6 +3,7 @@ import { GitCommit, Layers } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { CommitInfo } from '@/app/prs/[id]/types';
+import { shortSha } from '@/lib/short-sha';
 
 interface CommitBadgeProps {
   // The commit a comment was made against; null for the cumulative diff.
@@ -43,7 +44,7 @@ export default function CommitBadge({
       {commitSha ? (
         <>
           <GitCommit size={12} />
-          <Code fz="xs">{commitAt?.shortSha ?? commitSha.slice(0, 7)}</Code>
+          <Code fz="xs">{commitAt?.shortSha ?? shortSha(commitSha)}</Code>
           <Text span inherit ff="monospace" truncate maw="88ch">
             {commitAt?.message ?? 'unknown commit'}
           </Text>

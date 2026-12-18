@@ -18,6 +18,8 @@
 // short SHA of one of the PR's commits, a claude-reviewer PR or comment id, or
 // #7 (see makeRefResolver in app/prs/[id]/ref-resolver.ts).
 
+import { shortSha } from './short-sha';
+
 // The subset of mdast this touches - enough to walk and rewrite the tree
 // without depending on @types/mdast, which react-markdown only pulls in
 // transitively.
@@ -31,7 +33,7 @@ type MdNode = {
 };
 
 const SHA = /^[0-9a-f]{40}$/;
-const shortSha = (ref: string) => (/^[0-9a-f]{7,40}$/.test(ref) ? ref.slice(0, 7) : ref);
+const shortRef = (ref: string) => (/^[0-9a-f]{7,40}$/.test(ref) ? shortSha(ref) : ref);
 
 const FRAGMENT_LABELS: Array<[RegExp, string]> = [
   [/^#(discussion_r|issuecomment-)\d+$/, 'comment'],
@@ -58,15 +60,15 @@ export function shortenGitHubUrl(href: string): GitHubRef | null {
   if (!owner || !repo || !kind) return null;
 
   if (kind === 'commit' && rest.length === 1 && SHA.test(rest[0])) {
-    return { text: shortSha(rest[0]), code: true };
+    return { text: shortRef(rest[0]), code: true };
   }
   if (kind === 'pull' && rest.length === 3 && rest[1] === 'commits' && SHA.test(rest[2])) {
-    return { text: shortSha(rest[2]), code: true };
+    return { text: shortRef(rest[2]), code: true };
   }
   if (kind === 'compare' && rest.length >= 1) {
     const match = /^(.+?)(\.{2,3})(.+)$/.exec(decodeURIComponent(rest.join('/')));
     if (!match) return null;
-    return { text: `${shortSha(match[1])}${match[2]}${shortSha(match[3])}`, code: true };
+    return { text: `${shortRef(match[1])}${match[2]}${shortRef(match[3])}`, code: true };
   }
   if ((kind === 'pull' || kind === 'issues') && rest.length === 1 && /^\d+$/.test(rest[0])) {
     if (!url.hash) return { text: `#${rest[0]}`, code: false };
@@ -133,7 +135,7 @@ function splitRefs(node: MdNode, resolveRef: RefResolver | undefined): MdNode[] 
     if (i % 2 === 0) return pushText(part);
     const resolved = resolveRef?.(part);
     if (resolved) nodes.push(linkNode(resolved));
-    else if (SHA.test(part)) nodes.push(refNode({ text: shortSha(part), code: true }, part));
+    else if (SHA.test(part)) nodes.push(refNode({ text: shortRef(part), code: true }, part));
     else pushText(part);
   });
   return nodes;

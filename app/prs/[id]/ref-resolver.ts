@@ -2,6 +2,7 @@ import type { CommitInfo, PRData } from './types';
 import { commentHref } from './utils';
 import { firstLineOf } from '@/components/pr/comments/firstLineOf';
 import type { RefResolver } from '@/lib/github-refs';
+import { shortSha } from '@/lib/short-sha';
 
 const ISSUE = /^(?:([\w.-]+\/[\w.-]+))?#(\d+)$/;
 const HEX = /^[0-9a-f]{7,40}$/;
@@ -61,7 +62,7 @@ export function makeRefResolver({
     if (relocated) {
       return {
         href: `/prs/${prId}?commit=${relocated.sha}`,
-        text: ref.slice(0, 7),
+        text: shortSha(ref),
         code: true,
         title: `Rewritten as ${relocated.shortSha}: ${relocated.message}`,
         rewrittenAs: relocated.shortSha,
@@ -70,7 +71,7 @@ export function makeRefResolver({
     return githubRepo && ref.length === 40
       ? {
           href: `https://github.com/${githubRepo}/commit/${ref}`,
-          text: ref.slice(0, 7),
+          text: shortSha(ref),
           code: true,
           title: ref,
         }

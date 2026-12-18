@@ -6,6 +6,7 @@ import { simpleGit, SimpleGit } from 'simple-git';
 
 import { planAutosquash, squashMessages, type AutosquashKind } from './autosquash';
 import { parseGitHubRemote } from './github-refs';
+import { shortSha } from './short-sha';
 
 const FIELD_SEP = '\x1f';
 
@@ -84,7 +85,7 @@ export function listCommits(
       // relies on git's own -z flag to emit it in the output instead.
       '-z',
       '--reverse',
-      `--format=%H${FIELD_SEP}%h${FIELD_SEP}%s${FIELD_SEP}%b${FIELD_SEP}%an${FIELD_SEP}%aI`,
+      `--format=%H${FIELD_SEP}%s${FIELD_SEP}%b${FIELD_SEP}%an${FIELD_SEP}%aI`,
       `${baseCommit}..${headCommit}`,
     ],
     { cwd, encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024 },
@@ -94,8 +95,8 @@ export function listCommits(
     .split('\0')
     .filter((record) => record.length > 0)
     .map((record) => {
-      const [sha, shortSha, message, body, author, date] = record.split(FIELD_SEP);
-      return { sha, shortSha, message, body, author, date };
+      const [sha, message, body, author, date] = record.split(FIELD_SEP);
+      return { sha, shortSha: shortSha(sha), message, body, author, date };
     });
 }
 
@@ -894,7 +895,7 @@ export function autosquashCommits(
       const [subject, ...bodyParagraphs] = message.split('\n\n');
       squashed.push({
         sha,
-        shortSha: git(['rev-parse', '--short', sha]),
+        shortSha: shortSha(sha),
         // %s folds a multi-line first paragraph onto one line; match it.
         message: subject.split('\n').join(' '),
         body: bodyParagraphs.join('\n\n'),
