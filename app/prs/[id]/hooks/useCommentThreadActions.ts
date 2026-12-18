@@ -38,38 +38,35 @@ export function useCommentThreadActions(prId: string, commits: CommitInfo[]): Co
   const deleteCommentMutation = useDeleteCommentMutation(prId);
   const deleteReplyMutation = useDeleteReplyMutation(prId);
 
-  // "Insert suggestion" in a reply form, seeded - like a new comment's -
-  // with the lines a suggestion there would replace: the comment's range as
+  // The lines "Insert suggestion" in a reply or edit form fills a fence with -
+  // like a new comment's, the lines a suggestion there would replace: the comment's range as
   // it reads at the commit it was made against (head for the cumulative
   // view), or the whole commit message. Fetched rather than read from the
   // diff on screen, since the Conversation tab has no diff and the Files tab
   // may be showing a different commit than the comment's.
-  const insertReplySuggestion = async (comment: Comment) => {
-    let seedLines: string[];
+  // Null when there are none to fetch.
+  const suggestionLines = async (comment: Comment): Promise<string[] | null> => {
     if (comment.target_type === CommentTargetType.CommitMessage) {
       const commit = commits.find((c) => c.sha === comment.commit_sha);
-      if (!commit) return;
-      seedLines = commitFullMessage(commit).split('\n');
-    } else {
-      try {
-        const context = await apiClient.get<{ lines: string[] }>(
-          buildContextUrl(
-            prId,
-            comment.file_path,
-            comment.line_number,
-            comment.end_line_number,
-            comment.commit_sha,
-          ),
-        );
-        seedLines = context.lines;
-      } catch (e) {
-        // Nothing to seed with - an empty fence would read as "delete these
-        // lines", so insert nothing rather than that.
-        console.error('Failed to fetch suggestion lines:', e);
-        return;
-      }
+      return commit ? commitFullMessage(commit).split('\n') : null;
     }
-    setReplyContent((prev) => insertSuggestion(prev, seedLines));
+    try {
+      const context = await apiClient.get<{ lines: string[] }>(
+        buildContextUrl(
+          prId,
+          comment.file_path,
+          comment.line_number,
+          comment.end_line_number,
+          comment.commit_sha,
+        ),
+      );
+      return context.lines;
+    } catch (e) {
+      // Nothing to fill it with - an empty fence would read as "delete these
+      // lines", so insert nothing rather than that.
+      console.error('Failed to fetch suggestion lines:', e);
+      return null;
+    }
   };
 
   return {
@@ -77,9 +74,9 @@ export function useCommentThreadActions(prId: string, commits: CommitInfo[]): Co
     setEditingComment,
     editComment: () => {
       if (!editingComment || !editingComment.content.trim()) return;
-      const { uuid, content, replyOf } = editingComment;
+      const { uuid, content, replyOf, resolutionMode } = editingComment;
       if (replyOf) editReplyMutation.mutate({ commentUuid: replyOf, uuid, content });
-      else editCommentMutation.mutate({ uuid, content });
+      else editCommentMutation.mutate({ uuid, content, resolutionMode });
       setEditingComment(null);
     },
     resolveComment: (commentUuid, resolved) =>
@@ -110,6 +107,17 @@ export function useCommentThreadActions(prId: string, commits: CommitInfo[]): Co
       setReplyContent('');
       setReplyingTo(null);
     },
-    insertReplySuggestion,
+    insertReplySuggestion: async (comment) => {
+      const lines = await suggestionLines(comment);
+      if (lines) setReplyContent((prev) => insertSuggestion(prev, lines));
+    },
+    insertEditSuggestion: async (comment) => {
+      const lines = await suggestionLines(comment);
+      if (lines) {
+        setEditingComment(
+          (prev) => prev && { ...prev, content: insertSuggestion(prev.content, lines) },
+        );
+      }
+    },
   };
 }

@@ -17,7 +17,10 @@ const testDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-reviewer-api-tes
 process.env.DATABASE_DIR = testDbDir;
 process.env.DATABASE_PATH = path.join(testDbDir, 'test.db');
 
-import { POST as commentsRoute } from '../app/api/prs/[id]/comments/route';
+import {
+  PATCH as commentsPatchRoute,
+  POST as commentsRoute,
+} from '../app/api/prs/[id]/comments/route';
 import { GET as contextRoute } from '../app/api/prs/[id]/context/route';
 import { POST as reviewRoute } from '../app/api/prs/[id]/review/route';
 import {
@@ -48,7 +51,12 @@ import {
   upsertCommitRelocation,
   closeDatabase,
 } from '../lib/database';
-import { CommentTargetType, PullRequestStatus, ReviewAction } from '../lib/enum';
+import {
+  CommentResolutionMode,
+  CommentTargetType,
+  PullRequestStatus,
+  ReviewAction,
+} from '../lib/enum';
 import { getRefDiff, resolveRefSha } from '../lib/git';
 
 function runGit(cwd: string, args: string[]): string {
@@ -186,6 +194,54 @@ describe('PATCH /api/prs/[id]', () => {
     const json = await res.json();
     expect(json.pr.uuid).toBe(uuid);
     expect(getPRByUuid(uuid)?.status).toBe(PullRequestStatus.Pending);
+  });
+});
+
+describe('PATCH /api/prs/[id]/comments', () => {
+  const editComment = (uuid: string, body: unknown) =>
+    commentsPatchRoute(patchReq(uuid, body) as never);
+
+  test('an edit changes the resolution mode with the text', async () => {
+    const uuid = createPR('/tmp/no-repo', 'edit mode', 'main', 'feature', 'a', 'b', 'diff');
+    const commentUuid = addComment(uuid, 'a.txt', 1, 'before');
+
+    const res = await editComment(uuid, {
+      commentUuid,
+      content: 'after',
+      resolutionMode: CommentResolutionMode.Discuss,
+    });
+    expect(res.status).toBe(200);
+    const [{ comment }] = getCommentsWithReplies(uuid);
+    expect(comment).toMatchObject({
+      content: 'after',
+      resolution_mode: CommentResolutionMode.Discuss,
+    });
+  });
+
+  test('an edit without a resolution mode keeps the one the comment has', async () => {
+    const uuid = createPR('/tmp/no-repo', 'keep mode', 'main', 'feature', 'a', 'b', 'diff');
+    const commentUuid = addComment(uuid, 'a.txt', 1, 'before');
+    await editComment(uuid, {
+      commentUuid,
+      content: 'middle',
+      resolutionMode: CommentResolutionMode.FixIfAgreed,
+    });
+
+    await editComment(uuid, { commentUuid, content: 'after' });
+    const [{ comment }] = getCommentsWithReplies(uuid);
+    expect(comment).toMatchObject({
+      content: 'after',
+      resolution_mode: CommentResolutionMode.FixIfAgreed,
+    });
+  });
+
+  test('an unknown resolution mode is rejected', async () => {
+    const uuid = createPR('/tmp/no-repo', 'bad mode', 'main', 'feature', 'a', 'b', 'diff');
+    const commentUuid = addComment(uuid, 'a.txt', 1, 'before');
+
+    const res = await editComment(uuid, { commentUuid, content: 'after', resolutionMode: 'later' });
+    expect(res.status).toBe(400);
+    expect(getCommentsWithReplies(uuid)[0].comment.content).toBe('before');
   });
 });
 

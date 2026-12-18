@@ -1,14 +1,13 @@
 'use client';
 
 import { Select } from '@mantine/core';
-import type { Dispatch, SetStateAction } from 'react';
 
 import { CommentResolutionMode } from '@/lib/enum';
 
-interface ResolutionModeSelectProps {
+type ResolutionModeSelectProps = {
   value: CommentResolutionMode;
-  onChange: Dispatch<SetStateAction<CommentResolutionMode>>;
-}
+  onChange: (mode: CommentResolutionMode) => void;
+};
 
 export const RESOLUTION_MODE_LABELS: Record<CommentResolutionMode, string> = {
   [CommentResolutionMode.Fix]: 'Just fix it',

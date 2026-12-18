@@ -8,13 +8,15 @@ import classes from './CommentReply.module.css';
 import { useCommentThreadContext } from './CommentThreadContext';
 import EditedMark from './EditedMark';
 import type { Comment, CommentReply as Reply } from '@/app/prs/[id]/types';
+import { canSuggestOn } from '@/app/prs/[id]/utils';
 import { ACTION_PROPS, DELETE_PROPS } from '@/components/shared/ui/actionProps';
 import CopyableText from '@/components/shared/ui/CopyableText';
 import { AuthorKind } from '@/lib/enum';
 
 // One reply in a CommentThread.
 export default function CommentReply({ comment, reply }: { comment: Comment; reply: Reply }) {
-  const { editingComment, setEditingComment, editComment, deleteReply } = useCommentThreadContext();
+  const { editingComment, setEditingComment, editComment, insertEditSuggestion, deleteReply } =
+    useCommentThreadContext();
   const isAgent = reply.author_kind === AuthorKind.Agent;
   return (
     <Box
@@ -45,6 +47,9 @@ export default function CommentReply({ comment, reply }: { comment: Comment; rep
           editing={editingComment}
           setEditing={setEditingComment}
           save={editComment}
+          onInsertSuggestion={
+            canSuggestOn(comment) ? () => insertEditSuggestion(comment) : undefined
+          }
         />
       ) : (
         <>

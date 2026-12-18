@@ -1240,11 +1240,19 @@ export function resolveComment(commentUuid: string, resolved: boolean = true): b
   return result.changes > 0;
 }
 
-export function updateCommentContent(commentUuid: string, content: string): boolean {
+// Replaces a comment's text and, when given, its resolution mode.
+export function updateCommentContent(
+  commentUuid: string,
+  content: string,
+  resolutionMode?: CommentResolutionMode,
+): boolean {
   const db = getDatabase();
   const result = db
-    .prepare('UPDATE comments SET content = ?, edited_at = CURRENT_TIMESTAMP WHERE uuid = ?')
-    .run(content, commentUuid);
+    .prepare(
+      `UPDATE comments SET content = ?, resolution_mode = COALESCE(?, resolution_mode),
+         edited_at = CURRENT_TIMESTAMP WHERE uuid = ?`,
+    )
+    .run(content, resolutionMode ?? null, commentUuid);
   checkpoint();
   return result.changes > 0;
 }

@@ -12,6 +12,7 @@ import EditedMark from './EditedMark';
 import ReplyForm from './ReplyForm';
 import ResolutionModeBadge from './ResolutionModeBadge';
 import type { CommentWithReplies } from '@/app/prs/[id]/types';
+import { canSuggestOn } from '@/app/prs/[id]/utils';
 import { ACTION_PROPS, DELETE_PROPS } from '@/components/shared/ui/actionProps';
 import CopyableText from '@/components/shared/ui/CopyableText';
 import { AuthorKind } from '@/lib/enum';
@@ -28,6 +29,7 @@ export default function CommentThread({ item: { comment: c, replies } }: Comment
     editingComment,
     setEditingComment,
     editComment,
+    insertEditSuggestion,
     resolveComment,
     deleteComment,
     replyingTo,
@@ -43,6 +45,7 @@ export default function CommentThread({ item: { comment: c, replies } }: Comment
           editing={editingComment}
           setEditing={setEditingComment}
           save={editComment}
+          onInsertSuggestion={canSuggestOn(c) ? () => insertEditSuggestion(c) : undefined}
         />
       ) : (
         <>
@@ -57,7 +60,13 @@ export default function CommentThread({ item: { comment: c, replies } }: Comment
             {replies.length === 0 && (
               <Button
                 {...ACTION_PROPS}
-                onClick={() => setEditingComment({ uuid: c.uuid, content: c.content })}
+                onClick={() =>
+                  setEditingComment({
+                    uuid: c.uuid,
+                    content: c.content,
+                    resolutionMode: c.resolution_mode,
+                  })
+                }
               >
                 Edit
               </Button>

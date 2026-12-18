@@ -29,6 +29,7 @@ export function StoryThreadActions({
     deleteReply: fn().mockName('deleteReply'),
     addReply: fn().mockName('addReply'),
     insertReplySuggestion: fn().mockName('insertReplySuggestion'),
+    insertEditSuggestion: fn().mockName('insertEditSuggestion'),
   }));
   const actions: CommentThreadActions = {
     ...spies,

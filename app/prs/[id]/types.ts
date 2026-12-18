@@ -196,8 +196,11 @@ export interface LastClickedLine {
 
 // In-progress edit of an existing comment's content - or of a reply's, when
 // replyOf names the comment it replies to.
-export interface EditingComment {
+export type EditingComment = {
   uuid: string;
   content: string;
   replyOf?: string;
-}
+  // The comment's resolution mode, to change with its text. Unset for a
+  // reply, which has none.
+  resolutionMode?: CommentResolutionMode;
+};
