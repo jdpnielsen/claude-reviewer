@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
 const ROOT = path.resolve(__dirname, '..');
 const CORE = path.join(ROOT, 'node_modules/@mantine/core');
 const COMPONENTS = path.join(CORE, 'esm/components');
+// Components that the others build on, such as InlineInput (Checkbox, Switch).
+const UTILS = path.join(CORE, 'esm/utils');
 
 function filesUnder(dir: string, test: (file: string) => boolean): string[] {
   return readdirSync(dir, { withFileTypes: true, recursive: true })
@@ -38,14 +40,17 @@ function importedComponents(): Set<string> {
   return names;
 }
 
-// The components a component's ESM files import, as ../<Component>/ paths.
+// The components a component's ESM files import, as ../<Component>/ or
+// ../../utils/<Component>/ paths.
 function componentImports(component: string): string[] {
-  const dir = path.join(COMPONENTS, component);
-  if (!existsSync(dir)) return [];
+  const dir = [COMPONENTS, UTILS]
+    .map((parent) => path.join(parent, component))
+    .find((candidate) => existsSync(candidate));
+  if (!dir) return [];
   return filesUnder(dir, (file) => file.endsWith('.mjs')).flatMap((file) =>
-    [...readFileSync(file, 'utf8').matchAll(/from "(?:\.\.\/)+([A-Z][A-Za-z]+)\//g)].map(
-      ([, name]) => name,
-    ),
+    [
+      ...readFileSync(file, 'utf8').matchAll(/from "(?:\.\.\/)+(?:utils\/)?([A-Z][A-Za-z]+)\//g),
+    ].map(([, name]) => name),
   );
 }
 
