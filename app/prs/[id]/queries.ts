@@ -16,9 +16,10 @@ import {
   CommentTargetType,
   PullRequestStatus,
   ReviewAction,
+  ReviewedTarget,
 } from '@/lib/enum';
-import { HIDES_PROGRESS } from '@/lib/fetch-progress';
 import type { LineType } from '@/lib/enum';
+import { HIDES_PROGRESS } from '@/lib/fetch-progress';
 
 export const prQueryKey = (id: string, commit: string | null, view: string | null) =>
   ['pr', id, { commit, view }] as const;
@@ -614,40 +615,84 @@ export function useDeletePRMutation(id: string) {
   });
 }
 
-interface ReviewedFileParams {
-  filePath: string;
-  commitSha: string | null;
+export type ReviewedMarkParams = {
+  // Mark (true) or unmark (false).
+  reviewed: boolean;
+} & (
+  | { target: typeof ReviewedTarget.File; filePath: string; commitSha: string | null }
+  | { target: typeof ReviewedTarget.Message; commitSha: string }
+  | {
+      target: typeof ReviewedTarget.Commit;
+      commitSha: string;
+      // The paths in the commit's diff, for showing the marks before the
+      // request completes. Not sent.
+      filePaths: string[];
+    }
+);
+
+const reviewedMarkMutationKey = (id: string) => ['reviewed-mark', id] as const;
+
+const REVIEWED_TARGET_NAMES: Record<ReviewedTarget, string> = {
+  [ReviewedTarget.File]: 'file',
+  [ReviewedTarget.Message]: 'commit message',
+  [ReviewedTarget.Commit]: 'commit',
+};
+
+function sendReviewedMark(id: string, params: ReviewedMarkParams) {
+  const base = `/api/prs/${id}/reviewed`;
+  switch (params.target) {
+    case ReviewedTarget.File: {
+      const { filePath, commitSha } = params;
+      return params.reviewed
+        ? apiClient.post(base, { filePath, commitSha })
+        : apiClient.delete(`${base}${buildQuery({ file: filePath, commit: commitSha })}`);
+    }
+    case ReviewedTarget.Message:
+      return params.reviewed
+        ? apiClient.post(`${base}/message`, { commitSha: params.commitSha })
+        : apiClient.delete(`${base}/message${buildQuery({ commit: params.commitSha })}`);
+    case ReviewedTarget.Commit:
+      return params.reviewed
+        ? apiClient.post(`${base}/commit`, { commitSha: params.commitSha })
+        : apiClient.delete(`${base}/commit${buildQuery({ commit: params.commitSha })}`);
+  }
 }
 
-// Reviewed marks live on the same polled query as comments/commits (see
-// usePRCommentsPollQuery) - a plain invalidate-and-refetch is enough here
-// since marking/unmarking isn't performance-sensitive the way comment
-// mutations are, and the server, not the client, is what computes a mark's
-// `current` status anyway (see the reviewed-files API route).
-export function useMarkFileReviewedMutation(id: string) {
+// Marks a file, a commit message or a whole commit (its message and every
+// file in its diff) reviewed, or unmarks it. The server works out whether a
+// mark is current and the marks linked to it through the autosquash preview
+// (see lib/reviewed-cascade.ts), so the mutation stays pending until the
+// polled query is refetched, and usePendingReviewedMarks covers the time
+// until the new marks load. Unmarking a file also refreshes the PR query:
+// it unmarks the file's changes, which reviewedChanges on that query lists.
+export function useSetReviewedMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (params: ReviewedFileParams) => apiClient.post(`/api/prs/${id}/reviewed`, params),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
-    onError: () => alert('Error marking file reviewed'),
+    mutationKey: reviewedMarkMutationKey(id),
+    meta: HIDES_PROGRESS,
+    mutationFn: (params: ReviewedMarkParams) => sendReviewedMark(id, params),
+    onSuccess: (_result, params) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
+        !params.reviewed &&
+          params.target === ReviewedTarget.File &&
+          queryClient.invalidateQueries({ queryKey: ['pr', id] }),
+      ]),
+    onError: (_error, params) =>
+      alert(
+        `Error ${params.reviewed ? 'marking' : 'unmarking'} ${REVIEWED_TARGET_NAMES[params.target]} reviewed`,
+      ),
   });
 }
 
-export function useUnmarkFileReviewedMutation(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (params: ReviewedFileParams) =>
-      apiClient.delete(
-        `/api/prs/${id}/reviewed${buildQuery({ file: params.filePath, commit: params.commitSha })}`,
-      ),
-    // The PR query too: a file reviewed by marking each of its changes
-    // carries its mark there (see reviewedChanges on PRData).
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
-        queryClient.invalidateQueries({ queryKey: ['pr', id] }),
-      ]),
-    onError: () => alert('Error unmarking file reviewed'),
+// The marks and unmarks of useSetReviewedMutation still pending, oldest
+// first, for showing them before the polled query has them (see
+// applyPendingMarks). A failed one is removed from them, so what it marked
+// shows as it was.
+export function usePendingReviewedMarks(id: string): ReviewedMarkParams[] {
+  return useMutationState({
+    filters: { mutationKey: reviewedMarkMutationKey(id), status: 'pending' },
+    select: (mutation) => mutation.state.variables as ReviewedMarkParams,
   });
 }
 
@@ -694,49 +739,6 @@ export function usePendingReviewedChanges(id: string): ChangeReviewedParams[] {
   return useMutationState({
     filters: { mutationKey: changeReviewedMutationKey(id), status: 'pending' },
     select: (mutation) => mutation.state.variables as ChangeReviewedParams,
-  });
-}
-
-// The commit-message-only marks, alongside the file ones above: the bulk
-// "whole commit" mutations below cover both, these two cover the message on
-// its own.
-export function useMarkCommitMessageReviewedMutation(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (commitSha: string) =>
-      apiClient.post(`/api/prs/${id}/reviewed/message`, { commitSha }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
-    onError: () => alert('Error marking commit message reviewed'),
-  });
-}
-
-export function useUnmarkCommitMessageReviewedMutation(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (commitSha: string) =>
-      apiClient.delete(`/api/prs/${id}/reviewed/message${buildQuery({ commit: commitSha })}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
-    onError: () => alert('Error unmarking commit message reviewed'),
-  });
-}
-
-export function useMarkCommitReviewedMutation(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (commitSha: string) =>
-      apiClient.post(`/api/prs/${id}/reviewed/commit`, { commitSha }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
-    onError: () => alert('Error marking commit reviewed'),
-  });
-}
-
-export function useUnmarkCommitReviewedMutation(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (commitSha: string) =>
-      apiClient.delete(`/api/prs/${id}/reviewed/commit${buildQuery({ commit: commitSha })}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
-    onError: () => alert('Error unmarking commit reviewed'),
   });
 }
 

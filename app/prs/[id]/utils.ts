@@ -1,5 +1,13 @@
-import type { Comment, CommitInfo, FileInfo, ReviewedMark, ReviewedMessageMark } from './types';
-import { CommentTargetType, LineType, ReviewedVia } from '@/lib/enum';
+import type { ReviewedMarkParams } from './queries';
+import type {
+  Comment,
+  CommitInfo,
+  FileInfo,
+  PRData,
+  ReviewedMark,
+  ReviewedMessageMark,
+} from './types';
+import { CommentTargetType, LineType, ReviewedTarget, ReviewedVia } from '@/lib/enum';
 
 // Limit lines rendered per file for performance on large diffs.
 export const MAX_LINES_DEFAULT = 300;
@@ -55,6 +63,90 @@ export const findReviewedMessageMark = (
   commitSha: string | null,
 ): ReviewedMessageMark | undefined =>
   commitSha === null ? undefined : marks.find((m) => m.commit_sha === commitSha && m.current);
+
+type ReviewedState = Pick<
+  PRData,
+  'files' | 'reviewedFiles' | 'reviewedMessages' | 'reviewedCommits' | 'reviewedChanges'
+>;
+
+// `data`'s marks with the pending ones of usePendingReviewedMarks applied in
+// order, each as a current mark made at `markedAt`. Whether a commit is
+// reviewed in full is worked out again only for `displayedCommitSha`, whose
+// files are `data.files`; another commit leaves reviewedCommits once a mark
+// of it is removed. Marks linked through the autosquash preview are left to
+// the server.
+export const applyPendingMarks = (
+  data: ReviewedState,
+  pending: ReviewedMarkParams[],
+  displayedCommitSha: string | null,
+  markedAt: string,
+): Omit<ReviewedState, 'files'> => {
+  let { reviewedFiles, reviewedMessages, reviewedChanges } = data;
+  if (pending.length === 0) return data;
+  const unmarkedCommits = new Set<string>();
+  const changedCommits = new Set<string>();
+
+  const setFile = (filePath: string, commitSha: string | null, reviewed: boolean) => {
+    reviewedFiles = reviewedFiles.filter(
+      (m) => m.file_path !== filePath || m.commit_sha !== commitSha,
+    );
+    if (reviewed) {
+      reviewedFiles = [
+        ...reviewedFiles,
+        { file_path: filePath, commit_sha: commitSha, current: true, marked_at: markedAt },
+      ];
+    }
+  };
+  const setMessage = (commitSha: string, reviewed: boolean) => {
+    reviewedMessages = reviewedMessages.filter((m) => m.commit_sha !== commitSha);
+    if (reviewed) {
+      reviewedMessages = [
+        ...reviewedMessages,
+        { commit_sha: commitSha, current: true, marked_at: markedAt },
+      ];
+    }
+  };
+
+  for (const params of pending) {
+    switch (params.target) {
+      case ReviewedTarget.File:
+        setFile(params.filePath, params.commitSha, params.reviewed);
+        // Unmarking a file unmarks its changes too.
+        if (!params.reviewed && params.commitSha === displayedCommitSha) {
+          const { [params.filePath]: _unmarked, ...rest } = reviewedChanges;
+          reviewedChanges = rest;
+        }
+        break;
+      case ReviewedTarget.Message:
+        setMessage(params.commitSha, params.reviewed);
+        break;
+      case ReviewedTarget.Commit:
+        if (params.reviewed) {
+          for (const filePath of params.filePaths) setFile(filePath, params.commitSha, true);
+        } else {
+          reviewedFiles = reviewedFiles.filter((m) => m.commit_sha !== params.commitSha);
+        }
+        setMessage(params.commitSha, params.reviewed);
+        break;
+    }
+    if (params.commitSha === null) continue;
+    changedCommits.add(params.commitSha);
+    if (!params.reviewed) unmarkedCommits.add(params.commitSha);
+  }
+
+  const reviewedInFull = (sha: string) =>
+    !!findReviewedMessageMark(reviewedMessages, sha) &&
+    data.files.every((f) => findReviewedMark(reviewedFiles, f.path, sha));
+  const reviewedCommits = [
+    ...data.reviewedCommits.filter((sha) => !changedCommits.has(sha)),
+    ...[...changedCommits].filter((sha) =>
+      sha === displayedCommitSha
+        ? reviewedInFull(sha)
+        : data.reviewedCommits.includes(sha) && !unmarkedCommits.has(sha),
+    ),
+  ];
+  return { reviewedFiles, reviewedMessages, reviewedCommits, reviewedChanges };
+};
 
 // A derived mark's reviewed button's tooltip - where the mark comes from,
 // and what unmarking it removes.

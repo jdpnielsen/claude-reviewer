@@ -17,25 +17,22 @@ import { prCommands } from '@/app/prs/[id]/pr-commands';
 import {
   useAddCommentMutation,
   useDeletePRMutation,
-  useMarkCommitMessageReviewedMutation,
-  useMarkCommitReviewedMutation,
-  useMarkFileReviewedMutation,
   usePRCommentsPollQuery,
   useSetChangeReviewedMutation,
   usePendingReviewedChanges,
+  usePendingReviewedMarks,
   usePrefetchAdjacentPRs,
   usePRQuery,
   useRequestAIReviewMutation,
   useSetPRStatusMutation,
+  useSetReviewedMutation,
   useSubmitReviewMutation,
   useSyncPRMutation,
-  useUnmarkCommitMessageReviewedMutation,
-  useUnmarkCommitReviewedMutation,
-  useUnmarkFileReviewedMutation,
   useUpdatePRDescriptionMutation,
 } from '@/app/prs/[id]/queries';
 import type { Comment, CommentWithReplies, PRData } from '@/app/prs/[id]/types';
 import {
+  applyPendingMarks,
   commentAnchorId,
   commentUuidFromHash,
   findReviewedMark,
@@ -66,6 +63,7 @@ import {
   CommentTargetType,
   PullRequestStatus,
   ReviewAction,
+  ReviewedTarget,
   ReviewedVia,
 } from '@/lib/enum';
 import { useFetchProgress } from '@/lib/fetch-progress';
@@ -120,16 +118,14 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   const updateDescriptionMutation = useUpdatePRDescriptionMutation(id);
   const syncPRMutation = useSyncPRMutation(id);
   const deletePRMutation = useDeletePRMutation(id);
-  const markFileReviewedMutation = useMarkFileReviewedMutation(id);
-  const unmarkFileReviewedMutation = useUnmarkFileReviewedMutation(id);
+  const setReviewedMutation = useSetReviewedMutation(id);
+  const pendingReviewedMarks = usePendingReviewedMarks(id);
   const setChangeReviewedMutation = useSetChangeReviewedMutation(id);
   const pendingReviewedChanges = usePendingReviewedChanges(id);
-  const markCommitReviewedMutation = useMarkCommitReviewedMutation(id);
-  const unmarkCommitReviewedMutation = useUnmarkCommitReviewedMutation(id);
-  const markCommitMessageReviewedMutation = useMarkCommitMessageReviewedMutation(id);
-  const unmarkCommitMessageReviewedMutation = useUnmarkCommitMessageReviewedMutation(id);
 
-  const data: PRData | undefined = prQuery.data && {
+  // The data the queries loaded, before the pending marks are applied (see
+  // `data` below).
+  const loaded: PRData | undefined = prQuery.data && {
     ...prQuery.data,
     comments: commentsQuery.data?.comments ?? prQuery.data.comments,
     commits: commentsQuery.data?.commits ?? prQuery.data.commits,
@@ -162,13 +158,13 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   // to either, so the tags naming their commit look in both.
   const autosquash = autosquashOn ? (prQuery.data?.autosquash ?? null) : null;
   const squashed = autosquash?.error === null ? autosquash : null;
-  const displayCommits = squashed ? squashed.commits : (data?.commits ?? []);
+  const displayCommits = squashed ? squashed.commits : (loaded?.commits ?? []);
   const labelCommits = [
-    ...(data?.commits ?? []),
+    ...(loaded?.commits ?? []),
     ...(squashed?.commits ?? []),
-    ...(data?.previewCommits ?? []),
+    ...(loaded?.previewCommits ?? []),
   ];
-  const hasFixupCommits = !!data?.commits.some((c) => isFixupishSubject(c.message));
+  const hasFixupCommits = !!loaded?.commits.some((c) => isFixupishSubject(c.message));
 
   // A PR with exactly one commit has no real "cumulative diff (all commits)"
   // view distinct from that commit's own diff - getLatestDiff(base..head) and
@@ -181,6 +177,18 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   // null) visible inline instead of orphaned.
   const soleCommit = displayCommits.length === 1 ? displayCommits[0] : null;
   const displayedCommitSha = selectedCommit ?? soleCommit?.sha ?? null;
+
+  // The marks still being saved show at once, rather than when the polled
+  // query loads them.
+  const data: PRData | undefined = loaded && {
+    ...loaded,
+    ...applyPendingMarks(
+      loaded,
+      pendingReviewedMarks,
+      displayedCommitSha,
+      new Date().toISOString(),
+    ),
+  };
   usePrefetchAdjacentPRs(prQuery.data?.adjacentPRs, displayedCommitSha === null);
   const displayedSquashed = squashed?.commits.find((c) => c.sha === displayedCommitSha);
   const normalizeCommitSha = (sha: string | null) =>
@@ -502,11 +510,15 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     !!data && !!findReviewedMark(data.reviewedFiles, filePath, displayedCommitSha);
 
   const toggleFileReviewed = (filePath: string) => {
-    const params = { filePath, commitSha: displayedCommitSha };
+    const params = {
+      target: ReviewedTarget.File,
+      filePath,
+      commitSha: displayedCommitSha,
+    } as const;
     if (isFileReviewed(filePath)) {
-      unmarkFileReviewedMutation.mutate(params);
+      setReviewedMutation.mutate({ ...params, reviewed: false });
     } else {
-      markFileReviewedMutation.mutate(params);
+      setReviewedMutation.mutate({ ...params, reviewed: true });
       // Collapse right away instead of waiting for the next load/refetch to
       // pick up the new mark (see the data-load effect above) - the reviewer
       // just said they're done with this file, so there's no reason to make
@@ -525,11 +537,11 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
 
   const toggleDisplayedMessageReviewed = () => {
     if (!displayedCommitSha) return;
-    if (isDisplayedMessageReviewed()) {
-      unmarkCommitMessageReviewedMutation.mutate(displayedCommitSha);
-    } else {
-      markCommitMessageReviewedMutation.mutate(displayedCommitSha);
-    }
+    setReviewedMutation.mutate({
+      target: ReviewedTarget.Message,
+      commitSha: displayedCommitSha,
+      reviewed: !isDisplayedMessageReviewed(),
+    });
   };
 
   // Commits the review has started on - a current mark of their own (a file
@@ -560,10 +572,14 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
 
   const toggleDisplayedCommitReviewed = () => {
     if (!displayedCommitSha || !data) return;
-    if (isDisplayedCommitReviewed()) {
-      unmarkCommitReviewedMutation.mutate(displayedCommitSha);
-    } else {
-      markCommitReviewedMutation.mutate(displayedCommitSha);
+    const reviewed = !isDisplayedCommitReviewed();
+    setReviewedMutation.mutate({
+      target: ReviewedTarget.Commit,
+      commitSha: displayedCommitSha,
+      filePaths: data.files.map((f) => f.path),
+      reviewed,
+    });
+    if (reviewed) {
       // Same immediate-collapse feedback as toggleFileReviewed, for every
       // file this commit touches at once.
       for (const file of data.files) {
