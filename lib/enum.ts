@@ -93,6 +93,15 @@ export type FileListMode = (typeof FileListMode)[keyof typeof FileListMode];
 // folded into this squashed one has it (Commits; see lib/reviewed-cascade.ts),
 // or every change of the file is marked reviewed (Changes; see
 // lib/reviewed-changes.ts).
+// What a reviewed mark set from the PR page covers: one file, a commit's
+// message, or a whole commit (its message and every file in its diff).
+export const ReviewedTarget = {
+  File: 'file',
+  Message: 'message',
+  Commit: 'commit',
+} as const;
+export type ReviewedTarget = (typeof ReviewedTarget)[keyof typeof ReviewedTarget];
+
 export const ReviewedVia = {
   Preview: 'preview',
   Commits: 'commits',
