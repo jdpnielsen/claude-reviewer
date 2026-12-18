@@ -17,6 +17,7 @@ import {
   PullRequestStatus,
   ReviewAction,
 } from '@/lib/enum';
+import { HIDES_PROGRESS } from '@/lib/fetch-progress';
 import type { LineType } from '@/lib/enum';
 
 export const prQueryKey = (id: string, commit: string | null, view: string | null) =>
@@ -124,6 +125,7 @@ interface AddCommentParams {
 export function useAddCommentMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: HIDES_PROGRESS,
     mutationFn: (params: AddCommentParams) =>
       apiClient.post<{ uuid: string }>(`/api/prs/${id}/comments`, params),
     onMutate: (params) => {
@@ -190,6 +192,7 @@ type EditCommentParams = {
 export function useEditCommentMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: HIDES_PROGRESS,
     mutationFn: (params: EditCommentParams) =>
       apiClient.patch(`/api/prs/${id}/comments`, {
         commentUuid: params.uuid,
@@ -244,6 +247,7 @@ interface EditReplyParams {
 export function useEditReplyMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: HIDES_PROGRESS,
     mutationFn: (params: EditReplyParams) =>
       apiClient.patch(`/api/prs/${id}/comments`, {
         replyUuid: params.uuid,
@@ -284,6 +288,7 @@ interface DeleteReplyParams {
 export function useDeleteReplyMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: HIDES_PROGRESS,
     mutationFn: (params: DeleteReplyParams) =>
       apiClient.delete(`/api/prs/${id}/comments${buildQuery({ replyUuid: params.uuid })}`),
     onMutate: async (params) => {
@@ -322,6 +327,7 @@ interface AddReplyParams {
 export function useAddReplyMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: HIDES_PROGRESS,
     mutationFn: (params: AddReplyParams) =>
       apiClient.post<{ uuid: string }>(`/api/prs/${id}/comments`, {
         commentUuid: params.commentUuid,
@@ -380,6 +386,7 @@ interface ResolveCommentParams {
 export function useResolveCommentMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: HIDES_PROGRESS,
     mutationFn: (params: ResolveCommentParams) =>
       apiClient.patch(`/api/prs/${id}/comments`, {
         commentUuid: params.uuid,
@@ -410,6 +417,7 @@ export function useResolveCommentMutation(id: string) {
 export function useDeleteCommentMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: HIDES_PROGRESS,
     mutationFn: (commentUuid: string) =>
       apiClient.delete(`/api/prs/${id}/comments${buildQuery({ uuid: commentUuid })}`),
     onMutate: async (commentUuid) => {
@@ -484,6 +492,7 @@ type SubmitReviewParams = {
 export function useSubmitReviewMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: HIDES_PROGRESS,
     mutationFn: (params: SubmitReviewParams) => apiClient.post(`/api/prs/${id}/review`, params),
     onMutate: async ({ action, summary }) => {
       const status =
@@ -663,6 +672,7 @@ const changeReviewedMutationKey = (id: string) => ['change-reviewed', id] as con
 export function useSetChangeReviewedMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: HIDES_PROGRESS,
     mutationKey: changeReviewedMutationKey(id),
     mutationFn: ({ index: _index, reviewed, ...body }: ChangeReviewedParams) =>
       reviewed

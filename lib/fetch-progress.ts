@@ -6,6 +6,11 @@ import { useEffect } from 'react';
 // flicker.
 const SHOW_AFTER_MS = 200;
 
+// The meta of a mutation that shows its result before the request
+// completes, such as adding a comment: MutationProgress (in QueryProvider)
+// shows no bar for it.
+export const HIDES_PROGRESS = { hidesProgress: true };
+
 // The number of useFetchProgress calls with `fetching` set for longer than
 // SHOW_AFTER_MS. There is one bar for the whole window, so it completes only
 // when the last of them ends.
