@@ -214,7 +214,7 @@ export function prCommands(o: PRCommandsOptions): CommandGroup[] {
         ...o.displayCommits.map((commit) => ({
           id: `commit-${commit.sha}`,
           label: commit.message.split('\n')[0],
-          description: commit.sha.slice(0, 7),
+          description: commit.shortSha,
           keywords: [commit.sha],
           icon: GitCommit,
           run: () => (onFiles ? o.selectCommit(commit.sha) : o.navigate(commitHref(commit.sha))),

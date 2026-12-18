@@ -71,6 +71,16 @@ describe('listCommits', () => {
     expect(commits[1].sha).toBe(headSha);
   });
 
+  test('returns 7-character short SHAs, as GitHub shows them, when git abbreviates to more', () => {
+    runGit(repoDir, ['config', 'core.abbrev', '12']);
+    try {
+      const commits = listCommits(repoDir, baseSha, headSha);
+      expect(commits[1].shortSha).toBe(headSha.slice(0, 7));
+    } finally {
+      runGit(repoDir, ['config', '--unset', 'core.abbrev']);
+    }
+  });
+
   test('captures a multi-line body separately from the subject, without leaking into other commits', () => {
     const commits = listCommits(repoDir, baseSha, headSha);
 

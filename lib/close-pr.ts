@@ -13,6 +13,7 @@ import {
   worktreeForBranch,
 } from './git';
 import { rediffKeepingReview } from './pr-sync';
+import { shortSha } from './short-sha';
 import { getChildren, isStale } from './stack';
 
 // Thrown when a close can't go ahead; `status` is the HTTP status to return.
@@ -103,8 +104,8 @@ function deletePRBranch(pr: PullRequest): { deleted: boolean; message: string } 
     return {
       deleted: false,
       message:
-        `Kept branch ${branch}: its tip ${tip.slice(0, 7)} isn't the PR's head ` +
-        `${pr.head_commit.slice(0, 7)}, so it has commits the review never included. Run ` +
+        `Kept branch ${branch}: its tip ${shortSha(tip)} isn't the PR's head ` +
+        `${shortSha(pr.head_commit)}, so it has commits the review never included. Run ` +
         `\`claude-reviewer close ${pr.uuid} --delete-branch --force\` to delete it anyway.`,
     };
   }
@@ -126,7 +127,7 @@ function deletePRBranch(pr: PullRequest): { deleted: boolean; message: string } 
   if (!result.success) {
     return { deleted: false, message: `Couldn't delete branch ${branch}: ${result.message}` };
   }
-  return { deleted: true, message: `Deleted branch ${branch} (was ${tip.slice(0, 7)})` };
+  return { deleted: true, message: `Deleted branch ${branch} (was ${shortSha(tip)})` };
 }
 
 // The commit to cut `child` at when moving it off `parent`: the parent tip it

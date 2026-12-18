@@ -20,6 +20,7 @@ import {
   useRespondWithClaudeMutation,
 } from '@/lib/queries/conversations';
 import { getRecentRepos, saveRecentRepo } from '@/lib/recent-repos';
+import { shortSha } from '@/lib/short-sha';
 
 export default function ConversationsListPage() {
   const [repoPath, setRepoPath] = useState('');
@@ -89,7 +90,9 @@ export default function ConversationsListPage() {
               `Claude made changes. Use "Respond & Commit" to auto-commit, or commit manually.`,
             );
           } else if (data.commit?.success) {
-            setClaudeError(`Changes committed: ${data.commit.commitHash?.slice(0, 7)}`);
+            setClaudeError(
+              `Changes committed: ${data.commit.commitHash && shortSha(data.commit.commitHash)}`,
+            );
           }
         },
         onError: (e) => {
