@@ -1,8 +1,9 @@
-import { Badge, Button, Group, Text } from '@mantine/core';
+import { Badge, Button, Group, Text, VisuallyHidden } from '@mantine/core';
 import { Code, ExternalLink, Eye } from 'lucide-react';
 
 import ReviewedToggle from '../ReviewedToggle';
 import type { FileInfo, ReviewedVia } from '@/app/prs/[id]/types';
+import { shortenRenamedPath } from '@/app/prs/[id]/utils';
 import DisclosureRow from '@/components/shared/ui/DisclosureRow';
 
 interface FileDiffHeaderProps {
@@ -33,6 +34,13 @@ export default function FileDiffHeader({
   reviewedVia,
   onToggleReviewed,
 }: FileDiffHeaderProps) {
+  // A path too long for the row is cut in its directories (see
+  // .file-header-path-dir), so the file name stays whole. A renamed file's
+  // old path is shown first, and is truncated before the new one is.
+  const shownPath = file.oldPath ? shortenRenamedPath(file.oldPath, file.path) : file.path;
+  const slash = shownPath.lastIndexOf('/');
+  const dir = slash > 0 ? shownPath.slice(0, slash) : '';
+  const name = slash > 0 ? shownPath.slice(slash) : shownPath;
   return (
     <div className="file-header">
       <DisclosureRow
@@ -41,8 +49,26 @@ export default function FileDiffHeader({
         onToggle={onToggle}
         chevronSize={16}
       >
-        <Text span ff="monospace" fz="sm" className="file-header-path">
-          {file.path}
+        <Text
+          span
+          ff="monospace"
+          fz="sm"
+          className="file-header-path"
+          title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
+        >
+          {file.oldPath && (
+            <>
+              <span className="file-header-path-old">{file.oldPath}</span>
+              <span className="file-header-path-arrow" aria-hidden>
+                →
+              </span>
+              <VisuallyHidden> renamed to </VisuallyHidden>
+            </>
+          )}
+          <span className="file-header-path-new">
+            {dir && <span className="file-header-path-dir">{dir}</span>}
+            <span className="file-header-path-name">{name}</span>
+          </span>
         </Text>
         <Badge size="sm" variant="default" radius="sm" tt="none" fw={400} c="dimmed">
           {file.changeType}

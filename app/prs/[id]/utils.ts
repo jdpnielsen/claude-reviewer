@@ -487,6 +487,23 @@ export const buildContextUrl = (
   return `/api/prs/${prId}/context?${params.toString()}`;
 };
 
+// A renamed file's new path for display after its old one, as GitHub shows
+// it: the folders at the start of both paths are replaced by "…/", except
+// the last of them.
+export const shortenRenamedPath = (oldPath: string, newPath: string): string => {
+  const oldParts = oldPath.split('/');
+  const newParts = newPath.split('/');
+  let shared = 0;
+  while (
+    shared < oldParts.length - 1 &&
+    shared < newParts.length - 1 &&
+    oldParts[shared] === newParts[shared]
+  ) {
+    shared++;
+  }
+  return shared < 2 ? newPath : `…/${newParts.slice(shared - 1).join('/')}`;
+};
+
 // A link VS Code's URL handler opens straight to a file on disk, so no
 // server-side launcher is needed. It points into the PR's checkout, i.e. the
 // working tree rather than any one commit, so `line` is only a starting point

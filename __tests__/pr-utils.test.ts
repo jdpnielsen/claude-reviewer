@@ -21,6 +21,7 @@ import {
   parseHunkRanges,
   shouldCollapseByDefault,
   vscodeFileUrl,
+  shortenRenamedPath,
 } from '../app/prs/[id]/utils';
 import { ChangeType, CommentTargetType, LineType } from '../lib/enum';
 
@@ -601,5 +602,28 @@ describe('commitNeighbours', () => {
 
   it('returns no neighbours in the "All commits" view', () => {
     expect(commitNeighbours(commits, null)).toEqual({ index: -1, previous: null, next: null });
+  });
+});
+
+describe('shortenRenamedPath', () => {
+  it('replaces the folders both paths start with by …/, except the last', () => {
+    expect(
+      shortenRenamedPath(
+        'backend/graphql/cancellationReason.ts',
+        'backend/graphql/resolvers/cancellationReason.ts',
+      ),
+    ).toBe('…/graphql/resolvers/cancellationReason.ts');
+    expect(shortenRenamedPath('a/b/c/old.ts', 'a/b/c/new.ts')).toBe('…/c/new.ts');
+  });
+
+  it('keeps the new path whole when the paths share one folder or none', () => {
+    expect(shortenRenamedPath('lib/old.ts', 'lib/new.ts')).toBe('lib/new.ts');
+    expect(shortenRenamedPath('src/a.ts', 'lib/a.ts')).toBe('lib/a.ts');
+    expect(shortenRenamedPath('a.ts', 'b.ts')).toBe('b.ts');
+    expect(shortenRenamedPath('a.ts', 'lib/a.ts')).toBe('lib/a.ts');
+  });
+
+  it("doesn't count a file name as a shared folder", () => {
+    expect(shortenRenamedPath('a/lib', 'a/lib/lib')).toBe('a/lib/lib');
   });
 });

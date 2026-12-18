@@ -4,6 +4,7 @@ import { fn } from 'storybook/test';
 
 import { files } from '../../../../.storybook/fixtures';
 import FileDiffHeader from './FileDiffHeader';
+import { ChangeType } from '@/lib/enum';
 
 const meta = {
   component: FileDiffHeader,
@@ -76,4 +77,24 @@ export const MarkdownWithPreview: Story = {
 
 export const DeletedFile: Story = {
   args: { file: files[2], editorUrl: null },
+};
+
+export const LongPath: Story = {
+  args: {
+    file: {
+      ...files[0],
+      path: 'apps/frontend/app/screens/BillingScreen/screens/SubscriptionScreen/components/SignupConfirmationModal/__tests__/SignupConfirmationModal.unit.test.tsx',
+    },
+  },
+};
+
+export const Renamed: Story = {
+  args: {
+    file: {
+      ...files[0],
+      path: 'backend/graphql/resolvers/cancellationReason.ts',
+      oldPath: 'backend/graphql/cancellationReason.ts',
+      changeType: ChangeType.Renamed,
+    },
+  },
 };

@@ -207,24 +207,69 @@ textarea {
   align-items: center;
   gap: 0.5rem;
   cursor: pointer;
-  /* An auto basis, not flex: 1's zero, so a long path wraps the buttons
-     instead of being squeezed beside them. */
-  flex: 1 1 auto;
-  min-width: 0;
+  /* A long path is truncated beside the buttons (see .file-header-path-dir)
+     rather than wrapping them. They wrap to a row of their own only when the
+     header is too narrow for 12rem of path beside them. */
+  flex: 1 1 0;
+  min-width: min(100%, 12rem);
 }
 
 .file-header-left > :not(.file-header-path) {
   flex-shrink: 0;
 }
 
-/* A path too long for the header's row puts the buttons on a row of their
-   own, at the right; a path too long for that row breaks at any character. */
 .file-header-actions {
   margin-left: auto;
 }
 
+/* One line. A path too long for it is truncated with an ellipsis at the
+   end of its directories first, then at the end of the file name;
+   FileDiffHeader sets the full path as the title. */
 .file-header-path {
-  overflow-wrap: anywhere;
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.file-header-path-old,
+.file-header-path-dir,
+.file-header-path-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Each part is truncated only once the parts before it are at their
+   minimum: a renamed file's old path first, then the directories, then the
+   file name. A part that doesn't shrink has a max-width that leaves the
+   parts before it that minimum: 2ch, room for a character and the
+   ellipsis, so the cut stays visible. */
+.file-header-path-old,
+.file-header-path-dir {
+  min-width: 2ch;
+}
+
+.file-header-path-arrow {
+  flex: 0 0 2.5ch;
+  text-align: center;
+  color: var(--gh-fg-muted);
+}
+
+.file-header-path-new,
+.file-header-path-name {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.file-header-path-new {
+  display: flex;
+}
+
+.file-header-path-old ~ .file-header-path-new {
+  max-width: calc(100% - 4.5ch);
+}
+
+.file-header-path-dir + .file-header-path-name {
+  max-width: calc(100% - 2ch);
 }
 
 .file-path {

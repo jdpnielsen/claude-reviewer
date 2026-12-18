@@ -80,12 +80,14 @@ export interface CommentWithReplies {
   replies: CommentReply[];
 }
 
-export interface FileInfo {
+export type FileInfo = {
   path: string;
+  // The path before the change, set only for a renamed file.
+  oldPath?: string;
   changeType: ChangeType;
   additions: number;
   deletions: number;
-}
+};
 
 export interface CommitInfo {
   sha: string;
