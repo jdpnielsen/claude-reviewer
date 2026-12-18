@@ -42,14 +42,15 @@ export interface CliResult {
   output: string;
 }
 
-export interface RunOptions {
+export type RunOptions = {
   /** Directory the command runs in (default: the test process's cwd). */
   cwd?: string;
-  /** Answers to confirm() prompts, in order. A prompt with no answer left fails the test. */
-  answers?: string[];
+  /** Answers to confirm() prompts, in order; null is stdin ending without one. A prompt
+   * with no answer left fails the test. */
+  answers?: (string | null)[];
   /** What the command reads from stdin. */
   stdin?: string;
-}
+};
 
 /** Run the CLI with `args` and return its exit code and output. */
 export async function runCli(args: string[], options: RunOptions = {}): Promise<CliResult> {
@@ -61,7 +62,7 @@ export async function runCli(args: string[], options: RunOptions = {}): Promise<
       output += prompt;
       const answer = answers.shift();
       if (answer === undefined) throw new Error(`Unexpected prompt: ${prompt}`);
-      output += answer + '\n';
+      if (answer !== null) output += answer + '\n';
       return answer;
     },
     async readAll() {

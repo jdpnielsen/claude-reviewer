@@ -159,17 +159,24 @@ export function table(title: string | undefined, columns: Column[], rows: string
   for (const row of rows) print(line(row));
 }
 
-export interface InputSource {
-  readLine(prompt: string): Promise<string>;
+export type InputSource = {
+  /** The line typed after `prompt`, or null when stdin ends without one. */
+  readLine(prompt: string): Promise<string | null>;
   readAll(): Promise<string>;
-}
+};
 
 function defaultInput(): InputSource {
   return {
     async readLine(prompt) {
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       try {
-        return await new Promise<string>((resolve) => rl.question(prompt, resolve));
+        // Without a terminal, stdin can end before an answer is read, and
+        // question() then never calls back. Node would exit with code 13
+        // and a warning about an unsettled top-level await.
+        return await new Promise<string | null>((resolve) => {
+          rl.on('close', () => resolve(null));
+          rl.question(prompt, resolve);
+        });
       } finally {
         rl.close();
       }
@@ -193,14 +200,9 @@ export function setInputSource(next: InputSource): () => void {
   };
 }
 
-/** Ask a yes/no question, as click.confirm did: `[y/N]`, default no. */
-export async function confirm(question: string, defaultYes = false): Promise<boolean> {
-  const hint = defaultYes ? '[Y/n]' : '[y/N]';
-  const answer = (await input.readLine(`${renderMarkup(question, sink.color)} ${hint}: `))
-    .trim()
-    .toLowerCase();
-  if (!answer) return defaultYes;
-  return answer === 'y' || answer === 'yes';
+/** Read a line from the user: see InputSource.readLine. `prompt` is markup. */
+export function readLine(prompt: string): Promise<string | null> {
+  return input.readLine(renderMarkup(prompt, sink.color));
 }
 
 /** All of stdin, for commands that read a payload from `-`. */

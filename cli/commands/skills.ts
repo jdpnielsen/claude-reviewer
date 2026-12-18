@@ -3,8 +3,8 @@ import os from 'os';
 import path from 'path';
 import { Option, type Command } from 'commander';
 
-import { REPO_ROOT, exit, resolveRepo } from '../context';
-import { confirm, escape, print, table } from '../output';
+import { REPO_ROOT, confirm, exit, resolveRepo } from '../context';
+import { escape, print, table } from '../output';
 
 /**
  * The Claude Code skills bundled with claude-reviewer, e.g.
@@ -108,6 +108,7 @@ export function register(program: Command): void {
             !options.force &&
             !(await confirm(
               `'${escape(name)}' is already installed at ${escape(dest)} — overwrite?`,
+              '--force',
             ))
           ) {
             print(`[dim]Skipped ${escape(name)}[/dim]`);
