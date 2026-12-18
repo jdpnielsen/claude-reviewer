@@ -39,7 +39,7 @@ export default function CollapsibleDescription({ description }: { description: s
         </Group>
       }
     >
-      <MarkdownContent>{description}</MarkdownContent>
+      <MarkdownContent githubRefs>{description}</MarkdownContent>
     </Spoiler>
   );
 }

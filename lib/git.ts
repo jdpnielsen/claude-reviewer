@@ -5,6 +5,7 @@ import path from 'path';
 import { simpleGit, SimpleGit } from 'simple-git';
 
 import { planAutosquash, squashMessages, type AutosquashKind } from './autosquash';
+import { parseGitHubRemote } from './github-refs';
 
 const FIELD_SEP = '\x1f';
 
@@ -991,6 +992,29 @@ export function isPRCommit(
   if (listCommits(repoPath, baseCommit, headCommit).some((c) => c.sha === sha)) return true;
   const preview = getAutosquashPreview(repoPath, baseCommit, headCommit);
   return preview.error === null && preview.commits.some((c) => c.sha === sha);
+}
+
+// The GitHub repo ("owner/name") of the repo's origin remote, or null when it
+// has no origin or origin is not on GitHub. Cached per repo path: the PR page
+// polls the route that calls it every few seconds, and a remote rarely
+// changes while the server runs.
+const githubRepos = new Map<string, string | null>();
+export function getGitHubRepo(repoPath: string): string | null {
+  if (!githubRepos.has(repoPath)) {
+    let repo: string | null = null;
+    try {
+      const url = execFileSync('git', ['remote', 'get-url', 'origin'], {
+        cwd: repoPath,
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      repo = parseGitHubRemote(url);
+    } catch {
+      // No origin remote.
+    }
+    githubRepos.set(repoPath, repo);
+  }
+  return githubRepos.get(repoPath) ?? null;
 }
 
 export function getGitUserIdentity(): { name: string | null; email: string | null } {

@@ -952,6 +952,44 @@ export function getUnresolvedCommentCounts(prIds: number[]): Map<number, number>
   return new Map(rows.map((r) => [r.pr_id, r.count]));
 }
 
+export type LinkedPR = { uuid: string; title: string; status: PullRequestStatus };
+
+// A comment or a reply, with the thread it belongs to: a reply's link opens
+// its comment's thread.
+export type LinkedComment = {
+  uuid: string;
+  pr_uuid: string;
+  thread_uuid: string;
+  commit_sha: string | null;
+  file_path: string;
+  content: string;
+};
+
+// The PRs, comments and replies whose uuid is in `uuids`, for linking the
+// ones whose ids appear in a PR's description, comments and replies.
+export function getLinkedRefs(uuids: string[]): { prs: LinkedPR[]; comments: LinkedComment[] } {
+  if (uuids.length === 0) return { prs: [], comments: [] };
+  const db = getDatabase();
+  const placeholders = uuids.map(() => '?').join(',');
+  const prs = db
+    .prepare(`SELECT uuid, title, status FROM pull_requests WHERE uuid IN (${placeholders})`)
+    .all(...uuids) as LinkedPR[];
+  const comments = db
+    .prepare(
+      `SELECT c.uuid, p.uuid AS pr_uuid, c.uuid AS thread_uuid, c.commit_sha, c.file_path, c.content
+       FROM comments c JOIN pull_requests p ON p.id = c.pr_id
+       WHERE c.uuid IN (${placeholders})
+       UNION ALL
+       SELECT r.uuid, p.uuid, c.uuid, c.commit_sha, c.file_path, r.content
+       FROM comment_replies r
+       JOIN comments c ON c.id = r.comment_id
+       JOIN pull_requests p ON p.id = c.pr_id
+       WHERE r.uuid IN (${placeholders})`,
+    )
+    .all(...uuids, ...uuids) as LinkedComment[];
+  return { prs, comments };
+}
+
 // Every open (pending, approved or changes_requested) PR in a repo, oldest
 // first - the input lib/stack.ts derives stacks from, mirroring the CLI's
 // db.list_open_prs().
@@ -1349,6 +1387,34 @@ export function lookupCommitRelocation(prUuid: string, oldSha: string): string |
     .get(prUuid, oldSha) as { new_sha: string } | undefined;
 
   return row?.new_sha ?? null;
+}
+
+// The commit each of `shas` (full or abbreviated) of a rewritten commit
+// became, when that is one of `current`, the PR's commits. A SHA that
+// abbreviates more than one rewritten commit is left out. One lookup is
+// enough: upsertCommitRelocation collapses chains.
+export function resolveRelocatedCommits(
+  prUuid: string,
+  shas: string[],
+  current: Set<string>,
+): Record<string, string> {
+  if (shas.length === 0) return {};
+  const db = getDatabase();
+  const rows = db
+    .prepare(
+      `SELECT cr.old_sha, cr.new_sha FROM commit_relocations cr
+       JOIN pull_requests pr ON pr.id = cr.pr_id
+       WHERE pr.uuid = ?`,
+    )
+    .all(prUuid) as { old_sha: string; new_sha: string }[];
+  const resolved: Record<string, string> = {};
+  for (const sha of shas) {
+    const matches = rows.filter((r) => r.old_sha.startsWith(sha));
+    if (matches.length === 1 && current.has(matches[0].new_sha)) {
+      resolved[sha] = matches[0].new_sha;
+    }
+  }
+  return resolved;
 }
 
 // =============================================================================

@@ -500,6 +500,17 @@ textarea {
   text-decoration: underline;
 }
 
+/* A linked SHA or other code span is set in the link's color, as on GitHub. */
+.markdown-body a .inline-code {
+  color: inherit;
+}
+
+/* "→ d4a9bc1" after the SHA of a rewritten commit (see remarkGitHubRefs). */
+.markdown-body a .ref-rewritten-as {
+  margin-left: 0.3em;
+  color: var(--gh-fg-muted);
+}
+
 .markdown-body table {
   border-collapse: collapse;
   margin: 1rem 0;
