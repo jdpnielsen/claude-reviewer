@@ -16,6 +16,7 @@ import classes from './CommitSelector.module.css';
 import type { CommitInfo } from '@/app/prs/[id]/types';
 import { commitNeighbours } from '@/app/prs/[id]/utils';
 import type { AbsorbedCommit } from '@/lib/git';
+import { HOTKEYS, hotkeyLabel } from '@/lib/keyboard';
 
 // Green tint for a commit's icon once every file it touches has a current
 // reviewed mark (see reviewedCommits on PRData / the GET /api/prs/[id]
@@ -199,13 +200,14 @@ export default function CommitSelector({
 // step within this PR.
 function StackLinkButton({ link, direction }: { link: StackLink; direction: 'previous' | 'next' }) {
   const label = `${direction === 'previous' ? 'Previous' : 'Next'} PR: ${link.title}`;
+  const hotkey = direction === 'previous' ? HOTKEYS.previousPR : HOTKEYS.nextPR;
   return (
     <ActionIcon
       component={Link}
       href={link.href}
       variant="default"
       size="input-xs"
-      title={label}
+      title={`${label} (${hotkeyLabel(hotkey)})`}
       aria-label={label}
     >
       {direction === 'previous' ? <ArrowLeftToLine size={14} /> : <ArrowRightToLine size={14} />}

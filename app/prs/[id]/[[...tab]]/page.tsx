@@ -13,6 +13,7 @@ import { useContextLines } from '@/app/prs/[id]/hooks/useContextLines';
 import { useFileExpansion } from '@/app/prs/[id]/hooks/useFileExpansion';
 import { useHeightVariable } from '@/app/prs/[id]/hooks/useHeightVariable';
 import { useReviewKeyboard } from '@/app/prs/[id]/hooks/useReviewKeyboard';
+import { useStackKeyboard } from '@/app/prs/[id]/hooks/useStackKeyboard';
 import { prCommands } from '@/app/prs/[id]/pr-commands';
 import {
   useAddCommentMutation,
@@ -39,6 +40,7 @@ import {
   findReviewedMark,
   commitNeighbours,
   findReviewedMessageMark,
+  prTabHref,
   shouldCollapseByDefault,
 } from '@/app/prs/[id]/utils';
 import { CommentThreadContext } from '@/components/pr/comments/CommentThreadContext';
@@ -605,19 +607,22 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     }
   };
 
-  // The commit selector's buttons past either end of the commits open the
-  // adjacent PR in the stack, on the commit getAdjacentPRs picked.
-  // From the "All commits" view, the commit selector's links open the
-  // adjacent PRs' "All commits" views too.
+  // The adjacent PRs in the stack, on the same tab, for the commit
+  // selector's buttons past either end of the commits, the "," and "." keys
+  // and the command palette. They open the commit getAdjacentPRs picked, or
+  // from the "All commits" view, the adjacent PRs' "All commits" views too.
   const stackLink = (adjacent: AdjacentPR | null | undefined) =>
     adjacent && {
       title: adjacent.title,
-      href: `/prs/${adjacent.uuid}${buildQuery({
-        commit: displayedCommitSha === null ? null : adjacent.commit,
-      })}`,
+      href: prTabHref(
+        adjacent.uuid,
+        activeTab,
+        displayedCommitSha === null ? null : adjacent.commit,
+      ),
     };
   const previousPR = stackLink(data?.adjacentPRs?.previous);
   const nextPR = stackLink(data?.adjacentPRs?.next);
+  useStackKeyboard(previousPR, nextPR, router.push);
 
   // The commits on either side for the "u" and "i" keys, or past either end,
   // the adjacent PRs, as the commit selector's buttons step.

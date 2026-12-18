@@ -7,6 +7,8 @@ import type {
   ReviewedMark,
   ReviewedMessageMark,
 } from './types';
+import type { PRViewTab } from '@/components/pr/header/PRTabs';
+import { buildQuery } from '@/lib/api-client';
 import { CommentTargetType, LineType, ReviewedTarget, ReviewedVia } from '@/lib/enum';
 
 // Limit lines rendered per file for performance on large diffs.
@@ -661,3 +663,8 @@ export const commitNeighbours = <T extends { sha: string }>(
     next: index >= 0 && index < commits.length - 1 ? commits[index + 1] : null,
   };
 };
+
+// The URL of a PR's tab, with the commit selected when there is one. The
+// Files tab is the PR's own URL.
+export const prTabHref = (uuid: string, tab: PRViewTab, commit: string | null): string =>
+  `/prs/${uuid}${tab === 'files' ? '' : `/${tab}`}${buildQuery({ commit })}`;

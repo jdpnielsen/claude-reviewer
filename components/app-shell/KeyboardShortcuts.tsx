@@ -28,6 +28,12 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
     ],
   },
   {
+    title: 'Pull request',
+    shortcuts: [
+      { hotkeys: [HOTKEYS.nextPR, HOTKEYS.previousPR], action: 'Next or previous PR in the stack' },
+    ],
+  },
+  {
     title: 'Files changed',
     shortcuts: [
       { hotkeys: [HOTKEYS.nextFile, HOTKEYS.previousFile], action: 'Next or previous file' },
