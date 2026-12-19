@@ -148,6 +148,25 @@ describe('list', () => {
     expect(result.code).toBe(2);
   });
 
+  test("shows whether each open PR's branch is pushed", async () => {
+    const repo = makeRepo();
+    const remote = `${repo}-remote.git`;
+    git(repo, ['init', '-q', '--bare', remote]);
+    git(repo, ['remote', 'add', 'origin', remote]);
+    git(repo, ['branch', 'pushed']);
+    git(repo, ['branch', 'local']);
+    git(repo, ['push', '-q', '-u', 'origin', 'pushed']);
+    createPR(repo, 'Pushed one', 'main', 'pushed', 'a', 'b', 'd');
+    createPR(repo, 'Local one', 'main', 'local', 'a', 'b', 'd');
+
+    const result = await runCli(['list'], { cwd: repo });
+
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('Remote');
+    expect(flat(result.output)).toMatch(/Pushed one .*pushed .*pending .*in sync/);
+    expect(flat(result.output)).toMatch(/Local one .*local .*pending .*not pushed/);
+  });
+
   test('suggests --all when the repository has no PRs', async () => {
     const repo = makeRepo();
 
@@ -256,6 +275,9 @@ describe('show', () => {
     expect(result.output).toContain('Title: Show me');
     expect(result.output).toContain('Status: pending');
     expect(result.output).toContain('Branch: feature -> main');
+    expect(result.output).toContain(
+      'Remote: Push status unknown: the repository, the branch or a remote is missing',
+    );
     expect(result.output).toContain('A description');
     expect(result.output).toContain('Comments: 2 (1 unresolved)');
     expect(result.output).toContain('diff --git a/big.txt b/big.txt');
