@@ -19,12 +19,13 @@ import {
   type Comment,
   type PullRequest,
 } from '../../lib/database';
-import { CommentRelocationStatus, PullRequestStatus } from '../../lib/enum';
+import { CommentRelocationStatus, PullRequestStatus, PushStatus } from '../../lib/enum';
 import {
   checkoutRef,
   currentRef,
   deleteBranch,
   forkPoint,
+  getPushStatus,
   getRefDiff,
   hasUncommittedChanges,
   isAncestor,
@@ -35,9 +36,10 @@ import {
 } from '../../lib/git';
 import { sameChanges } from '../../lib/patch-hash';
 import { statusAfterUpdate } from '../../lib/pr-sync';
+import { describePushStatus, pushStatusLabel, type PushInfo } from '../../lib/push-status';
 import { shortSha } from '../../lib/short-sha';
 import { getStack, type StackEntry } from '../../lib/stack';
-import { findChildren, findParent, groupStacks } from '../../lib/stack-grouping';
+import { findChildren, findParent, groupStacks, isOpenStatus } from '../../lib/stack-grouping';
 import { printComment } from '../comment-format';
 import {
   DEFAULT_PORT,
@@ -65,6 +67,21 @@ export const STATUS_COLORS: Record<PullRequestStatus, string> = {
 function statusMarkup(status: PullRequestStatus): string {
   const color = STATUS_COLORS[status] ?? 'white';
   return `[${color}]${status}[/${color}]`;
+}
+
+const PUSH_STATUS_STYLES: Record<PushStatus, string> = {
+  [PushStatus.NotPushed]: 'dim',
+  [PushStatus.RemoteDeleted]: 'red',
+  [PushStatus.InSync]: 'green',
+  [PushStatus.Ahead]: 'yellow',
+  [PushStatus.Behind]: 'yellow',
+  [PushStatus.Diverged]: 'yellow',
+  [PushStatus.Unknown]: 'dim',
+};
+
+function pushMarkup(push: PushInfo, text = pushStatusLabel(push)): string {
+  const style = PUSH_STATUS_STYLES[push.status];
+  return `[${style}]${escape(text)}[/${style}]`;
 }
 
 // -----------------------------------------------------------------------------
@@ -467,15 +484,17 @@ function deletePRBranch(pr: PullRequest, repoPath: string, force: boolean): bool
 }
 
 /** Print a stack as an indented tree on its root's base branch, marking the
- * current PR and any PR whose parent has moved on without it. */
+ * current PR and any PR whose parent has moved on without it, with each PR's
+ * push status. */
 function printStack(current: PullRequest, stack: StackEntry[]): void {
   print(`\n[bold]Stack[/bold] [dim](on ${escape(stack[0].base_ref)})[/dim]`);
   for (const entry of stack) {
     const marker = entry.uuid === current.uuid ? '[bold cyan]→[/bold cyan]' : ' ';
     const stale = entry.stale ? ' [yellow]needs restack[/yellow]' : '';
+    const push = entry.push ? ` ${pushMarkup(entry.push)}` : '';
     print(
       `${marker} ${'  '.repeat(entry.depth)}#${entry.uuid} ${escape(entry.title)} ` +
-        `[dim](${escape(entry.head_ref)})[/dim] ${statusMarkup(entry.status)}${stale}`,
+        `[dim](${escape(entry.head_ref)})[/dim] ${statusMarkup(entry.status)}${stale}${push}`,
     );
   }
 }
@@ -630,11 +649,16 @@ function list(options: ListOptions): void {
   const rows = orderByStack(prs).map(([pr, depth]) => {
     const stackPrefix = depth ? '  '.repeat(depth - 1) + '└─ ' : '';
     const shortTitle = pr.title.slice(0, 40) + (pr.title.length > 40 ? '...' : '');
+    // Closing a PR can delete its branch, so only an open PR's is compared.
+    const remote = isOpenStatus(pr.status)
+      ? pushMarkup(getPushStatus(pr.repo_path, pr.head_ref))
+      : '[dim]-[/dim]';
     return [
       `[cyan]${pr.uuid}[/cyan]`,
       escape(stackPrefix + shortTitle),
       `[dim]${escape(pr.head_ref)}[/dim]`,
       `[bold]${statusMarkup(pr.status)}[/bold]`,
+      remote,
       `[dim]${pr.updated_at ? String(pr.updated_at).slice(0, 16) : '-'}[/dim]`,
     ];
   });
@@ -645,6 +669,7 @@ function list(options: ListOptions): void {
       { header: 'Title' },
       { header: 'Branch' },
       { header: 'Status' },
+      { header: 'Remote' },
       { header: 'Updated' },
     ],
     rows,
@@ -879,12 +904,14 @@ function restack(prId: string, options: { repo?: string }): void {
 
 function show(prId: string): void {
   const pr = requirePR(prId);
+  const push = isOpenStatus(pr.status) ? getPushStatus(pr.repo_path, pr.head_ref) : null;
 
   let info =
     `[bold]Title:[/bold] ${escape(pr.title)}\n` +
     `[bold]Status:[/bold] ${statusMarkup(pr.status)}\n` +
     `[bold]Repository:[/bold] ${escape(pr.repo_path)}\n` +
     `[bold]Branch:[/bold] ${escape(pr.head_ref)} -> ${escape(pr.base_ref)}\n` +
+    (push ? `[bold]Remote:[/bold] ${pushMarkup(push, describePushStatus(push))}\n` : '') +
     `[bold]Created:[/bold] ${pr.created_at}\n` +
     `[bold]Updated:[/bold] ${pr.updated_at}`;
   if (pr.description) info += `\n\n[bold]Description:[/bold]\n${escape(pr.description)}`;
