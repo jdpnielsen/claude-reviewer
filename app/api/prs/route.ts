@@ -8,7 +8,8 @@ import {
   toPublicPR,
 } from '@/lib/database';
 import type { PullRequest } from '@/lib/database';
-import { GitManager, countCommits, isRepoAvailable } from '@/lib/git';
+import { GitManager, countCommits, getPushStatus, isRepoAvailable } from '@/lib/git';
+import { isOpenStatus } from '@/lib/stack-grouping';
 
 // null when it can't be answered - the checkout is gone, or a commit the PR
 // was stored against no longer exists in it - so the list shows nothing
@@ -20,6 +21,12 @@ function commitCountOrNull(pr: PullRequest): number | null {
   } catch {
     return null;
   }
+}
+
+// Only an open PR's branch is compared with its remote: closing a PR can
+// delete its branch, which would leave every closed PR's status unknown.
+function pushStatusOrNull(pr: PullRequest) {
+  return isOpenStatus(pr.status) ? getPushStatus(pr.repo_path, pr.head_ref) : null;
 }
 
 // GET /api/prs - List all PRs
@@ -40,6 +47,7 @@ export async function GET(req: NextRequest) {
       prs: prs.map((pr) => ({
         ...toPublicPR(pr),
         commit_count: commitCountOrNull(pr),
+        push_status: pushStatusOrNull(pr),
         unresolved_count: unresolved.get(pr.id) ?? 0,
       })),
     });

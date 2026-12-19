@@ -17,8 +17,10 @@ import {
   CommentTargetType,
   LineType,
   PullRequestStatus,
+  PushStatus,
 } from '../lib/enum';
 import type { SquashedCommit } from '../lib/git';
+import type { PushInfo } from '../lib/push-status';
 import type { StackEntry } from '../lib/stack';
 
 export const PR_ID = '3f2b9c1e-7a4d-4e8b-9c2f-1d5e6a7b8c9d';
@@ -276,6 +278,13 @@ export const autosquash: Extract<AutosquashView, { error: null }> = {
   sourceShas: commits.map((c) => c.sha),
 };
 
+export const pushStatus: PushInfo = {
+  status: PushStatus.Ahead,
+  remoteBranch: `origin/${pr.head_ref}`,
+  ahead: 1,
+  behind: 0,
+};
+
 export const stack: StackEntry[] = [
   {
     uuid: 'root-pr',
@@ -285,6 +294,12 @@ export const stack: StackEntry[] = [
     base_ref: 'main',
     depth: 0,
     stale: false,
+    push: {
+      status: PushStatus.InSync,
+      remoteBranch: 'origin/feature/line-items',
+      ahead: 0,
+      behind: 0,
+    },
   },
   {
     uuid: PR_ID,
@@ -294,6 +309,7 @@ export const stack: StackEntry[] = [
     base_ref: 'feature/line-items',
     depth: 1,
     stale: false,
+    push: pushStatus,
   },
   {
     uuid: 'child-pr',
@@ -303,6 +319,7 @@ export const stack: StackEntry[] = [
     base_ref: pr.head_ref,
     depth: 2,
     stale: true,
+    push: { status: PushStatus.NotPushed, remoteBranch: null, ahead: 0, behind: 0 },
   },
 ];
 
@@ -326,4 +343,5 @@ export const prData: PRData = {
   },
   linkedRefs: { prs: [], comments: [], relocatedCommits: {} },
   githubRepo: null,
+  pushStatus,
 };

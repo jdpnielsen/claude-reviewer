@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { fn } from 'storybook/test';
 
-import { pr } from '../../../.storybook/fixtures';
+import { pr, pushStatus } from '../../../.storybook/fixtures';
 import { PullRequestStatus } from '../../../lib/enum';
 import PRHeader from './PRHeader';
 
@@ -18,6 +18,7 @@ const meta = {
     syncing: false,
     deleting: false,
     repoAvailable: true,
+    pushStatus,
     onRequestAIReview: fn(),
     onClose: fn(),
     onReopen: fn(),

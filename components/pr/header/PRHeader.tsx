@@ -29,10 +29,12 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import type { PullRequest } from '@/app/prs/[id]/types';
 import PRStatusBadge from '@/components/shared/PRStatusBadge';
+import PushStatusBadge from '@/components/shared/PushStatusBadge';
 import CopyableText from '@/components/shared/ui/CopyableText';
 import { PullRequestStatus } from '@/lib/enum';
+import type { PushInfo } from '@/lib/push-status';
 
-interface PRHeaderProps {
+type PRHeaderProps = {
   pr: PullRequest;
   requestingAI: boolean;
   statusChanging: boolean;
@@ -41,6 +43,9 @@ interface PRHeaderProps {
   // False when the PR's checkout is gone - Sync and AI Review both shell out
   // to git in it, so they're disabled rather than left to fail.
   repoAvailable: boolean;
+  // How the PR's branch compares with its remote-tracking branch; null or
+  // left out when that isn't known.
+  pushStatus?: PushInfo | null;
   onRequestAIReview: () => void;
   // `merged` records that the branch landed elsewhere (e.g. on GitHub) -
   // nothing here merges it.
@@ -49,7 +54,7 @@ interface PRHeaderProps {
   onReopen: () => void;
   onSync: () => void;
   onDelete: () => void;
-}
+};
 
 export default function PRHeader({
   pr,
@@ -58,6 +63,7 @@ export default function PRHeader({
   syncing,
   deleting,
   repoAvailable,
+  pushStatus,
   onRequestAIReview,
   onClose,
   onReopen,
@@ -245,6 +251,7 @@ export default function PRHeader({
             {pr.head_ref}
           </CopyableText>
         </Code>
+        {pushStatus && <PushStatusBadge push={pushStatus} />}
       </Group>
     </Box>
   );
