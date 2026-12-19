@@ -5,7 +5,9 @@ import path from 'path';
 import { simpleGit, SimpleGit } from 'simple-git';
 
 import { planAutosquash, squashMessages, type AutosquashKind } from './autosquash';
+import { PushStatus } from './enum';
 import { parseGitHubRemote } from './github-refs';
+import type { PushInfo } from './push-status';
 import { shortSha } from './short-sha';
 
 const FIELD_SEP = '\x1f';
@@ -1016,6 +1018,104 @@ export function getGitHubRepo(repoPath: string): string | null {
     githubRepos.set(repoPath, repo);
   }
   return githubRepos.get(repoPath) ?? null;
+}
+
+const REMOTES_PREFIX = 'refs/remotes/';
+
+function pushInfo(status: PushStatus, remoteRef: string | null, ahead = 0, behind = 0): PushInfo {
+  const remoteBranch = remoteRef?.startsWith(REMOTES_PREFIX)
+    ? remoteRef.slice(REMOTES_PREFIX.length)
+    : remoteRef;
+  return { status, remoteBranch, ahead, behind };
+}
+
+function readGit(cwd: string, args: string[]): string | null {
+  try {
+    return execFileSync('git', args, {
+      cwd,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+// The remote `git push` would use for a branch with no push destination
+// configured: remote.pushDefault, else the only remote, else "origin".
+function defaultPushRemote(cwd: string): string | null {
+  const remotes = (readGit(cwd, ['remote']) ?? '').split('\n').filter(Boolean);
+  const pushDefault = readGit(cwd, ['config', '--get', 'remote.pushDefault']);
+  if (pushDefault && remotes.includes(pushDefault)) return pushDefault;
+  if (remotes.length === 1) return remotes[0];
+  return remotes.includes('origin') ? 'origin' : null;
+}
+
+/**
+ * How local branch `branch` compares with the remote-tracking branch it is
+ * pushed to. Reads only refs on disk, without network access, so the result
+ * is as recent as the last fetch or push.
+ *
+ * The remote-tracking branch is the branch's push destination (`%(push)`,
+ * which follows push.default and the pushRemote settings), else its upstream,
+ * else `<remote>/<branch>` on the remote from defaultPushRemote. Returns
+ * Unknown rather than throwing when git can't answer.
+ */
+export function getPushStatus(repoPath: string, branch: string): PushInfo {
+  if (!isRepoAvailable(repoPath)) return pushInfo(PushStatus.Unknown, null);
+  const cwd = repoPath;
+  const localRef = `refs/heads/${branch}`;
+
+  // for-each-ref matches its pattern as a prefix or glob, so keep only the
+  // line for the branch itself.
+  const line = (
+    readGit(cwd, ['for-each-ref', '--format=%(refname)%00%(push)%00%(upstream)', localRef]) ?? ''
+  )
+    .split('\n')
+    .map((l) => l.split('\0'))
+    .find(([refname]) => refname === localRef);
+  if (!line) return pushInfo(PushStatus.Unknown, null);
+  const [, push, upstream] = line;
+
+  let remoteRef: string;
+  if (push.startsWith(REMOTES_PREFIX)) {
+    remoteRef = push;
+  } else if (upstream.startsWith(REMOTES_PREFIX)) {
+    remoteRef = upstream;
+  } else {
+    const remote = defaultPushRemote(cwd);
+    if (!remote) return pushInfo(PushStatus.Unknown, null);
+    remoteRef = `${REMOTES_PREFIX}${remote}/${branch}`;
+  }
+
+  const exists = (ref: string) =>
+    readGit(cwd, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) !== null;
+  if (!exists(remoteRef)) {
+    // An upstream is set by a push or by tracking a remote branch, so one
+    // that no longer exists was deleted on the remote and then pruned.
+    if (upstream.startsWith(REMOTES_PREFIX) && !exists(upstream)) {
+      return pushInfo(PushStatus.RemoteDeleted, upstream);
+    }
+    return pushInfo(PushStatus.NotPushed, null);
+  }
+
+  const counts = readGit(cwd, [
+    'rev-list',
+    '--left-right',
+    '--count',
+    `${localRef}...${remoteRef}`,
+  ]);
+  if (counts === null) return pushInfo(PushStatus.Unknown, remoteRef);
+  const [ahead, behind] = counts.split(/\s+/).map(Number);
+  const status =
+    ahead && behind
+      ? PushStatus.Diverged
+      : ahead
+        ? PushStatus.Ahead
+        : behind
+          ? PushStatus.Behind
+          : PushStatus.InSync;
+  return pushInfo(status, remoteRef, ahead, behind);
 }
 
 export function getGitUserIdentity(): { name: string | null; email: string | null } {

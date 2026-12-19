@@ -108,3 +108,21 @@ export const ReviewedVia = {
   Changes: 'changes',
 } as const;
 export type ReviewedVia = (typeof ReviewedVia)[keyof typeof ReviewedVia];
+
+// How a PR's branch compares with the remote-tracking branch it is pushed to
+// (see getPushStatus in lib/git.ts).
+export const PushStatus = {
+  // The branch has no remote-tracking branch.
+  NotPushed: 'not_pushed',
+  // The branch's upstream is set, but its remote-tracking branch no longer
+  // exists, as after `git fetch --prune` once the remote branch is deleted.
+  RemoteDeleted: 'remote_deleted',
+  InSync: 'in_sync',
+  Ahead: 'ahead',
+  Behind: 'behind',
+  Diverged: 'diverged',
+  // The repository or the local branch is missing, or the repository has no
+  // remote.
+  Unknown: 'unknown',
+} as const;
+export type PushStatus = (typeof PushStatus)[keyof typeof PushStatus];
