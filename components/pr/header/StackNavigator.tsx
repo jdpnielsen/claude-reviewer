@@ -5,6 +5,7 @@ import { AlertTriangle, GitPullRequest, Layers } from 'lucide-react';
 import Link from 'next/link';
 
 import classes from './StackNavigator.module.css';
+import PushStatusBadge from '@/components/shared/PushStatusBadge';
 import StackRail from '@/components/shared/StackRail';
 import CopyableText from '@/components/shared/ui/CopyableText';
 import { statusConfig } from '@/lib/pr-status';
@@ -105,6 +106,7 @@ export default function StackNavigator({ stack, currentUuid }: StackNavigatorPro
                   <span>
                     {entry.base_ref} ← {entry.head_ref}
                   </span>
+                  {entry.push && <PushStatusBadge push={entry.push} size={13} />}
                 </Group>
                 {parent && (
                   <Text size="13px" mt="xs" c="var(--gh-attention-fg)">

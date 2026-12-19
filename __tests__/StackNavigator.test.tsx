@@ -6,7 +6,7 @@
 import { render, screen, within } from '../test-config/render';
 import type { PRData } from '@/app/prs/[id]/types';
 import StackNavigator from '@/components/pr/header/StackNavigator';
-import { PullRequestStatus } from '@/lib/enum';
+import { PullRequestStatus, PushStatus } from '@/lib/enum';
 
 type Stack = NonNullable<PRData['stack']>;
 
@@ -24,6 +24,7 @@ const entry = (
   base_ref,
   depth,
   stale,
+  push: null,
 });
 
 describe('StackNavigator', () => {
@@ -68,5 +69,23 @@ describe('StackNavigator', () => {
     ];
     render(<StackNavigator stack={branching} currentUuid="aaaa1111" />);
     expect(screen.getByText('claude-reviewer restack aaaa1111')).toBeInTheDocument();
+  });
+
+  test("shows each PR's push status, with the remote branch and counts in its label", () => {
+    const pushed: Stack = [
+      {
+        ...entry('aaaa1111', 'main', 'feat-a', 0),
+        push: { status: PushStatus.Diverged, remoteBranch: 'origin/feat-a', ahead: 2, behind: 1 },
+      },
+      entry('bbbb2222', 'feat-a', 'feat-b', 1),
+    ];
+    render(<StackNavigator stack={pushed} currentUuid="aaaa1111" />);
+    const [a, b] = screen.getAllByRole('listitem');
+    expect(
+      within(a).getByRole('img', {
+        name: /^Diverged from origin\/feat-a: 2 commits ahead, 1 commit behind/,
+      }),
+    ).toHaveTextContent('2 ahead, 1 behind');
+    expect(within(b).queryByRole('img')).toBeNull();
   });
 });

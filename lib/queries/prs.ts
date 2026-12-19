@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { apiClient, buildQuery } from '@/lib/api-client';
 import type { PullRequestStatus } from '@/lib/enum';
+import type { PushInfo } from '@/lib/push-status';
 
 export interface PullRequest {
   uuid: string;
@@ -15,6 +16,9 @@ export interface PullRequest {
   updated_at: string;
   // null when the PR's checkout is gone, so the count can't be read from git.
   commit_count: number | null;
+  // How the branch compares with its remote-tracking branch (see
+  // getPushStatus). null for a closed or merged PR.
+  push_status: PushInfo | null;
   unresolved_count: number;
 }
 

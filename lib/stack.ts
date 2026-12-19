@@ -1,5 +1,6 @@
 import { getPRByUuid, listOpenPRs, type PullRequest } from './database';
-import { isAncestor, listCommits } from './git';
+import { getPushStatus, isAncestor, listCommits } from './git';
+import type { PushInfo } from './push-status';
 import { findChildren, findParent, isOpenStatus } from './stack-grouping';
 
 // Server-side stack derivation - see lib/stack-grouping.ts for the rule.
@@ -15,6 +16,9 @@ export interface StackEntry {
   // isn't an ancestor of this PR's head) - `claude-reviewer restack` fixes it.
   // Always false for the root.
   stale: boolean;
+  // How the PR's branch compares with its remote-tracking branch, or null
+  // when `checkStale` is false.
+  push: PushInfo | null;
 }
 
 export function getParent(pr: PullRequest): PullRequest | null {
@@ -33,7 +37,8 @@ export function isStale(repoPath: string, parentRef: string, childRef: string): 
 
 // The whole stack `pr` belongs to, flattened depth-first from its root, or
 // null when it isn't stacked (a closed/merged PR never is). `checkStale`
-// runs git per entry, so pass false when the repo may be unavailable.
+// runs git per entry, for `stale` and `push`, so pass false when the repo may
+// be unavailable.
 export function getStack(pr: PullRequest, checkStale = true): StackEntry[] | null {
   if (!isOpenStatus(pr.status)) return null;
   const open = listOpenPRs(pr.repo_path);
@@ -59,6 +64,7 @@ export function getStack(pr: PullRequest, checkStale = true): StackEntry[] | nul
       base_ref: node.base_ref,
       depth,
       stale: checkStale && parent !== null && isStale(pr.repo_path, parent.head_ref, node.head_ref),
+      push: checkStale ? getPushStatus(pr.repo_path, node.head_ref) : null,
     });
     for (const child of findChildren(node, open)) visit(child, node, depth + 1);
   };

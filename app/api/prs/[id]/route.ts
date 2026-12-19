@@ -26,6 +26,7 @@ import {
   getCommitDiff,
   getCommitMessageHash,
   getGitHubRepo,
+  getPushStatus,
   isRepoAvailable,
   type AutosquashPreview,
 } from '@/lib/git';
@@ -299,6 +300,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       adjacentPRs,
       linkedRefs,
       githubRepo: repoAvailable ? getGitHubRepo(pr.repo_path) : null,
+      pushStatus:
+        repoAvailable && isOpenStatus(pr.status) ? getPushStatus(pr.repo_path, pr.head_ref) : null,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';

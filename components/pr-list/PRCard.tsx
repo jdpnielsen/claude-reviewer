@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import classes from './PRCard.module.css';
 import PRStatusBadge from '@/components/shared/PRStatusBadge';
+import PushStatusBadge from '@/components/shared/PushStatusBadge';
 import StackRail from '@/components/shared/StackRail';
 import { formatRelativeDate } from '@/lib/format';
 import type { PullRequest } from '@/lib/queries/prs';
@@ -56,6 +57,7 @@ export default function PRCard({ pr, depth, guides, hasChildren }: PRCardProps) 
                 {pr.commit_count} {pr.commit_count === 1 ? 'commit' : 'commits'}
               </Group>
             )}
+            {pr.push_status && <PushStatusBadge push={pr.push_status} />}
             {pr.unresolved_count > 0 && (
               <Group component="span" gap={4} title="Open conversation threads">
                 <MessageSquare size={14} />

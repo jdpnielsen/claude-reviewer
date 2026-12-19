@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 
 import { PR_ID, stack } from '../../../.storybook/fixtures';
-import { PullRequestStatus } from '../../../lib/enum';
+import { PullRequestStatus, PushStatus } from '../../../lib/enum';
 import StackNavigator from './StackNavigator';
 
 const meta = {
@@ -30,6 +30,12 @@ export const Branching: Story = {
         base_ref: stack[1].head_ref,
         depth: 2,
         stale: false,
+        push: {
+          status: PushStatus.Diverged,
+          remoteBranch: 'origin/feature/totals-csv',
+          ahead: 2,
+          behind: 1,
+        },
       },
       {
         uuid: 'second-child-pr',
@@ -39,6 +45,12 @@ export const Branching: Story = {
         base_ref: stack[0].head_ref,
         depth: 1,
         stale: false,
+        push: {
+          status: PushStatus.RemoteDeleted,
+          remoteBranch: 'origin/feature/validate-items',
+          ahead: 0,
+          behind: 0,
+        },
       },
     ],
   },
