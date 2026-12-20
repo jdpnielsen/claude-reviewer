@@ -2,8 +2,8 @@ import { vi } from 'vitest';
 
 /**
  * Tests for the PR header: how its action buttons degrade when the PR's
- * checkout is gone (see isRepoAvailable in lib/git.ts) - Sync and AI Review
- * both shell out to git in the repo, so they have to be disabled; Close and
+ * checkout is gone (see isRepoAvailable in lib/git.ts) - Sync runs git in
+ * the repo, so it has to be disabled; Close and
  * Delete are database-only and must stay usable, since Delete is the only way
  * such a PR can be cleared out at all - plus that the branch info reads
  * target-first with both branches copyable.
@@ -34,12 +34,10 @@ function renderHeader(
   return render(
     <PRHeader
       pr={pr}
-      requestingAI={false}
       statusChanging={false}
       syncing={false}
       deleting={false}
       repoAvailable={repoAvailable}
-      onRequestAIReview={() => {}}
       onClose={onClose}
       onReopen={() => {}}
       onSync={() => {}}
@@ -55,19 +53,16 @@ describe('PRHeader', () => {
     renderHeader(true);
 
     expect(button('Sync')).toBeEnabled();
-    expect(button('AI Review')).toBeEnabled();
     expect(button('Close')).toBeEnabled();
     expect(button('Delete')).toBeEnabled();
   });
 
-  test('the git-backed actions are disabled once the repo is gone', () => {
+  test('Sync is disabled once the repo is gone', () => {
     renderHeader(false);
 
     expect(button('Sync')).toBeDisabled();
-    expect(button('AI Review')).toBeDisabled();
     // Explains itself rather than just going dead.
     expect(button('Sync').title).toContain('no longer exists');
-    expect(button('AI Review').title).toContain('no longer exists');
   });
 
   test('Close offers closing as merged or without merging', () => {

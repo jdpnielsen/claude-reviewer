@@ -262,30 +262,6 @@ export function worktreeForBranch(
   return null;
 }
 
-const FULL_SHA_PATTERN = /^[0-9a-f]{40}/;
-
-export function blameCommit(
-  repoPath: string,
-  headCommit: string,
-  filePath: string,
-  line: number,
-): string | null {
-  const cwd = repoPath;
-  try {
-    const output = execFileSync(
-      'git',
-      ['blame', '--porcelain', '-L', `${line},${line}`, headCommit, '--', filePath],
-      { cwd, encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024 },
-    );
-    const match = output.match(FULL_SHA_PATTERN);
-    return match ? match[0] : null;
-  } catch {
-    // File not found at this commit, invalid line number, etc. - the caller
-    // treats a null result as "couldn't attribute this line to a commit."
-    return null;
-  }
-}
-
 /**
  * The git blob hash of a file's content as of a specific commit/ref, or null
  * if the file doesn't exist there (deleted, not yet added, or renamed away).
@@ -352,7 +328,7 @@ export function getFileAtCommit(repoPath: string, sha: string, filePath: string)
   } catch {
     // The file doesn't exist at this commit (added later, deleted, renamed,
     // or the commit itself no longer exists) - null means "nothing to anchor
-    // against here," same convention as blameCommit.
+    // against here."
     return null;
   }
 }

@@ -19,7 +19,6 @@ import {
   GitPullRequest,
   RefreshCw,
   RotateCcw,
-  Sparkles,
   Trash2,
   XCircle,
   type LucideIcon,
@@ -36,17 +35,15 @@ import type { PushInfo } from '@/lib/push-status';
 
 type PRHeaderProps = {
   pr: PullRequest;
-  requestingAI: boolean;
   statusChanging: boolean;
   syncing: boolean;
   deleting: boolean;
-  // False when the PR's checkout is gone - Sync and AI Review both shell out
-  // to git in it, so they're disabled rather than left to fail.
+  // False when the PR's checkout is gone - Sync runs git in it, so it's
+  // disabled rather than left to fail.
   repoAvailable: boolean;
   // How the PR's branch compares with its remote-tracking branch; null or
   // left out when that isn't known.
   pushStatus?: PushInfo | null;
-  onRequestAIReview: () => void;
   // `merged` records that the branch landed elsewhere (e.g. on GitHub) -
   // nothing here merges it.
   // `deleteBranch` asks for the PR's local branch to be deleted after closing.
@@ -58,13 +55,11 @@ type PRHeaderProps = {
 
 export default function PRHeader({
   pr,
-  requestingAI,
   statusChanging,
   syncing,
   deleting,
   repoAvailable,
   pushStatus,
-  onRequestAIReview,
   onClose,
   onReopen,
   onSync,
@@ -193,20 +188,6 @@ export default function PRHeader({
                 </Menu>
               </>
             ))}
-          <Button
-            size="xs"
-            color="green"
-            onClick={onRequestAIReview}
-            disabled={requestingAI || !repoAvailable}
-            title={
-              repoAvailable
-                ? 'Request AI Review (with full codebase context)'
-                : `Can't review - ${repoGoneTitle}`
-            }
-            leftSection={icon(requestingAI, Sparkles)}
-          >
-            {requestingAI ? 'Reviewing...' : 'AI Review'}
-          </Button>
           {/* Database-only, so it stays enabled in every status and whether or
               not the repo is still there - the one action that can always
               clear a PR out. */}
