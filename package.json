@@ -21,7 +21,6 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.110.0",
     "@mantine/core": "^9.9.1",
     "@mantine/hooks": "^9.9.1",
     "@mantine/modals": "^9.9.1",

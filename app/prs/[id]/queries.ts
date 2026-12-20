@@ -487,9 +487,7 @@ type SubmitReviewParams = {
 };
 
 // Shows the review's status, here and in the stack of every PR stacked with
-// this one, and its summary comment before the request completes. A
-// review requesting changes can take a while: the server infers
-// preferences from the unresolved comments first.
+// this one, and its summary comment before the request completes.
 export function useSubmitReviewMutation(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
