@@ -42,6 +42,8 @@
     "tsx": "^4.23.15"
   },
   "devDependencies": {
+    "@argos-ci/storybook": "6.4.4",
+    "@storybook/addon-vitest": "11.0.5",
     "@storybook/nextjs-vite": "11.0.5",
     "@storybook/react": "11.0.5",
     "@testing-library/dom": "^10.4.1",
@@ -50,11 +52,12 @@
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/browser-playwright": "^4.1.10",
     "@vitest/coverage-v8": "^4.1.10",
     "jsdom": "^29.1.1",
     "oxfmt": "^0.58.0",
     "oxlint": "^1.73.0",
-    "playwright": "^1.61.1",
+    "playwright": "1.65.0",
     "postcss": "^8.5.35",
     "postcss-preset-mantine": "^1.18.0",
     "postcss-simple-vars": "^7.0.1",
