@@ -681,33 +681,6 @@ textarea {
   }
 }
 
-/* ============================================
-   Browse Page Styles
-   ============================================ */
-
-.browse-page {
-  padding: 0 2rem;
-}
-
-.browse-layout {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  gap: 1.5rem;
-  height: calc(100vh - 120px);
-  overflow: hidden;
-  margin-top: 1rem;
-}
-
-.browse-sidebar {
-  height: 100%;
-  overflow-y: auto;
-}
-
-/* Conversations List Page */
-.conversations-list-page {
-  max-width: 1200px;
-}
-
 /* Stack tree connectors (components/StackRail.tsx). A row using them sets
    position: relative plus the --rail-* variables. */
 .stack-rail {

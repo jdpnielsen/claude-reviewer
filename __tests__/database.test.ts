@@ -45,10 +45,6 @@ import {
   updateReplyContent,
   deleteReply,
   getCommentsWithReplies,
-  createRepoConversation,
-  addRepoConversationMessage,
-  listRepoConversations,
-  getRepoConversationWithMessages,
   getCommentByUuid,
   getCommentById,
   getReplyByUuid,
@@ -728,43 +724,6 @@ describe('Database Module', () => {
       expect(uuids).not.toContain(drop);
 
       expect(deleteReply(drop)).toBe(false);
-    });
-  });
-
-  describe('Repo Conversation Operations', () => {
-    test('createRepoConversation defaults to the default human author', () => {
-      const convUuid = createRepoConversation('/repo/conv', 'file.py', 10, 'first message');
-      const withMessages = getRepoConversationWithMessages(convUuid);
-      expect(withMessages?.messages[0].author).toBe(getDefaultHumanAuthor().name);
-      expect(withMessages?.messages[0].author_kind).toBe(AuthorKind.Human);
-    });
-
-    test("createRepoConversation with 'claude' hint attributes to the default agent", () => {
-      const convUuid = createRepoConversation(
-        '/repo/conv',
-        'file2.py',
-        5,
-        "claude's opening",
-        AuthorKind.Agent,
-      );
-      const withMessages = getRepoConversationWithMessages(convUuid);
-      expect(withMessages?.messages[0].author).toBe('claude');
-      expect(withMessages?.messages[0].author_kind).toBe(AuthorKind.Agent);
-    });
-
-    test("addRepoConversationMessage with 'claude' hint attributes to the default agent", () => {
-      const convUuid = createRepoConversation('/repo/conv', 'file3.py', 1, 'human message');
-      addRepoConversationMessage(convUuid, "claude's reply", AuthorKind.Agent);
-
-      const withMessages = getRepoConversationWithMessages(convUuid);
-      expect(withMessages?.messages[1].author).toBe('claude');
-      expect(withMessages?.messages[1].author_kind).toBe(AuthorKind.Agent);
-    });
-
-    test('listRepoConversations includes author_kind on each message', () => {
-      createRepoConversation('/repo/conv-list', 'file.py', 1, 'a message');
-      const list = listRepoConversations({ repoPath: '/repo/conv-list' });
-      expect(list[0].messages[0].author_kind).toBe(AuthorKind.Human);
     });
   });
 

@@ -13,6 +13,5 @@ export const sections: [directory: string, titlePrefix: string][] = [
   ['pr/files/diff', 'PR page/Files tab/Diff'],
   ['pr/conversation', 'PR page/Conversation tab'],
   ['pr', 'PR page'],
-  ['browse', 'Browse'],
   ['settings', 'Settings'],
 ];

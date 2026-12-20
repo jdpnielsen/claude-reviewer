@@ -62,13 +62,6 @@ When working on significant changes, use the local PR review system to get feedb
 | `close` | Close a PR; `--merged` once it was merged on GitHub |
 | `serve` | Start the web UI (http://localhost:41729) |
 
-## Browse Conversations
-
-The Browse feature (`localhost:41729/browse`) lets you explore and discuss any file in your repo, independent of PRs:
-
-1. **Start a conversation:** Click any line in the Browse view to start a discussion
-2. **Conversations track lines:** Even as code changes, conversations stay anchored to their original context
-
 ## Tips
 
 - Always create a feature branch before making a PR (can't PR from main to main)

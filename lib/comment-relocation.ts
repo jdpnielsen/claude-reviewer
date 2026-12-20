@@ -23,12 +23,9 @@ import { planReviewedFileMoves, type SyncRange } from './reviewed-marks';
 
 const SEARCH_RADIUS = 50;
 
-// Mirrors relocateAnchor in app/api/browse/file/route.ts (same three-tier
-// search: exact original line, then a +/- searchRadius exact match, then a
-// context-window match), generalized to a plain line array instead of a
-// RepoConversationWithMessages - this is a different domain (a git blob at a
-// specific commit, not a live working-tree file) so the code isn't shared,
-// but the algorithm and radius are kept identical for consistency.
+// Three-tier search over a git blob's lines at a specific commit: the exact
+// original line, then an exact match within SEARCH_RADIUS lines, then a
+// context-window match.
 function relocateLine(
   anchorContent: string,
   originalLine: number,
