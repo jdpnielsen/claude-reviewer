@@ -13,13 +13,6 @@ export const PullRequestStatus = {
 } as const;
 export type PullRequestStatus = (typeof PullRequestStatus)[keyof typeof PullRequestStatus];
 
-export const ConversationStatus = {
-  Active: 'active',
-  Orphaned: 'orphaned',
-  Resolved: 'resolved',
-} as const;
-export type ConversationStatus = (typeof ConversationStatus)[keyof typeof ConversationStatus];
-
 export const LineType = {
   Old: 'old',
   New: 'new',

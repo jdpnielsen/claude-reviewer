@@ -46,7 +46,6 @@ const preview: Preview = {
           'PR list',
           'PR page',
           ['Header', 'Comments', 'Files tab', ['Diff'], 'Conversation tab'],
-          'Browse',
           'Settings',
         ],
       },

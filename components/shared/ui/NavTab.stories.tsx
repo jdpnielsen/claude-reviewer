@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { AlertTriangle, FolderTree } from 'lucide-react';
+import { AlertTriangle, Settings } from 'lucide-react';
 
 import NavTab, { NavTabList } from './NavTab';
 
 const meta = {
   component: NavTab,
-  args: { href: '/browse', active: false, children: 'Browse' },
+  args: { href: '/settings', active: false, children: 'Settings' },
   decorators: [
     (Story) => (
       <NavTabList>
@@ -22,7 +22,7 @@ export const Default: Story = {};
 
 export const Active: Story = { args: { active: true } };
 
-export const WithIcon: Story = { args: { icon: <FolderTree size={16} /> } };
+export const WithIcon: Story = { args: { icon: <Settings size={16} /> } };
 
 export const WithCount: Story = { args: { children: 'Files changed', count: 12 } };
 

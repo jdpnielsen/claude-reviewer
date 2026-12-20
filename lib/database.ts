@@ -8,7 +8,6 @@ import {
   CommentRelocationStatus,
   CommentResolutionMode,
   CommentTargetType,
-  ConversationStatus,
   LineType,
   PullRequestStatus,
   ReviewAction,
@@ -193,41 +192,6 @@ export interface ReviewedCommitMessage {
   content_hash: string;
   message: string | null;
   marked_at: string;
-}
-
-// Repo-level conversations (independent of PRs)
-export interface RepoConversation {
-  id: number;
-  uuid: string;
-  repo_path: string;
-  file_path: string;
-  line_number: number;
-  anchor_content: string | null;
-  anchor_context_before: string | null;
-  anchor_context_after: string | null;
-  anchor_commit: string | null;
-  status: ConversationStatus;
-  file_exists: boolean;
-  current_line_number: number | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface RepoConversationMessage {
-  id: number;
-  uuid: string;
-  conversation_id: number;
-  author_id: number;
-  author: string;
-  author_kind: AuthorKind;
-  content: string;
-  created_at: string;
-}
-
-export interface RepoConversationWithMessages {
-  conversation: RepoConversation;
-  messages: RepoConversationMessage[];
-  message_count: number;
 }
 
 // Database path - shared by the CLI and the web app.
@@ -439,7 +403,10 @@ function initSchema(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_replies_comment ON comment_replies(comment_id);
 
-    -- Repo-level conversations (independent of PRs)
+    -- Repo-level conversations, from the removed Browse page. No code reads or
+    -- writes these tables any more. They stay so that the rows in an existing
+    -- database are not deleted, and deleteAuthor still counts the messages'
+    -- author_id references.
     CREATE TABLE IF NOT EXISTS repo_conversations (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         uuid TEXT UNIQUE NOT NULL,
@@ -1209,7 +1176,10 @@ export function addComment(
   authorKind: AuthorKind = AuthorKind.Human,
   options: AddCommentOptions = {},
 ): string {
-  // Resolved before getDatabase() - see createRepoConversation for why.
+  // Resolved before getDatabase(): getDefaultAgentAuthor/getDefaultHumanAuthor
+  // call getDatabase() too, and if that reconnects (getDatabase() checks the
+  // db file's mtime), a `db` reference taken before this point would point at
+  // a closed connection.
   const authorId =
     options.authorId ??
     (authorKind === AuthorKind.Agent ? getDefaultAgentAuthor() : getDefaultHumanAuthor()).id;
@@ -2020,233 +1990,6 @@ export function getCommentsWithReplies(
     comment,
     replies: getReplies(comment.uuid),
   }));
-}
-
-// =============================================================================
-// Repo Conversation Operations
-// =============================================================================
-
-export function createRepoConversation(
-  repoPath: string,
-  filePath: string,
-  lineNumber: number,
-  content: string,
-  authorKind: AuthorKind = AuthorKind.Human,
-  anchor?: {
-    content: string;
-    contextBefore: string;
-    contextAfter: string;
-    commit: string;
-  },
-): string {
-  const conversationUuid = generateUuid();
-  const messageUuid = generateUuid();
-  // Resolved before getDatabase() below: getDefaultAgentAuthor/getDefaultHumanAuthor
-  // call getDatabase() internally too, and if that triggers a reconnect (the
-  // db file's mtime check in getDatabase() detects a change), a `db`
-  // reference captured before this point would be left pointing at a
-  // now-closed connection.
-  const authorId = (
-    authorKind === AuthorKind.Agent ? getDefaultAgentAuthor() : getDefaultHumanAuthor()
-  ).id;
-  const db = getDatabase();
-
-  runTransaction(db, () => {
-    // Create conversation
-    db.prepare(`
-      INSERT INTO repo_conversations
-      (uuid, repo_path, file_path, line_number, anchor_content, anchor_context_before, anchor_context_after, anchor_commit, current_line_number)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      conversationUuid,
-      repoPath,
-      filePath,
-      lineNumber,
-      anchor?.content || null,
-      anchor?.contextBefore || null,
-      anchor?.contextAfter || null,
-      anchor?.commit || null,
-      lineNumber,
-    );
-
-    // Get the conversation id
-    const conv = db
-      .prepare('SELECT id FROM repo_conversations WHERE uuid = ?')
-      .get(conversationUuid) as { id: number };
-
-    // Create first message
-    db.prepare(`
-      INSERT INTO repo_conversation_messages (uuid, conversation_id, author_id, content)
-      VALUES (?, ?, ?, ?)
-    `).run(messageUuid, conv.id, authorId, content);
-  });
-  checkpoint();
-  return conversationUuid;
-}
-
-export function getRepoConversation(uuid: string): RepoConversation | null {
-  const db = getDatabase();
-  const row = db.prepare('SELECT * FROM repo_conversations WHERE uuid = ?').get(uuid);
-  return (row as RepoConversation | undefined) ?? null;
-}
-
-export function listRepoConversations(
-  options: {
-    repoPath: string;
-    filePath?: string;
-    status?: ConversationStatus | 'all';
-    limit?: number;
-  } = { repoPath: '' },
-): RepoConversationWithMessages[] {
-  const db = getDatabase();
-  const { repoPath, filePath, status = 'all', limit = 100 } = options;
-
-  let query = 'SELECT * FROM repo_conversations WHERE repo_path = ?';
-  const params: (string | number)[] = [repoPath];
-
-  if (filePath) {
-    query += ' AND file_path = ?';
-    params.push(filePath);
-  }
-
-  if (status !== 'all') {
-    query += ' AND status = ?';
-    params.push(status);
-  }
-
-  query += ' ORDER BY updated_at DESC LIMIT ?';
-  params.push(limit);
-
-  const conversations = db.prepare(query).all(...params) as unknown as RepoConversation[];
-
-  return conversations.map((conv) => {
-    const messages = db
-      .prepare(`
-      SELECT rcm.id, rcm.uuid, rcm.conversation_id, rcm.author_id, a.name AS author, a.kind AS author_kind, rcm.content, rcm.created_at
-      FROM repo_conversation_messages rcm
-      JOIN authors a ON a.id = rcm.author_id
-      WHERE rcm.conversation_id = ?
-      ORDER BY rcm.created_at ASC
-    `)
-      .all(conv.id) as unknown as RepoConversationMessage[];
-
-    return {
-      conversation: conv,
-      messages,
-      message_count: messages.length,
-    };
-  });
-}
-
-export function getRepoConversationWithMessages(uuid: string): RepoConversationWithMessages | null {
-  const db = getDatabase();
-  const conv = db.prepare('SELECT * FROM repo_conversations WHERE uuid = ?').get(uuid) as
-    | RepoConversation
-    | undefined;
-  if (!conv) return null;
-
-  const messages = db
-    .prepare(`
-    SELECT rcm.id, rcm.uuid, rcm.conversation_id, rcm.author_id, a.name AS author, a.kind AS author_kind, rcm.content, rcm.created_at
-    FROM repo_conversation_messages rcm
-    JOIN authors a ON a.id = rcm.author_id
-    WHERE rcm.conversation_id = ?
-    ORDER BY rcm.created_at ASC
-  `)
-    .all(conv.id) as unknown as RepoConversationMessage[];
-
-  return {
-    conversation: conv,
-    messages,
-    message_count: messages.length,
-  };
-}
-
-export function addRepoConversationMessage(
-  conversationUuid: string,
-  content: string,
-  authorKind: AuthorKind = AuthorKind.Human,
-): string {
-  const messageUuid = generateUuid();
-  // Resolved before getDatabase() below - see the matching comment in
-  // createRepoConversation for why this ordering matters.
-  const authorId = (
-    authorKind === AuthorKind.Agent ? getDefaultAgentAuthor() : getDefaultHumanAuthor()
-  ).id;
-  const db = getDatabase();
-
-  const conv = db
-    .prepare('SELECT id FROM repo_conversations WHERE uuid = ?')
-    .get(conversationUuid) as { id: number } | undefined;
-  if (!conv) throw new Error(`Conversation ${conversationUuid} not found`);
-
-  runTransaction(db, () => {
-    db.prepare(`
-      INSERT INTO repo_conversation_messages (uuid, conversation_id, author_id, content)
-      VALUES (?, ?, ?, ?)
-    `).run(messageUuid, conv.id, authorId, content);
-
-    db.prepare(`
-      UPDATE repo_conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?
-    `).run(conv.id);
-  });
-  checkpoint();
-  return messageUuid;
-}
-
-export function updateRepoConversationStatus(uuid: string, status: ConversationStatus): boolean {
-  const db = getDatabase();
-  const result = db
-    .prepare(`
-    UPDATE repo_conversations
-    SET status = ?, updated_at = CURRENT_TIMESTAMP
-    WHERE uuid = ?
-  `)
-    .run(status, uuid);
-  checkpoint();
-  return result.changes > 0;
-}
-
-export function updateRepoConversationAnchor(
-  uuid: string,
-  currentLineNumber: number | null,
-  fileExists: boolean = true,
-): boolean {
-  const db = getDatabase();
-  const result = db
-    .prepare(`
-    UPDATE repo_conversations
-    SET current_line_number = ?, file_exists = ?, updated_at = CURRENT_TIMESTAMP
-    WHERE uuid = ?
-  `)
-    .run(currentLineNumber, fileExists ? 1 : 0, uuid);
-  checkpoint();
-  return result.changes > 0;
-}
-
-export function getConversationCountsByFile(repoPath: string): Record<string, number> {
-  const db = getDatabase();
-  const rows = db
-    .prepare(`
-    SELECT file_path, COUNT(*) as count
-    FROM repo_conversations
-    WHERE repo_path = ? AND status != 'resolved'
-    GROUP BY file_path
-  `)
-    .all(repoPath) as Array<{ file_path: string; count: number }>;
-
-  const counts: Record<string, number> = {};
-  for (const row of rows) {
-    counts[row.file_path] = row.count;
-  }
-  return counts;
-}
-
-export function deleteRepoConversation(uuid: string): boolean {
-  const db = getDatabase();
-  const result = db.prepare('DELETE FROM repo_conversations WHERE uuid = ?').run(uuid);
-  checkpoint();
-  return result.changes > 0;
 }
 
 // =============================================================================

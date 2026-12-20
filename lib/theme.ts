@@ -168,10 +168,7 @@ const lightVariantDark = Object.fromEntries(
 );
 
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
-  variables: {
-    '--gh-claude': '#da7756',
-    '--gh-claude-emphasis': '#c45e3e',
-  },
+  variables: {},
   light: {
     ...lightVariantLight,
     '--mantine-color-text': 'var(--gh-fg)',
