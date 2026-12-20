@@ -902,13 +902,15 @@ export function getPRById(id: number): PullRequest | null {
 export function listPRs(
   options: {
     repoPath?: string;
+    // Only PRs whose repo_path is one of these; an empty list matches none.
+    repoPaths?: string[];
     status?: string;
     limit?: number;
     openOnly?: boolean;
   } = {},
 ): PullRequest[] {
   const db = getDatabase();
-  const { repoPath, status, limit = 50, openOnly = false } = options;
+  const { repoPath, repoPaths, status, limit = 50, openOnly = false } = options;
 
   let query = 'SELECT * FROM pull_requests WHERE 1=1';
   const params: (string | number)[] = [];
@@ -916,6 +918,12 @@ export function listPRs(
   if (repoPath) {
     query += ' AND repo_path = ?';
     params.push(repoPath);
+  }
+
+  if (repoPaths) {
+    if (repoPaths.length === 0) return [];
+    query += ` AND repo_path IN (${repoPaths.map(() => '?').join(',')})`;
+    params.push(...repoPaths);
   }
 
   if (status) {
@@ -934,6 +942,15 @@ export function listPRs(
   params.push(limit);
 
   return db.prepare(query).all(...params) as unknown as PullRequest[];
+}
+
+// Every distinct repo_path of a PR, for grouping into projects.
+export function listRepoPaths(): string[] {
+  const db = getDatabase();
+  const rows = db.prepare('SELECT DISTINCT repo_path FROM pull_requests').all() as {
+    repo_path: string;
+  }[];
+  return rows.map((row) => row.repo_path);
 }
 
 // Unresolved comment count per PR id, for the list page - one query for the

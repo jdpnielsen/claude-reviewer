@@ -6,13 +6,16 @@ import { useState } from 'react';
 
 import PRCard from '@/components/pr-list/PRCard';
 import PRListEmpty from '@/components/pr-list/PRListEmpty';
+import PRProjectFilter from '@/components/pr-list/PRProjectFilter';
 import PRStatusFilter from '@/components/pr-list/PRStatusFilter';
-import { usePRsQuery } from '@/lib/queries/prs';
+import { useProjectsQuery, usePRsQuery } from '@/lib/queries/prs';
 import { groupStacks } from '@/lib/stack-grouping';
 
 export default function Home() {
   const [statusFilter, setStatusFilter] = useState<string>('default');
-  const { data, isLoading } = usePRsQuery(statusFilter);
+  const [projectFilter, setProjectFilter] = useState<string | null>(null);
+  const { data, isLoading } = usePRsQuery(statusFilter, projectFilter);
+  const { data: projectsData } = useProjectsQuery();
   const prs = data?.prs ?? [];
 
   return (
@@ -22,7 +25,14 @@ export default function Home() {
           <GitPullRequest size={28} />
           Pull Requests
         </Title>
-        <PRStatusFilter value={statusFilter} onChange={setStatusFilter} />
+        <Group gap="sm">
+          <PRProjectFilter
+            projects={projectsData?.projects ?? []}
+            value={projectFilter}
+            onChange={setProjectFilter}
+          />
+          <PRStatusFilter value={statusFilter} onChange={setStatusFilter} />
+        </Group>
       </Group>
 
       {isLoading ? (
@@ -33,7 +43,7 @@ export default function Home() {
           </Group>
         </Center>
       ) : prs.length === 0 ? (
-        <PRListEmpty />
+        <PRListEmpty filtered={(projectsData?.projects.length ?? 0) > 0} />
       ) : (
         <Stack gap={1} bg="var(--gh-border)" style={{ borderRadius: 8, overflow: 'hidden' }}>
           {groupStacks(prs).map((row) => (

@@ -17,6 +17,7 @@ import {
   getPRByUuid,
   getPRById,
   listPRs,
+  listRepoPaths,
   updatePRStatus,
   getLatestDiff,
   updatePRDiff,
@@ -169,6 +170,23 @@ describe('Database Module', () => {
         openOnly: true,
       });
       expect(prs.map((pr) => pr.uuid)).toContain(mergedUuid);
+    });
+
+    test('listPRs repoPaths matches any of the given repo paths', () => {
+      const mainUuid = createPR('/repo/multi', 'Main', 'main', 'f', 'a', 'b', 'd');
+      const worktreeUuid = createPR('/repo/multi/wt', 'Worktree', 'main', 'f', 'a', 'b', 'd');
+      createPR('/repo/other', 'Other', 'main', 'f', 'a', 'b', 'd');
+
+      const prs = listPRs({ repoPaths: ['/repo/multi', '/repo/multi/wt'] });
+      expect(prs.map((pr) => pr.uuid).sort()).toEqual([mainUuid, worktreeUuid].sort());
+      expect(listPRs({ repoPaths: [] })).toEqual([]);
+    });
+
+    test('listRepoPaths lists each repo path once', () => {
+      createPR('/repo/distinct', 'One', 'main', 'f', 'a', 'b', 'd');
+      createPR('/repo/distinct', 'Two', 'main', 'f', 'a', 'b', 'd');
+      const paths = listRepoPaths();
+      expect(paths.filter((p) => p === '/repo/distinct')).toHaveLength(1);
     });
 
     test('updatePRStatus updates PR status', () => {

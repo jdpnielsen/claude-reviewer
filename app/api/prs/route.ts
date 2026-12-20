@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import {
   listPRs,
+  listRepoPaths,
   createPR,
   getPRByUuid,
   getUnresolvedCommentCounts,
@@ -9,6 +10,7 @@ import {
 } from '@/lib/database';
 import type { PullRequest } from '@/lib/database';
 import { GitManager, countCommits, getPushStatus, isRepoAvailable } from '@/lib/git';
+import { groupRepoPathsByProject } from '@/lib/projects';
 import { isOpenStatus } from '@/lib/stack-grouping';
 
 // null when it can't be answered - the checkout is gone, or a commit the PR
@@ -29,17 +31,24 @@ function pushStatusOrNull(pr: PullRequest) {
   return isOpenStatus(pr.status) ? getPushStatus(pr.repo_path, pr.head_ref) : null;
 }
 
-// GET /api/prs - List all PRs
+// GET /api/prs - List PRs, optionally of one repo path, project or status
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const repoPath = searchParams.get('repo') || undefined;
     const status = searchParams.get('status') || undefined;
+    const project = searchParams.get('project') || undefined;
     const openOnly = searchParams.get('openOnly') === 'true';
     const limitStr = searchParams.get('limit');
     const limit = limitStr ? parseInt(limitStr, 10) : 50;
 
-    const prs = listPRs({ repoPath, status, limit, openOnly });
+    // A project's PRs are those of every checkout of its repository: the
+    // main worktree and each linked worktree.
+    const repoPaths = project
+      ? (groupRepoPathsByProject(listRepoPaths()).find((p) => p.path === project)?.repoPaths ?? [])
+      : undefined;
+
+    const prs = listPRs({ repoPath, repoPaths, status, limit, openOnly });
 
     const unresolved = getUnresolvedCommentCounts(prs.map((pr) => pr.id));
 
