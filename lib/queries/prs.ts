@@ -22,15 +22,18 @@ export interface PullRequest {
   unresolved_count: number;
 }
 
-export const prsQueryKey = (status: string) => ['prs', { status }] as const;
+// `project` is a project's path, or null for every project.
+export const prsQueryKey = (status: string, project: string | null) =>
+  ['prs', { status, project }] as const;
 
-export function usePRsQuery(status: string) {
+export function usePRsQuery(status: string, project: string | null) {
   return useQuery({
-    queryKey: prsQueryKey(status),
+    queryKey: prsQueryKey(status, project),
     queryFn: () =>
       apiClient.get<{ prs: PullRequest[] }>(
         `/api/prs${buildQuery({
           limit: 50,
+          project: project ?? undefined,
           // 'default' and 'all' are virtual filters (no single status); every
           // other value is a real status matched exactly.
           status: status === 'all' || status === 'default' ? undefined : status,
@@ -38,5 +41,16 @@ export function usePRsQuery(status: string) {
           openOnly: status === 'default' ? true : undefined,
         })}`,
       ),
+  });
+}
+
+export type Project = { path: string; name: string };
+
+export function useProjectsQuery() {
+  return useQuery({
+    // Under 'prs' so that invalidating the PR lists also refreshes the
+    // projects, such as after a PR is deleted.
+    queryKey: ['prs', 'projects'] as const,
+    queryFn: () => apiClient.get<{ projects: Project[] }>('/api/projects'),
   });
 }
