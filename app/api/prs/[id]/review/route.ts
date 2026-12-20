@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { addComment, getPRByUuid, getComments, submitReview, getReviews } from '@/lib/database';
+import { addComment, getPRByUuid, submitReview, getReviews } from '@/lib/database';
 import {
   CommentResolutionMode,
   CommentTargetType,
@@ -8,7 +8,6 @@ import {
   PullRequestStatus,
   ReviewAction,
 } from '@/lib/enum';
-import { inferPreferences, appendToClaudeMd } from '@/lib/preferences';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -54,27 +53,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     // Submit the review
     submitReview(id, action, summary);
-
-    // If changes were requested, try to infer preferences from comments. Read
-    // before the review-summary comment below is created, so that comment
-    // (not real line-level feedback - it has no file/line of its own) never
-    // pollutes the prompt.
-    if (action === ReviewAction.RequestChanges) {
-      const comments = getComments(id, { unresolvedOnly: true });
-
-      if (comments.length > 0) {
-        try {
-          // Infer preferences and append to CLAUDE.md
-          const preferences = await inferPreferences(comments, pr.repo_path);
-          if (preferences && preferences.length > 0) {
-            await appendToClaudeMd(pr.repo_path, preferences);
-          }
-        } catch (e) {
-          // Don't fail the review if preference inference fails
-          console.error('Failed to infer preferences:', e);
-        }
-      }
-    }
 
     // Any review with a summary is otherwise invisible outside the reviews
     // table - it never shows in the Conversation tab and has no uuid a reply
