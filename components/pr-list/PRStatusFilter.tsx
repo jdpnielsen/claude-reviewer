@@ -1,8 +1,8 @@
 import { Select } from '@mantine/core';
 import { Filter } from 'lucide-react';
 
-// 'default' and 'all' aren't statuses: 'default' lists every PR but closed
-// ones, 'all' lists every PR - see usePRsQuery.
+// 'default' and 'all' aren't statuses: 'default' lists every PR but merged
+// and closed ones, 'all' lists every PR - see usePRsQuery.
 export const PR_STATUS_FILTERS = [
   { value: 'default', label: 'Default' },
   { value: 'all', label: 'All' },

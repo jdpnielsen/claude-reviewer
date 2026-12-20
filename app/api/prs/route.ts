@@ -35,11 +35,11 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const repoPath = searchParams.get('repo') || undefined;
     const status = searchParams.get('status') || undefined;
-    const excludeClosed = searchParams.get('excludeClosed') === 'true';
+    const openOnly = searchParams.get('openOnly') === 'true';
     const limitStr = searchParams.get('limit');
     const limit = limitStr ? parseInt(limitStr, 10) : 50;
 
-    const prs = listPRs({ repoPath, status, limit, excludeClosed });
+    const prs = listPRs({ repoPath, status, limit, openOnly });
 
     const unresolved = getUnresolvedCommentCounts(prs.map((pr) => pr.id));
 

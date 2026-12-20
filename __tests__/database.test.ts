@@ -143,42 +143,32 @@ describe('Database Module', () => {
       prs.forEach((pr) => expect(pr.status).toBe(PullRequestStatus.Pending));
     });
 
-    test('listPRs excludeClosed hides closed PRs from the unfiltered listing', () => {
+    test('listPRs openOnly hides merged and closed PRs from the listing without a status', () => {
       const openUuid = createPR('/repo/exclude', 'Open PR', 'main', 'f', 'a', 'b', 'd');
+      const mergedUuid = createPR('/repo/exclude', 'Merged PR', 'main', 'f', 'a', 'b', 'd');
+      updatePRStatus(mergedUuid, PullRequestStatus.Merged);
       const closedUuid = createPR('/repo/exclude', 'Closed PR', 'main', 'f', 'a', 'b', 'd');
       updatePRStatus(closedUuid, PullRequestStatus.Closed);
 
-      const withClosed = listPRs({ repoPath: '/repo/exclude' });
-      expect(withClosed.map((pr) => pr.uuid)).toEqual(
-        expect.arrayContaining([openUuid, closedUuid]),
+      const all = listPRs({ repoPath: '/repo/exclude' });
+      expect(all.map((pr) => pr.uuid)).toEqual(
+        expect.arrayContaining([openUuid, mergedUuid, closedUuid]),
       );
 
-      const withoutClosed = listPRs({ repoPath: '/repo/exclude', excludeClosed: true });
-      const uuids = withoutClosed.map((pr) => pr.uuid);
-      expect(uuids).toContain(openUuid);
-      expect(uuids).not.toContain(closedUuid);
+      const open = listPRs({ repoPath: '/repo/exclude', openOnly: true });
+      expect(open.map((pr) => pr.uuid)).toEqual([openUuid]);
     });
 
-    test('listPRs excludeClosed only hides "closed" status, not other terminal states', () => {
-      const mergedUuid = createPR('/repo/exclude2', 'Merged PR', 'main', 'f', 'a', 'b', 'd');
+    test('listPRs openOnly is ignored when an explicit status is given', () => {
+      const mergedUuid = createPR('/repo/exclude3', 'Merged PR', 'main', 'f', 'a', 'b', 'd');
       updatePRStatus(mergedUuid, PullRequestStatus.Merged);
 
-      const prs = listPRs({ repoPath: '/repo/exclude2', excludeClosed: true });
-      expect(prs.map((pr) => pr.uuid)).toContain(mergedUuid);
-    });
-
-    test('listPRs excludeClosed is ignored when an explicit status is given', () => {
-      const closedUuid = createPR('/repo/exclude3', 'Closed PR', 'main', 'f', 'a', 'b', 'd');
-      updatePRStatus(closedUuid, PullRequestStatus.Closed);
-
-      // An explicit `status` always wins - excludeClosed must not suppress a
-      // deliberate request for closed PRs.
       const prs = listPRs({
         repoPath: '/repo/exclude3',
-        status: PullRequestStatus.Closed,
-        excludeClosed: true,
+        status: PullRequestStatus.Merged,
+        openOnly: true,
       });
-      expect(prs.map((pr) => pr.uuid)).toContain(closedUuid);
+      expect(prs.map((pr) => pr.uuid)).toContain(mergedUuid);
     });
 
     test('updatePRStatus updates PR status', () => {
