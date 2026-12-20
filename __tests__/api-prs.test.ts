@@ -1,7 +1,7 @@
 /**
  * Tests for the PR API route handlers. These exercise the new HTTP-layer
  * behavior added alongside the Conversation tab work: the PATCH status guards,
- * the branch-resync endpoint, and the `excludeClosed` list filter. The handlers
+ * the branch-resync endpoint, and the `openOnly` list filter. The handlers
  * are invoked directly (Next.js route handlers are just async functions), each
  * one hitting a temp SQLite DB isolated via DATABASE_PATH.
  */
@@ -567,24 +567,25 @@ describe('GET /api/prs/[id] - autosquash view', () => {
   });
 });
 
-describe('GET /api/prs excludeClosed', () => {
+describe('GET /api/prs openOnly', () => {
   function listReq(query: string): Request {
     return new Request(`http://test/api/prs${query}`);
   }
 
-  test('excludeClosed=true hides closed PRs; the default listing includes them', async () => {
+  test('openOnly=true hides merged and closed PRs; the listing without it includes them', async () => {
     const openUuid = createPR('/repo/list', 'list open', 'main', 'f', 'a', 'b', 'd');
+    const mergedUuid = createPR('/repo/list', 'list merged', 'main', 'f', 'a', 'b', 'd');
+    updatePRStatus(mergedUuid, PullRequestStatus.Merged);
     const closedUuid = createPR('/repo/list', 'list closed', 'main', 'f', 'a', 'b', 'd');
     updatePRStatus(closedUuid, PullRequestStatus.Closed);
 
-    const defaultRes = await listPRsRoute(listReq('?repo=/repo/list') as never);
-    const defaultUuids = (await defaultRes.json()).prs.map((pr: { uuid: string }) => pr.uuid);
-    expect(defaultUuids).toEqual(expect.arrayContaining([openUuid, closedUuid]));
+    const allRes = await listPRsRoute(listReq('?repo=/repo/list') as never);
+    const allUuids = (await allRes.json()).prs.map((pr: { uuid: string }) => pr.uuid);
+    expect(allUuids).toEqual(expect.arrayContaining([openUuid, mergedUuid, closedUuid]));
 
-    const filteredRes = await listPRsRoute(listReq('?repo=/repo/list&excludeClosed=true') as never);
-    const filteredUuids = (await filteredRes.json()).prs.map((pr: { uuid: string }) => pr.uuid);
-    expect(filteredUuids).toContain(openUuid);
-    expect(filteredUuids).not.toContain(closedUuid);
+    const openRes = await listPRsRoute(listReq('?repo=/repo/list&openOnly=true') as never);
+    const openUuids = (await openRes.json()).prs.map((pr: { uuid: string }) => pr.uuid);
+    expect(openUuids).toEqual([openUuid]);
   });
 });
 

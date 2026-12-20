@@ -904,11 +904,11 @@ export function listPRs(
     repoPath?: string;
     status?: string;
     limit?: number;
-    excludeClosed?: boolean;
+    openOnly?: boolean;
   } = {},
 ): PullRequest[] {
   const db = getDatabase();
-  const { repoPath, status, limit = 50, excludeClosed = false } = options;
+  const { repoPath, status, limit = 50, openOnly = false } = options;
 
   let query = 'SELECT * FROM pull_requests WHERE 1=1';
   const params: (string | number)[] = [];
@@ -921,12 +921,13 @@ export function listPRs(
   if (status) {
     query += ' AND status = ?';
     params.push(status);
-  } else if (excludeClosed) {
-    // The web UI's default "All" filter hides closed PRs; they stay reachable
-    // via the explicit "Closed" filter (which sets `status` above). An explicit
-    // status always wins, so this only applies to the unfiltered listing.
-    query += ' AND status != ?';
-    params.push(PullRequestStatus.Closed);
+  } else if (openOnly) {
+    // The web UI's "Default" filter hides merged and closed PRs; they stay
+    // reachable through the "Merged" and "Closed" filters, which set `status`
+    // above. `status` takes precedence, so `openOnly` is used only when no
+    // status is given.
+    query += ' AND status NOT IN (?, ?)';
+    params.push(PullRequestStatus.Merged, PullRequestStatus.Closed);
   }
 
   query += ' ORDER BY updated_at DESC LIMIT ?';
