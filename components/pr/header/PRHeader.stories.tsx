@@ -13,13 +13,11 @@ const meta = {
   component: PRHeader,
   args: {
     ...withStatus(PullRequestStatus.Pending),
-    requestingAI: false,
     statusChanging: false,
     syncing: false,
     deleting: false,
     repoAvailable: true,
     pushStatus,
-    onRequestAIReview: fn(),
     onClose: fn(),
     onReopen: fn(),
     onSync: fn(),
@@ -62,7 +60,7 @@ export const Closed: Story = {
 };
 
 export const Busy: Story = {
-  args: { syncing: true, requestingAI: true, deleting: true },
+  args: { syncing: true, deleting: true },
 };
 
 export const RepoGone: Story = {

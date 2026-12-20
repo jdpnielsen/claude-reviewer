@@ -549,15 +549,6 @@ export function useSubmitReviewMutation(id: string) {
   });
 }
 
-export function useRequestAIReviewMutation(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => apiClient.post(`/api/prs/${id}/ai-review`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id) }),
-    onError: (error) => alert(`AI Review failed: ${error.message}`),
-  });
-}
-
 // Open/close a PR from the web UI (close -> 'closed' or 'merged', reopen ->
 // 'pending'). Closing moves the PRs stacked on it, so their queries are
 // refreshed too. `deleteBranch` deletes the PR's local branch after closing;

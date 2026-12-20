@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   ArrowRight,
-  Bot,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -56,7 +55,6 @@ interface PRCommandsOptions {
   expandAll: () => void;
   collapseAll: () => void;
   sync: () => void;
-  requestAIReview: () => void;
 }
 
 const compact = (commands: (Command | false | null | undefined)[]): Command[] =>
@@ -199,7 +197,6 @@ export function prCommands(o: PRCommandsOptions): CommandGroup[] {
         icon: RefreshCw,
         run: o.sync,
       },
-      { id: 'ai-review', label: 'Request AI review', icon: Bot, run: o.requestAIReview },
     ]),
   });
 

@@ -24,7 +24,6 @@ import {
   usePendingReviewedMarks,
   usePrefetchAdjacentPRs,
   usePRQuery,
-  useRequestAIReviewMutation,
   useSetPRStatusMutation,
   useSetReviewedMutation,
   useSubmitReviewMutation,
@@ -117,7 +116,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
 
   const addCommentMutation = useAddCommentMutation(id);
   const submitReviewMutation = useSubmitReviewMutation(id);
-  const requestAIReviewMutation = useRequestAIReviewMutation(id);
   const setPRStatusMutation = useSetPRStatusMutation(id);
   const updateDescriptionMutation = useUpdatePRDescriptionMutation(id);
   const syncPRMutation = useSyncPRMutation(id);
@@ -471,10 +469,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
     submitReviewMutation.mutate({ action, summary }, { onError: () => setReviewSummary(summary) });
   };
 
-  const requestAIReview = () => {
-    requestAIReviewMutation.mutate();
-  };
-
   // Get comments for a specific file
   const getFileComments = (filePath: string) => {
     if (!data) return [];
@@ -678,7 +672,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
           expandAll,
           collapseAll,
           sync: () => syncPRMutation.mutate(),
-          requestAIReview,
         })
       : [],
   );
@@ -769,13 +762,11 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
       {!data.repoAvailable && <RepoGoneNotice repoPath={pr.repo_path} prUuid={pr.uuid} />}
       <PRHeader
         pr={pr}
-        requestingAI={requestAIReviewMutation.isPending}
         statusChanging={setPRStatusMutation.isPending}
         syncing={syncPRMutation.isPending}
         deleting={deletePRMutation.isPending}
         repoAvailable={data.repoAvailable}
         pushStatus={data.pushStatus}
-        onRequestAIReview={requestAIReview}
         onClose={closePR}
         onReopen={reopenPR}
         onSync={syncPR}

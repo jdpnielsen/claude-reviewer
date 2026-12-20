@@ -276,7 +276,7 @@ Marking a squashed commit reviewed carries over to the commits folded into it, a
 - **PR Housekeeping** - Sync, close/reopen, or permanently delete a PR from its page
 - **Missing-repo Handling** - A PR whose repository or worktree has since been deleted
   still opens: it shows the last stored diff plus a banner, with the git-backed
-  actions (sync, per-commit views, AI review) disabled and Delete still available
+  actions (sync, per-commit views) disabled and Delete still available
 
 ## Configuration
 

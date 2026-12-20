@@ -72,8 +72,8 @@ export interface Comment {
   // primary (New-side) range rather than re-searching for it on its own blob.
   paired_line_number: number | null;
   paired_end_line_number: number | null;
-  // Who wrote the comment - an agent for an AI review or `claude-reviewer
-  // comment`, otherwise the reviewer. A comment with no author_id (written
+  // Who wrote the comment - an agent for `claude-reviewer comment`,
+  // otherwise the reviewer. A comment with no author_id (written
   // before this column existed, or by an older CLI) reads as the human.
   author_id: number | null;
   author: string | null;
