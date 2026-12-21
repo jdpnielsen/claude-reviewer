@@ -4,18 +4,18 @@ import { Anchor, Badge, Code, Group, Stack, Text } from '@mantine/core';
 import { AlertTriangle, GitPullRequest, Layers } from 'lucide-react';
 import Link from 'next/link';
 
+import PRPushStatus from './PRPushStatus';
 import classes from './StackNavigator.module.css';
-import PushStatusBadge from '@/components/shared/PushStatusBadge';
 import StackRail from '@/components/shared/StackRail';
 import CopyableText from '@/components/shared/ui/CopyableText';
 import { statusConfig } from '@/lib/pr-status';
 import type { StackEntry } from '@/lib/stack';
-import { treeGuides } from '@/lib/stack-grouping';
+import { isOpenStatus, treeGuides } from '@/lib/stack-grouping';
 
-interface StackNavigatorProps {
+type StackNavigatorProps = {
   stack: StackEntry[];
   currentUuid: string;
-}
+};
 
 // The entry `stack[index]` is stacked on: the nearest earlier entry one level
 // shallower, since the stack is flattened depth-first.
@@ -106,7 +106,7 @@ export default function StackNavigator({ stack, currentUuid }: StackNavigatorPro
                   <span>
                     {entry.base_ref} ← {entry.head_ref}
                   </span>
-                  {entry.push && <PushStatusBadge push={entry.push} size={13} />}
+                  {isOpenStatus(entry.status) && <PRPushStatus uuid={entry.uuid} size={13} />}
                 </Group>
                 {parent && (
                   <Text size="13px" mt="xs" c="var(--gh-attention-fg)">

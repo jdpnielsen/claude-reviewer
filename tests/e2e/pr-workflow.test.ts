@@ -450,12 +450,13 @@ ${bigDiffBody}`,
       expect(await isFileDiffExpanded('normal.ts')).toBe(false);
 
       // Simulate a comment arriving on normal.ts from elsewhere (e.g. another
-      // reviewer) while this page is open, and wait for the 5s comment poll
-      // (see usePRCommentsPollQuery) to pick it up.
+      // reviewer) while this page is open, and wait for the comments query
+      // to be fetched again once the 5s version poll returns a new version
+      // (see usePRCommentsPollQuery).
       const pollResponsePromise = page.waitForResponse(
         (resp) =>
           resp.request().method() === 'GET' &&
-          resp.url().includes(`/api/prs/${manyFilesPRUuid}`) &&
+          new URL(resp.url()).pathname === `/api/prs/${manyFilesPRUuid}` &&
           !resp.url().includes('commit='),
         { timeout: 10000 },
       );
@@ -473,7 +474,7 @@ ${bigDiffBody}`,
       const secondPollPromise = page.waitForResponse(
         (resp) =>
           resp.request().method() === 'GET' &&
-          resp.url().includes(`/api/prs/${manyFilesPRUuid}`) &&
+          new URL(resp.url()).pathname === `/api/prs/${manyFilesPRUuid}` &&
           !resp.url().includes('commit='),
         { timeout: 10000 },
       );

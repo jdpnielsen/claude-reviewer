@@ -23,17 +23,17 @@ import { diffChanges } from '@/lib/diff-changes';
 import { PullRequestStatus, ReviewedVia } from '@/lib/enum';
 import {
   getAutosquashPreview,
-  listCommits,
-  generatedPaths,
-  getCommitDiff,
-  getCommitMessageHash,
-  getRefDiff,
+  listCommitsAsync,
+  generatedPathsAsync,
+  getCommitDiffAsync,
+  getCommitMessageHashAsync,
+  getRefDiffAsync,
   getGitHubRepo,
-  getPushStatus,
   isRepoAvailable,
   type AutosquashPreview,
 } from '@/lib/git';
 import { idCandidates, shaCandidates } from '@/lib/github-refs';
+import { getPRDataVersion } from '@/lib/pr-data-version';
 import {
   cascadeGroups,
   commitFilePaths,
@@ -51,9 +51,9 @@ import { isMarkCurrent } from '@/lib/reviewed-marks';
 import { getAdjacentPRs, getStack } from '@/lib/stack';
 import { isOpenStatus } from '@/lib/stack-grouping';
 
-interface RouteParams {
+type RouteParams = {
   params: Promise<{ id: string }>;
-}
+};
 
 // GET /api/prs/[id] - Get PR details
 export async function GET(req: NextRequest, { params }: RouteParams) {
@@ -65,6 +65,11 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'PR not found' }, { status: 404 });
     }
 
+    // Read before anything else: after a write made while this request runs,
+    // GET /api/prs/[id]/version returns another version than this one, and
+    // the page fetches the PR again.
+    const version = getPRDataVersion(pr);
+
     // Every git-backed part of this response needs the PR's checkout to still
     // be there. When it isn't (throwaway worktree removed, clone moved), serve
     // what the database alone can answer - metadata, the stored diff, comments
@@ -72,7 +77,9 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     // which also took the UI's only route to deleting it. `repoAvailable` lets
     // the client say so and offer that removal.
     const repoAvailable = isRepoAvailable(pr.repo_path);
-    const commits = repoAvailable ? listCommits(pr.repo_path, pr.base_commit, pr.head_commit) : [];
+    const commits = repoAvailable
+      ? await listCommitsAsync(pr.repo_path, pr.base_commit, pr.head_commit)
+      : [];
 
     const url = new URL(req.url);
     // A per-commit diff has to be read out of the repo, so with the repo gone
@@ -146,7 +153,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
           { status: 400 },
         );
       }
-      diff = getCommitDiff(pr.repo_path, commitParam);
+      diff = await getCommitDiffAsync(pr.repo_path, commitParam);
     } else {
       diff = getLatestDiff(id);
     }
@@ -159,23 +166,31 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     // so without the repo the full diff is served and whitespaceHidden is
     // false.
     const whitespaceHidden = repoAvailable && url.searchParams.get('w') === '1';
+    const storedMessageMarks = getReviewedCommitMessages(id);
+    // The git reads that don't depend on each other run at once.
+    const [whitespaceDiff, messageHashes] = await Promise.all([
+      whitespaceHidden
+        ? commitParam
+          ? getCommitDiffAsync(pr.repo_path, commitParam, { ignoreWhitespace: true })
+          : getRefDiffAsync(pr.repo_path, pr.base_commit, pr.head_commit, {
+              ignoreWhitespace: true,
+            })
+        : null,
+      Promise.all(
+        storedMessageMarks.map((r) =>
+          repoAvailable ? getCommitMessageHashAsync(pr.repo_path, r.commit_sha) : null,
+        ),
+      ),
+    ]);
     const sections = splitDiffFiles(diff || '');
-    const shown = whitespaceHidden
-      ? withoutWhitespaceChanges(
-          diff || '',
-          commitParam
-            ? getCommitDiff(pr.repo_path, commitParam, { ignoreWhitespace: true })
-            : getRefDiff(pr.repo_path, pr.base_commit, pr.head_commit, {
-                ignoreWhitespace: true,
-              }),
-        )
-      : null;
+    const shown =
+      whitespaceDiff === null ? null : withoutWhitespaceChanges(diff || '', whitespaceDiff);
     const shownSections = shown ? splitDiffFiles(shown.diff) : sections;
     // A file is `generated` when the repo's .gitattributes at the commit
     // shown mark it `linguist-generated`. Without the repo, no file is.
     const generated = new Set(
       repoAvailable
-        ? generatedPaths(
+        ? await generatedPathsAsync(
             pr.repo_path,
             commitParam ?? pr.head_commit,
             shownSections.map((section) => section.info.path),
@@ -203,12 +218,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     // The same content-addressed staleness check, for commit messages: the
     // mark holds a hash of the message text, so a reword drops it while a
     // rebase that only re-SHA'd the commit keeps it.
-    const storedReviewedMessages: MessageMark[] = getReviewedCommitMessages(id).map((r) => ({
+    const storedReviewedMessages: MessageMark[] = storedMessageMarks.map((r, i) => ({
       commit_sha: r.commit_sha,
       marked_at: r.marked_at,
-      current: repoAvailable
-        ? getCommitMessageHash(pr.repo_path, r.commit_sha) === r.content_hash
-        : true,
+      current: repoAvailable ? messageHashes[i] === r.content_hash : true,
     }));
 
     // Marks on the preview's commits and on the PR commits they fold together
@@ -297,8 +310,9 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       : [];
 
     // The stack this PR is part of, if any. Staleness needs git, so without
-    // the repo every entry reads as up to date.
-    const stack = getStack(pr, repoAvailable);
+    // the repo every entry reads as up to date. Each entry's push status is
+    // left out: the page requests it from GET /api/prs/[id]/git-status.
+    const stack = getStack(pr, { checkStale: repoAvailable, push: false });
     const adjacentPRs = stack && getAdjacentPRs(stack, pr.uuid, repoAvailable);
 
     // The PRs, comments and replies whose ids appear in the description,
@@ -323,6 +337,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json({
       pr: toPublicPR(pr),
+      version,
       diff: shown ? shown.diff : diff,
       files,
       whitespaceHidden,
@@ -340,8 +355,6 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       adjacentPRs,
       linkedRefs,
       githubRepo: repoAvailable ? getGitHubRepo(pr.repo_path) : null,
-      pushStatus:
-        repoAvailable && isOpenStatus(pr.status) ? getPushStatus(pr.repo_path, pr.head_ref) : null,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';

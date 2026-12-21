@@ -771,7 +771,6 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
         syncing={syncPRMutation.isPending}
         deleting={deletePRMutation.isPending}
         repoAvailable={data.repoAvailable}
-        pushStatus={data.pushStatus}
         onClose={closePR}
         onReopen={reopenPR}
         onSync={syncPR}

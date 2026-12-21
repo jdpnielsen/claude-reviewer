@@ -62,13 +62,15 @@ export function useProjectsQuery() {
 // Under 'prs', so that invalidating the PR lists also refreshes it.
 export const prGitStatusQueryKey = (uuid: string) => ['prs', 'git-status', uuid] as const;
 
-// A PR list row's commit count and push status. Fetched only once `enabled`
-// is set, such as when the row is near the visible area.
-export function usePRGitStatusQuery(uuid: string, enabled: boolean) {
+// A PR's commit count and push status. Fetched only once `enabled` is set,
+// such as when a PR list row is near the visible area, and again every
+// `refetchInterval` milliseconds when that is given.
+export function usePRGitStatusQuery(uuid: string, enabled: boolean, refetchInterval?: number) {
   return useQuery({
     queryKey: prGitStatusQueryKey(uuid),
     queryFn: () => apiClient.get<PRGitStatus>(`/api/prs/${uuid}/git-status`),
     enabled,
     staleTime: LIST_STALE_TIME,
+    refetchInterval,
   });
 }
