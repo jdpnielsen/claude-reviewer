@@ -597,6 +597,74 @@ describe('update', () => {
     expect(getLatestDiff(uuid)).toBe('original diff');
   });
 
+  // A clone of `repo` next to it, with both of the PR's branches and an
+  // extra commit on feature, its origin set to `url`. `repo`'s origin is
+  // set to the same repository in another URL form.
+  function cloneWithBranches(url = 'https://github.com/owner/project'): string {
+    git(repo, ['remote', 'add', 'origin', 'git@github.com:owner/project.git']);
+    const clone = `${repo}-2`;
+    git(path.dirname(repo), ['clone', '-q', repo, clone]);
+    git(clone, ['config', 'user.name', 'Test']);
+    git(clone, ['config', 'user.email', 'test@example.com']);
+    git(clone, ['config', 'commit.gpgsign', 'false']);
+    git(clone, ['remote', 'set-url', 'origin', url]);
+    // `repo` has feature checked out, so the clone has only that branch.
+    git(clone, ['branch', '-q', 'main', 'origin/main']);
+    writeFile(clone, 'clone.txt', 'clone work\n');
+    commitAll(clone, 'clone commit');
+    return fs.realpathSync(clone);
+  }
+
+  test('run in another clone of the project, moves the PR there', async () => {
+    const uuid = createUpdatePR();
+    const clone = cloneWithBranches();
+
+    const result = await runCli(['update', uuid], { cwd: clone });
+
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('Moving the PR to');
+    expect(result.output).toContain('Repository:');
+    expect(pr(uuid).repo_path).toBe(clone);
+    expect(getLatestDiff(uuid) ?? '').toContain('clone.txt');
+  });
+
+  test("run in another clone without the PR's head branch, keeps the PR and says why", async () => {
+    const uuid = createUpdatePR();
+    const clone = cloneWithBranches();
+    git(clone, ['checkout', '-q', 'main']);
+    git(clone, ['branch', '-q', '-D', 'feature']);
+
+    const result = await runCli(['update', uuid], { cwd: clone });
+
+    expect(result.code).toBe(0);
+    expect(flat(result.output)).toContain('it has no branch feature');
+    expect(pr(uuid).repo_path).toBe(repo);
+    expect(getLatestDiff(uuid) ?? '').not.toContain('clone.txt');
+  });
+
+  test('run in a clone of another repository, keeps the PR', async () => {
+    const uuid = createUpdatePR();
+    const clone = cloneWithBranches('https://github.com/owner/fork');
+
+    const result = await runCli(['update', uuid], { cwd: clone });
+
+    expect(result.code).toBe(0);
+    expect(result.output).not.toContain('Moving the PR');
+    expect(pr(uuid).repo_path).toBe(repo);
+  });
+
+  test('run in another worktree of the repository, keeps the PR', async () => {
+    const uuid = createUpdatePR();
+    const worktree = path.join(fs.mkdtempSync(path.join(path.dirname(repo), 'wt-')), 'worktree');
+    git(repo, ['worktree', 'add', '--detach', worktree, 'main']);
+
+    const result = await runCli(['update', uuid], { cwd: worktree });
+
+    expect(result.code).toBe(0);
+    expect(result.output).not.toContain('Moving the PR');
+    expect(pr(uuid).repo_path).toBe(repo);
+  });
+
   test('a removed checkout suggests --repo', async () => {
     const uuid = createPR(
       path.join(path.dirname(repo), 'removed-worktree'),

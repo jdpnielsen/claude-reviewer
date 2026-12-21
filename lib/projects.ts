@@ -275,6 +275,24 @@ export function groupRepoPathsByProject(repoPaths: string[]): Project[] {
   return [...projects.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * Whether two checkouts are worktrees of one repository: true when git reads
+ * the same main worktree directory in both. false when git fails in either.
+ */
+export function inSameRepository(repoPath: string, otherPath: string): boolean {
+  const root = rootFromGit(repoPath);
+  return root !== null && root === rootFromGit(otherPath);
+}
+
+/**
+ * Whether two checkouts belong to one project, as groupRepoPathsByProject
+ * groups them: worktrees of one repository, or clones whose origin remote has
+ * the same URL. A gone checkout is matched by the root stored for it.
+ */
+export function inSameProject(repoPath: string, otherPath: string): boolean {
+  return groupRepoPathsByProject([repoPath, otherPath]).length === 1;
+}
+
 // The last grouping groupRepoPathsByProjectCached returned, and when.
 let lastGrouping: { key: string; at: number; projects: Project[] } | null = null;
 

@@ -36,7 +36,7 @@ import {
 } from '../../lib/git';
 import { sameChanges } from '../../lib/patch-hash';
 import { statusAfterUpdate } from '../../lib/pr-sync';
-import { recordProjectRoot } from '../../lib/projects';
+import { inSameProject, inSameRepository, recordProjectRoot } from '../../lib/projects';
 import { describePushStatus, pushStatusLabel, type PushInfo } from '../../lib/push-status';
 import { shortSha } from '../../lib/short-sha';
 import { getStack, type StackEntry } from '../../lib/stack';
@@ -108,6 +108,21 @@ function isDirectory(dir: string): boolean {
 }
 
 /** The SHA `ref` resolves to, or null when it doesn't resolve. */
+// The top-level directory of the checkout the command runs in, or null
+// outside a git repository.
+function cwdRepoRoot(): string | null {
+  try {
+    const gitRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd: getCwd(),
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return gitRoot ? realPath(gitRoot) : null;
+  } catch {
+    return null;
+  }
+}
+
 function resolveRef(repoPath: string, ref: string): string | null {
   try {
     return resolveRefSha(repoPath, ref);
@@ -619,17 +634,9 @@ function list(options: ListOptions): void {
   if (options.repo) {
     repoPath = realPath(resolveRepo(options.repo));
   } else if (!options.all) {
-    // Scope to the git repo the command runs in, if any.
-    try {
-      const gitRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-        cwd: getCwd(),
-        encoding: 'utf-8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim();
-      if (gitRoot) repoPath = realPath(gitRoot);
-    } catch {
-      // Not in a git repo (or no git): every repo's PRs are listed.
-    }
+    // Scope to the git repo the command runs in, if any. Outside one (or
+    // without git), every repo's PRs are listed.
+    repoPath = cwdRepoRoot() ?? undefined;
   }
 
   const prs = listPRs({ repoPath, status: options.status, limit: options.limit });
@@ -785,11 +792,37 @@ interface UpdateOptions {
   head?: string;
 }
 
+// The checkout `update` without --repo moves a PR to: the one the command
+// runs in, when it is another clone of the PR's project (or the PR's own
+// checkout is gone) and has both of the PR's branches. A checkout that is
+// another worktree of the PR's repository shares its branches, so the PR
+// stays where it is. Prints why it moves the PR, or why it doesn't when the
+// branches are missing.
+function cloneToMoveTo(pr: PullRequest, baseRef: string, headRef: string): string | null {
+  const cwdRoot = cwdRepoRoot();
+  if (cwdRoot === null || cwdRoot === pr.repo_path) return null;
+  if (inSameRepository(cwdRoot, pr.repo_path) || !inSameProject(cwdRoot, pr.repo_path)) {
+    return null;
+  }
+  const missing = [baseRef, headRef].filter((ref) => resolveRef(cwdRoot, ref) === null);
+  if (missing.length > 0) {
+    print(
+      `[yellow]Not moving the PR to ${escape(cwdRoot)}: it has no branch ` +
+        `${missing.map(escape).join(' or ')}. Diffing ${escape(pr.repo_path)} instead.[/yellow]`,
+    );
+    return null;
+  }
+  print(`[dim]Moving the PR to ${escape(cwdRoot)}, the clone this command runs in[/dim]`);
+  return cwdRoot;
+}
+
 function update(prId: string, options: UpdateOptions): void {
   const pr = requirePR(prId);
   const { title, description, base, head } = options;
 
-  const repoPath = options.repo ? realPath(resolveRepo(options.repo)) : pr.repo_path;
+  const repoPath = options.repo
+    ? realPath(resolveRepo(options.repo))
+    : (cloneToMoveTo(pr, base || pr.base_ref, head || pr.head_ref) ?? pr.repo_path);
   // Only a real move is saved: a --repo naming the checkout the PR already
   // uses changes nothing.
   const newRepoPath = repoPath !== pr.repo_path ? repoPath : undefined;
