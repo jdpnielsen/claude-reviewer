@@ -12,7 +12,12 @@ process.env.DATABASE_PATH = path.join(testDbDir, 'test.db');
 import { GET as projectsRoute } from '../app/api/projects/route';
 import { GET as listPRsRoute } from '../app/api/prs/route';
 import { closeDatabase, createPR, getProjectRoots } from '../lib/database';
-import { groupRepoPathsByProject, normalizeRemoteUrl, recordProjectRoot } from '../lib/projects';
+import {
+  groupRepoPathsByProject,
+  inSameProject,
+  normalizeRemoteUrl,
+  recordProjectRoot,
+} from '../lib/projects';
 
 function runGit(cwd: string, args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf-8' }).trim();
@@ -264,6 +269,8 @@ describe('clones with the same origin', () => {
       repoPaths: [clone, root],
     });
     expect(projects.find((p) => p.path === other)?.repoPaths).toEqual([other]);
+    expect(inSameProject(clone, root)).toBe(true);
+    expect(inSameProject(clone, other)).toBe(false);
   });
 
   test('stay one project after a clone is removed', () => {
