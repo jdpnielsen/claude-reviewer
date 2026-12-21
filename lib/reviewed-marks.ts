@@ -18,6 +18,7 @@ import {
 } from './database';
 import {
   type CommitCorrespondence,
+  type DiffOptions,
   getBlobHash,
   getCommitDiff,
   getCommitMessage,
@@ -51,9 +52,18 @@ function cachedChanges(key: string, diff: () => string): Map<string, FileChange>
   return changes;
 }
 
+// The part of a cache key that tells the diffs `options` makes apart.
+const optionsKey = (options: DiffOptions) => (options.ignoreWhitespace ? '\0-w' : '');
+
 /** The changes of each file a commit's own diff changes. */
-export function commitFileChanges(repoPath: string, sha: string): Map<string, FileChange> {
-  return cachedChanges(`${repoPath}\0${sha}`, () => getCommitDiff(repoPath, sha));
+export function commitFileChanges(
+  repoPath: string,
+  sha: string,
+  options: DiffOptions = {},
+): Map<string, FileChange> {
+  return cachedChanges(`${repoPath}\0${sha}${optionsKey(options)}`, () =>
+    getCommitDiff(repoPath, sha, options),
+  );
 }
 
 /** The changes of each file the PR's base...head diff changes. */
@@ -61,9 +71,10 @@ export function rangeFileChanges(
   repoPath: string,
   baseCommit: string,
   headCommit: string,
+  options: DiffOptions = {},
 ): Map<string, FileChange> {
-  return cachedChanges(`${repoPath}\0${baseCommit}...${headCommit}`, () =>
-    getRefDiff(repoPath, baseCommit, headCommit),
+  return cachedChanges(`${repoPath}\0${baseCommit}...${headCommit}${optionsKey(options)}`, () =>
+    getRefDiff(repoPath, baseCommit, headCommit, options),
   );
 }
 
@@ -79,7 +90,8 @@ function hashesOf(changes: Map<string, FileChange>): Map<string, string> {
 /**
  * The changes in `filePath` a mark scoped to `commitSha` (or to the whole PR
  * when that is null) is made on, or null when that diff doesn't change the
- * file.
+ * file. With `options.ignoreWhitespace`, the changes that `git diff -w` shows
+ * there, which no mark is made on.
  */
 export function markChange(
   repoPath: string,
@@ -87,10 +99,11 @@ export function markChange(
   headCommit: string,
   commitSha: string | null,
   filePath: string,
+  options: DiffOptions = {},
 ): FileChange | null {
   const changes = commitSha
-    ? commitFileChanges(repoPath, commitSha)
-    : rangeFileChanges(repoPath, baseCommit, headCommit);
+    ? commitFileChanges(repoPath, commitSha, options)
+    : rangeFileChanges(repoPath, baseCommit, headCommit, options);
   return changes.get(filePath) ?? null;
 }
 

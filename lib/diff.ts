@@ -103,3 +103,33 @@ export function splitDiffFiles(diff: string): DiffFileSection[] {
 
   return sections;
 }
+
+/** A diff with whitespace-only changes left out, as withoutWhitespaceChanges returns it. */
+export type WhitespaceHiddenDiff = {
+  /** The diff text, with a section for every file of the full diff. */
+  diff: string;
+  /** The files whose changes are all whitespace: their sections have no hunks. */
+  whitespaceOnlyPaths: string[];
+};
+
+/**
+ * `fullDiff` with each file's section replaced by its section in
+ * `ignoringDiff`, the same range diffed with `git diff -w`. A file that is not
+ * in `ignoringDiff`, because its changes are all whitespace, keeps its header
+ * without its hunks, so the result has a section for every file.
+ */
+export function withoutWhitespaceChanges(
+  fullDiff: string,
+  ignoringDiff: string,
+): WhitespaceHiddenDiff {
+  const ignoring = new Map(splitDiffFiles(ignoringDiff).map((s) => [s.info.path, s]));
+  const whitespaceOnlyPaths: string[] = [];
+  const sections = splitDiffFiles(fullDiff).map((section) => {
+    const shown = ignoring.get(section.info.path);
+    if (shown) return shown;
+    if (section.hunkLines.length === 0) return section;
+    whitespaceOnlyPaths.push(section.info.path);
+    return { ...section, hunkLines: [] };
+  });
+  return { diff: sections.map(fileDiffText).join('\n'), whitespaceOnlyPaths };
+}

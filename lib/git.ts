@@ -102,11 +102,24 @@ export function listCommits(
     });
 }
 
-export function getCommitDiff(repoPath: string, sha: string): string {
+/** Options for getCommitDiff and getRefDiff. */
+export type DiffOptions = {
+  /**
+   * Leave out lines that differ only in whitespace (`git diff -w`). A file
+   * whose changes are all whitespace is left out of the diff altogether.
+   */
+  ignoreWhitespace?: boolean;
+};
+
+function diffArgs(range: string, options: DiffOptions): string[] {
+  return ['diff', '--no-color', ...(options.ignoreWhitespace ? ['-w'] : []), range];
+}
+
+export function getCommitDiff(repoPath: string, sha: string, options: DiffOptions = {}): string {
   const cwd = repoPath;
   // "sha^..sha" diffs against the first parent even for a merge commit,
   // so this doesn't need special-casing for merge commits in the PR range.
-  return execFileSync('git', ['diff', '--no-color', `${sha}^..${sha}`], {
+  return execFileSync('git', diffArgs(`${sha}^..${sha}`, options), {
     cwd,
     encoding: 'utf-8',
     maxBuffer: 10 * 1024 * 1024,
@@ -119,9 +132,14 @@ export function getCommitDiff(repoPath: string, sha: string): string {
  * (git_ops.py get_diff) exactly so a web-triggered sync produces the same diff
  * snapshot the CLI would.
  */
-export function getRefDiff(repoPath: string, baseRef: string, headRef: string): string {
+export function getRefDiff(
+  repoPath: string,
+  baseRef: string,
+  headRef: string,
+  options: DiffOptions = {},
+): string {
   const cwd = repoPath;
-  return execFileSync('git', ['diff', '--no-color', `${baseRef}...${headRef}`], {
+  return execFileSync('git', diffArgs(`${baseRef}...${headRef}`, options), {
     cwd,
     encoding: 'utf-8',
     maxBuffer: 10 * 1024 * 1024,

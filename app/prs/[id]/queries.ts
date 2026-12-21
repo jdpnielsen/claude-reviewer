@@ -21,8 +21,12 @@ import {
 import type { LineType } from '@/lib/enum';
 import { HIDES_PROGRESS } from '@/lib/fetch-progress';
 
-export const prQueryKey = (id: string, commit: string | null, view: string | null) =>
-  ['pr', id, { commit, view }] as const;
+export const prQueryKey = (
+  id: string,
+  commit: string | null,
+  view: string | null,
+  hideWhitespace = false,
+) => ['pr', id, { commit, view, hideWhitespace }] as const;
 export const prCommentsQueryKey = (id: string) => ['pr-comments', id] as const;
 
 // The main PR data (diff/files/commits/pr metadata) for a given commit filter.
@@ -36,15 +40,34 @@ export const prCommentsQueryKey = (id: string) => ['pr-comments', id] as const;
 // `view` is 'autosquash' for the squashed-history preview (see the
 // autosquash field on PRData), null for the branch as it is.
 //
+// `hideWhitespace` asks for the diff without whitespace-only changes (see
+// PRData.whitespaceHidden).
+//
 // A `commit` the PR doesn't have (see isUnknownCommitError) is an expected
 // failure the page handles itself, so it's neither retried nor logged.
-export function usePRQuery(id: string, commit: string | null, view: string | null) {
-  return useQuery({ ...prQueryOptions(id, commit, view), placeholderData: keepPreviousData });
+export function usePRQuery(
+  id: string,
+  commit: string | null,
+  view: string | null,
+  hideWhitespace: boolean,
+) {
+  return useQuery({
+    ...prQueryOptions(id, commit, view, hideWhitespace),
+    placeholderData: keepPreviousData,
+  });
 }
 
-const prQueryOptions = (id: string, commit: string | null, view: string | null) => ({
-  queryKey: prQueryKey(id, commit, view),
-  queryFn: () => apiClient.get<PRData>(`/api/prs/${id}${buildQuery({ commit, view })}`),
+const prQueryOptions = (
+  id: string,
+  commit: string | null,
+  view: string | null,
+  hideWhitespace: boolean,
+) => ({
+  queryKey: prQueryKey(id, commit, view, hideWhitespace),
+  queryFn: () =>
+    apiClient.get<PRData>(
+      `/api/prs/${id}${buildQuery({ commit, view, w: hideWhitespace ? 1 : null })}`,
+    ),
   retry: (failureCount: number, error: Error) => !isUnknownCommitError(error) && failureCount < 1,
   meta: { isExpectedError: isUnknownCommitError },
 });
@@ -57,6 +80,7 @@ const prQueryOptions = (id: string, commit: string | null, view: string | null) 
 export function usePrefetchAdjacentPRs(
   adjacentPRs: PRData['adjacentPRs'] | undefined,
   allCommits: boolean,
+  hideWhitespace: boolean,
 ) {
   const queryClient = useQueryClient();
   const previous = adjacentPRs?.previous;
@@ -65,11 +89,11 @@ export function usePrefetchAdjacentPRs(
     for (const adjacent of [previous, next]) {
       if (adjacent) {
         void queryClient.prefetchQuery(
-          prQueryOptions(adjacent.uuid, allCommits ? null : adjacent.commit, null),
+          prQueryOptions(adjacent.uuid, allCommits ? null : adjacent.commit, null, hideWhitespace),
         );
       }
     }
-  }, [queryClient, previous, next, allCommits]);
+  }, [queryClient, previous, next, allCommits, hideWhitespace]);
 }
 
 // GET /api/prs/[id]'s 400 for a `?commit=` that isn't one of the PR's (or
@@ -690,6 +714,9 @@ export type ChangeReviewedParams = {
   commitSha: string | null;
   // DiffChange.text of the change.
   change: string;
+  // Set when the change is in a diff without whitespace-only changes (see
+  // PRData.whitespaceHidden).
+  ignoreWhitespace: boolean;
   // The change's index in diffChanges of the diff shown, for showing the
   // mark before the request completes. Not sent.
   index: number;

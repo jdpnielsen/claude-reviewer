@@ -262,6 +262,13 @@ Marking a squashed commit reviewed carries over to the commits folded into it, a
 - **Inline Comments** - Click any line number to add a comment
 - **Suggested Changes** - Propose exact replacement code inline; "Insert suggestion" seeds the comment box with the current lines to edit down, and can be clicked again to add more than one suggestion to the same comment, or used in a reply to counter an earlier suggestion
 - **File Navigation** - Jump between changed files via sidebar
+- **Hide Whitespace** - A Files tab switch (the ¶ button), also in the command palette, that shows the
+  diff as `git diff -w` makes it, so a re-padded Markdown table or a re-indented block
+  shows only the lines whose text changed. A file with only whitespace changes stays in
+  the list with a note, and comments on hidden lines are listed above the file's diff.
+  Marking a change reviewed with whitespace hidden marks the changes it overlaps in the
+  full diff, so a change marked in one view is reviewed in the other too. The setting is
+  stored in the browser's localStorage and applies to every PR
 - **Autosquash Preview** - On a branch with `fixup!`/`amend!`/`squash!` commits, review it
   as `git rebase -i --autosquash` would leave it. Comments and reviewed marks made there
   follow each squashed commit as more fixups land, and onto the real commit once the

@@ -141,6 +141,13 @@ export interface PRData {
   // changes marked reviewed in each file of `diff`, by file path. A file with
   // no reviewed change has no entry.
   reviewedChanges: Record<string, number[]>;
+  // Set with `?w=1` while the repo is there: `diff` and `files` are made
+  // with `git diff -w`, without lines that differ only in whitespace.
+  // `reviewedChanges` then indexes that diff's changes.
+  whitespaceHidden: boolean;
+  // With whitespaceHidden, the files whose changes are all whitespace. They
+  // stay in `files`, with no lines in `diff`.
+  whitespaceOnlyPaths: string[];
   // Shas (from `commits`) that are reviewed in full - message marked AND
   // every file that commit's own diff touches marked - which is what the
   // commit selector uses to highlight a commit green, without needing to know

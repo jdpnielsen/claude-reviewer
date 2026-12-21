@@ -17,6 +17,7 @@ import {
   MessageSquareText,
   RefreshCw,
   Combine,
+  Space,
 } from 'lucide-react';
 
 import type { ReviewKeyboard } from '@/app/prs/[id]/hooks/useReviewKeyboard';
@@ -47,6 +48,7 @@ interface PRCommandsOptions {
   previousPR: StackLink | null | undefined;
   nextPR: StackLink | null | undefined;
   autosquash: { on: boolean; toggle: () => void } | null;
+  hideWhitespace: { on: boolean; toggle: () => void } | null;
   keyboard: ReviewKeyboard;
   navigate: (href: string) => void;
   selectCommit: (sha: string | null) => void;
@@ -148,6 +150,12 @@ export function prCommands(o: PRCommandsOptions): CommandGroup[] {
             : 'Turn on the autosquash preview',
           icon: Combine,
           run: o.autosquash.toggle,
+        },
+        o.hideWhitespace && {
+          id: 'hide-whitespace',
+          label: o.hideWhitespace.on ? 'Show whitespace changes' : 'Hide whitespace changes',
+          icon: Space,
+          run: o.hideWhitespace.toggle,
         },
       ]),
     });

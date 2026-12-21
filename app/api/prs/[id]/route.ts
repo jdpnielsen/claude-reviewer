@@ -17,7 +17,7 @@ import {
   lookupCommitRelocation,
   toPublicPR,
 } from '@/lib/database';
-import { splitDiffFiles } from '@/lib/diff';
+import { splitDiffFiles, withoutWhitespaceChanges } from '@/lib/diff';
 import { diffChanges } from '@/lib/diff-changes';
 import { PullRequestStatus, ReviewedVia } from '@/lib/enum';
 import {
@@ -25,6 +25,7 @@ import {
   listCommits,
   getCommitDiff,
   getCommitMessageHash,
+  getRefDiff,
   getGitHubRepo,
   getPushStatus,
   isRepoAvailable,
@@ -42,6 +43,7 @@ import {
   allChangesReviewed,
   reviewedChangeIndexes,
   reviewedChangeKeys,
+  shownReviewedChangeIndexes,
 } from '@/lib/reviewed-changes';
 import { isMarkCurrent } from '@/lib/reviewed-marks';
 import { getAdjacentPRs, getStack } from '@/lib/stack';
@@ -149,9 +151,25 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     const comments = getCommentsWithReplies(id);
 
-    // Parse diff to get file list
+    // With `?w=1`, the diff served is made with `git diff -w`, without lines
+    // that differ only in whitespace, from the same range as `diff` above.
+    // Reviewed marks are still computed on `diff`. Making it needs the repo,
+    // so without the repo the full diff is served and whitespaceHidden is
+    // false.
+    const whitespaceHidden = repoAvailable && url.searchParams.get('w') === '1';
     const sections = splitDiffFiles(diff || '');
-    const files = sections.map((section) => section.info);
+    const shown = whitespaceHidden
+      ? withoutWhitespaceChanges(
+          diff || '',
+          commitParam
+            ? getCommitDiff(pr.repo_path, commitParam, { ignoreWhitespace: true })
+            : getRefDiff(pr.repo_path, pr.base_commit, pr.head_commit, {
+                ignoreWhitespace: true,
+              }),
+        )
+      : null;
+    const shownSections = shown ? splitDiffFiles(shown.diff) : sections;
+    const files = shownSections.map((section) => section.info);
     const storedMarks = getReviewedFiles(id);
 
     // A mark's `current` flag says whether the file's changes still match
@@ -204,11 +222,16 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     );
     const changeRows = getReviewedChanges(id);
     const changeKeys = reviewedChangeKeys(changeRows, storedMarks);
-    const reviewedChanges = reviewedChangeIndexes(sections, changeKeys, markedPaths);
+    // Counted on the full diff, and with whitespace hidden, mapped onto the
+    // diff shown (see shownReviewedChangeIndexes).
+    const fullReviewedChanges = reviewedChangeIndexes(sections, changeKeys, markedPaths);
+    const reviewedChanges = shown
+      ? shownReviewedChangeIndexes(sections, shownSections, fullReviewedChanges)
+      : fullReviewedChanges;
     const changeMarks: FileMark[] = sections.flatMap(({ info, hunkLines }) => {
       const count = diffChanges(hunkLines).length;
       if (markedPaths.has(info.path) || count === 0) return [];
-      if (reviewedChanges[info.path]?.length !== count) return [];
+      if (fullReviewedChanges[info.path]?.length !== count) return [];
       // When the last of its changes was marked.
       const markedAt = [...changeRows, ...storedMarks]
         .filter((r) => r.file_path === info.path)
@@ -285,8 +308,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json({
       pr: toPublicPR(pr),
-      diff,
+      diff: shown ? shown.diff : diff,
       files,
+      whitespaceHidden,
+      whitespaceOnlyPaths: shown?.whitespaceOnlyPaths ?? [],
       comments,
       commits,
       reviewedFiles,

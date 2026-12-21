@@ -15,7 +15,14 @@ import {
   type ReviewedFile,
 } from './database';
 import type { DiffFileSection } from './diff';
-import { changeKey, diffChangeKeys, diffChanges } from './diff-changes';
+import {
+  changeKey,
+  diffChangeKeys,
+  diffChanges,
+  hunkLinesOf,
+  overlappingChanges,
+} from './diff-changes';
+import type { DiffOptions } from './git';
 import { markChange } from './reviewed-marks';
 
 /** The keys of each file's reviewed changes, by file path. */
@@ -58,13 +65,72 @@ export function reviewedChangeIndexes(
   return indexes;
 }
 
+/**
+ * For each file in `shownSections`, the same diff as `fullSections` with
+ * whitespace-only changes left out, the indexes of its reviewed changes:
+ * those whose overlapping changes in `fullSections` (see overlappingChanges)
+ * are all in `fullIndexes`, as reviewedChangeIndexes returns it for them.
+ */
+export function shownReviewedChangeIndexes(
+  fullSections: DiffFileSection[],
+  shownSections: DiffFileSection[],
+  fullIndexes: Record<string, number[]>,
+): Record<string, number[]> {
+  const fullLines = new Map(fullSections.map((s) => [s.info.path, s.hunkLines]));
+  const indexes: Record<string, number[]> = {};
+  for (const { info, hunkLines } of shownSections) {
+    const reviewed = new Set(fullIndexes[info.path]);
+    if (reviewed.size === 0) continue;
+    const shown = overlappingChanges(fullLines.get(info.path) ?? [], hunkLines).flatMap(
+      (covered, i) => (covered.length > 0 && covered.every((j) => reviewed.has(j)) ? [i] : []),
+    );
+    if (shown.length > 0) indexes[info.path] = shown;
+  }
+  return indexes;
+}
+
+/** The lines of `filePath`'s diff scoped to `commitSha`, from its first `@@` row on. */
+function scopeLines(
+  pr: PullRequest,
+  filePath: string,
+  commitSha: string | null,
+  options: DiffOptions = {},
+): string[] {
+  const change = markChange(
+    pr.repo_path,
+    pr.base_commit,
+    pr.head_commit,
+    commitSha,
+    filePath,
+    options,
+  );
+  return change ? hunkLinesOf(change.diff) : [];
+}
+
 /** The changes of `filePath` in the diff a mark scoped to `commitSha` is made on. */
 function scopeChanges(pr: PullRequest, filePath: string, commitSha: string | null): string[] {
-  const change = markChange(pr.repo_path, pr.base_commit, pr.head_commit, commitSha, filePath);
-  if (!change) return [];
-  const lines = change.diff.split('\n');
-  const firstHunk = lines.findIndex((l) => l.startsWith('@@'));
-  return firstHunk < 0 ? [] : diffChanges(lines.slice(firstHunk)).map((c) => c.text);
+  return diffChanges(scopeLines(pr, filePath, commitSha)).map((c) => c.text);
+}
+
+/**
+ * The changes of `filePath` scoped to `commitSha` that `change`, a change in
+ * the same diff made with `git diff -w`, overlaps (see overlappingChanges).
+ * Marks are stored on these, so a change marked with whitespace hidden is
+ * reviewed in the full diff too. Empty when that diff has no such change.
+ */
+export function changesUnderWhitespace(
+  pr: PullRequest,
+  filePath: string,
+  commitSha: string | null,
+  change: string,
+): string[] {
+  const shownLines = scopeLines(pr, filePath, commitSha, { ignoreWhitespace: true });
+  const key = changeKey(change);
+  const index = diffChanges(shownLines).findIndex((c) => changeKey(c.text) === key);
+  if (index < 0) return [];
+  const fullLines = scopeLines(pr, filePath, commitSha);
+  const full = diffChanges(fullLines);
+  return overlappingChanges(fullLines, shownLines)[index].map((i) => full[i].text);
 }
 
 /**
@@ -84,21 +150,27 @@ export function allChangesReviewed(
 
 /**
  * Mark one change of `filePath` reviewed, as shown scoped to `commitSha` (or the
- * whole PR when that is null). Returns false when that diff has no such change.
+ * whole PR when that is null). With `options.ignoreWhitespace`, `change` is
+ * from the `git diff -w` diff, and the changes it overlaps in the full diff
+ * are marked (see changesUnderWhitespace). Returns false when that diff has no
+ * such change.
  */
 export function markChangeReviewed(
   pr: PullRequest,
   filePath: string,
   commitSha: string | null,
   change: string,
+  options: DiffOptions = {},
 ): boolean {
   const key = changeKey(change);
-  const text = scopeChanges(pr, filePath, commitSha).find((c) => changeKey(c) === key);
-  if (text === undefined) return false;
+  const texts = options.ignoreWhitespace
+    ? changesUnderWhitespace(pr, filePath, commitSha, change)
+    : scopeChanges(pr, filePath, commitSha).filter((c) => changeKey(c) === key);
+  if (texts.length === 0) return false;
   updateReviewedChanges(pr.uuid, {
     removeChanges: [],
     removeMarks: [],
-    addChanges: [{ filePath, change: text }],
+    addChanges: texts.map((text) => ({ filePath, change: text })),
   });
   return true;
 }

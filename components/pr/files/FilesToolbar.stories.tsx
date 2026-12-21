@@ -15,6 +15,7 @@ const meta = {
     onExpandAll: fn(),
     onCollapseAll: fn(),
     canExpand: true,
+    hideWhitespace: { on: false, onToggle: fn() },
     autosquash: null,
     commitReviewed: null,
   },
@@ -33,6 +34,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const AllCommits: Story = {};
+
+export const WhitespaceHidden: Story = {
+  args: { hideWhitespace: { on: true, onToggle: fn() } },
+};
 
 export const WithAutosquashSwitch: Story = {
   args: {

@@ -1,0 +1,18 @@
+/* A comment listed above the diff, rather than at its line. */
+.thread {
+  margin-bottom: 0.75rem;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  & :global(.inline-comment) {
+    margin: 0;
+    border-radius: 6px;
+  }
+
+  & :global(.inline-comment-toggle) {
+    width: 100%;
+    margin-left: 0;
+  }
+}

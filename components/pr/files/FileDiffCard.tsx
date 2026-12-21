@@ -8,7 +8,9 @@ import { TargetedCommentContext } from '../comments/TargetedCommentContext';
 import DiffLines from './diff/DiffLines';
 import FileDiffHeader from './diff/FileDiffHeader';
 import UnmatchedCommitComments from './diff/UnmatchedCommitComments';
+import WhitespaceHiddenComments from './diff/WhitespaceHiddenComments';
 import classes from './FileDiffCard.module.css';
+import { buildDiffRows, commentsOffRows } from '@/app/prs/[id]/diff-rows';
 import type { CommentDraft } from '@/app/prs/[id]/hooks/useCommentDraft';
 import type { ContextLines } from '@/app/prs/[id]/hooks/useContextLines';
 import { scrollingAncestor, useNearViewport } from '@/app/prs/[id]/hooks/useNearViewport';
@@ -30,6 +32,11 @@ import { ChangeType, ReviewedVia } from '@/lib/enum';
 interface FileDiffCardProps {
   file: FileInfo;
   diff: string;
+  // Whether `diff` is made without lines that differ only in whitespace (see
+  // PRData.whitespaceHidden), and whether this file's changes are all
+  // whitespace.
+  whitespaceHidden?: boolean;
+  whitespaceOnly?: boolean;
   fileComments: CommentWithReplies[];
   // Line comments made against one specific commit's diff, for this file -
   // only ever non-empty while viewing the cumulative diff (see
@@ -82,6 +89,8 @@ const LINE_HEIGHT_PX = 20;
 export default function FileDiffCard({
   file,
   diff,
+  whitespaceHidden = false,
+  whitespaceOnly = false,
   fileComments,
   commitSpecificComments,
   commits,
@@ -151,6 +160,16 @@ export default function FileDiffCard({
     else unmatched.push(item);
   }
 
+  // While whitespace is hidden, a comment on a line that is not in the diff
+  // is listed above it instead.
+  const hiddenComments = whitespaceHidden
+    ? commentsOffRows(buildDiffRows(diffLines), fileComments)
+    : [];
+  const inlineComments =
+    hiddenComments.length > 0
+      ? fileComments.filter((c) => !hiddenComments.includes(c))
+      : fileComments;
+
   const editorUrl =
     repoPath && file.changeType !== ChangeType.Deleted
       ? vscodeFileUrl(repoPath, file.path, parseHunkRanges(diffLines)[0]?.newStart || 1)
@@ -198,6 +217,14 @@ export default function FileDiffCard({
         />
       )}
 
+      {isExpanded && nearViewport && <WhitespaceHiddenComments items={hiddenComments} />}
+
+      {isExpanded && nearViewport && !isPreview && whitespaceOnly && (
+        <Text ta="center" p="md" fz="sm" c="dimmed">
+          Only whitespace changed in this file
+        </Text>
+      )}
+
       {isExpanded && nearViewport && isPreview && isMd && (
         <MarkdownContent className={classes.preview}>
           {getFileContentFromDiff(diff, file.path)}
@@ -215,7 +242,7 @@ export default function FileDiffCard({
           filePath={file.path}
           diffLines={diffLines}
           canExpand={file.changeType !== ChangeType.Deleted}
-          fileComments={fileComments}
+          fileComments={inlineComments}
           matchedCommitComments={matched}
           commits={commits}
           displayedCommitSha={displayedCommitSha}
