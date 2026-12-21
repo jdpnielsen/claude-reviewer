@@ -8,30 +8,12 @@ import {
   getUnresolvedCommentCounts,
   toPublicPR,
 } from '@/lib/database';
-import type { PullRequest } from '@/lib/database';
-import { GitManager, countCommits, getPushStatus, isRepoAvailable } from '@/lib/git';
-import { groupRepoPathsByProject } from '@/lib/projects';
-import { isOpenStatus } from '@/lib/stack-grouping';
+import { GitManager } from '@/lib/git';
+import { groupRepoPathsByProjectCached } from '@/lib/projects';
 
-// null when it can't be answered - the checkout is gone, or a commit the PR
-// was stored against no longer exists in it - so the list shows nothing
-// rather than a wrong number, and one broken PR can't fail the whole listing.
-function commitCountOrNull(pr: PullRequest): number | null {
-  if (!isRepoAvailable(pr.repo_path)) return null;
-  try {
-    return countCommits(pr.repo_path, pr.base_commit, pr.head_commit);
-  } catch {
-    return null;
-  }
-}
-
-// Only an open PR's branch is compared with its remote: closing a PR can
-// delete its branch, which would leave every closed PR's status unknown.
-function pushStatusOrNull(pr: PullRequest) {
-  return isOpenStatus(pr.status) ? getPushStatus(pr.repo_path, pr.head_ref) : null;
-}
-
-// GET /api/prs - List PRs, optionally of one repo path, project or status
+// GET /api/prs - List PRs, optionally of one repo path, project or status.
+// Reads only the database: each PR's commit count and push status come from
+// GET /api/prs/[id]/git-status, which the list requests separately.
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -45,7 +27,8 @@ export async function GET(req: NextRequest) {
     // A project's PRs are those of every checkout of its repository: the
     // main worktree and each linked worktree.
     const repoPaths = project
-      ? (groupRepoPathsByProject(listRepoPaths()).find((p) => p.path === project)?.repoPaths ?? [])
+      ? (groupRepoPathsByProjectCached(listRepoPaths()).find((p) => p.path === project)
+          ?.repoPaths ?? [])
       : undefined;
 
     const prs = listPRs({ repoPath, repoPaths, status, limit, openOnly });
@@ -55,8 +38,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       prs: prs.map((pr) => ({
         ...toPublicPR(pr),
-        commit_count: commitCountOrNull(pr),
-        push_status: pushStatusOrNull(pr),
         unresolved_count: unresolved.get(pr.id) ?? 0,
       })),
     });

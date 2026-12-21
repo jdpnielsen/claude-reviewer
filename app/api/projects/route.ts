@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 
 import { listRepoPaths } from '@/lib/database';
-import { groupRepoPathsByProject } from '@/lib/projects';
+import { groupRepoPathsByProjectCached } from '@/lib/projects';
 
 // GET /api/projects - The projects the PRs belong to, for the PR list's
 // project filter.
 export async function GET() {
   try {
-    const projects = groupRepoPathsByProject(listRepoPaths()).map(({ path, name }) => ({
+    const projects = groupRepoPathsByProjectCached(listRepoPaths()).map(({ path, name }) => ({
       path,
       name,
     }));

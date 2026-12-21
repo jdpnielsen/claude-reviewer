@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { pr, pushStatus } from '../../.storybook/fixtures';
 import PRCard from './PRCard';
 import { PullRequestStatus, PushStatus } from '@/lib/enum';
-import type { PullRequest } from '@/lib/queries/prs';
+import type { PRGitStatus } from '@/lib/pr-git-status';
+import { prGitStatusQueryKey, type PullRequest } from '@/lib/queries/prs';
 import { groupStacks } from '@/lib/stack-grouping';
 
 const listPR: PullRequest = {
@@ -16,10 +18,10 @@ const listPR: PullRequest = {
   status: pr.status,
   created_at: pr.created_at,
   updated_at: pr.updated_at,
-  commit_count: 3,
-  push_status: pushStatus,
   unresolved_count: 2,
 };
+
+const gitStatus: PRGitStatus = { commit_count: 3, push_status: pushStatus };
 
 const meta = {
   component: PRCard,
@@ -29,6 +31,15 @@ const meta = {
         <Story />
       </div>
     ),
+    // A row's commit count and push status come from its git-status query:
+    // parameters.gitStatus, or gitStatus, for every PR in these stories.
+    function GitStatus(Story, { parameters }) {
+      const queryClient = useQueryClient();
+      for (const uuid of [listPR.uuid, ...stackPRUuids]) {
+        queryClient.setQueryData(prGitStatusQueryKey(uuid), parameters.gitStatus ?? gitStatus);
+      }
+      return <Story />;
+    },
   ],
   args: { pr: listPR, depth: 0, guides: [], hasChildren: false },
 } satisfies Meta<typeof PRCard>;
@@ -48,21 +59,22 @@ export const ChangesRequested: Story = {
 
 export const Merged: Story = {
   args: {
-    pr: { ...listPR, status: PullRequestStatus.Merged, unresolved_count: 0, push_status: null },
+    pr: { ...listPR, status: PullRequestStatus.Merged, unresolved_count: 0 },
   },
+  parameters: { gitStatus: { ...gitStatus, push_status: null } },
 };
 
 export const Closed: Story = {
   args: {
-    pr: { ...listPR, status: PullRequestStatus.Closed, unresolved_count: 0, push_status: null },
+    pr: { ...listPR, status: PullRequestStatus.Closed, unresolved_count: 0 },
   },
+  parameters: { gitStatus: { ...gitStatus, push_status: null } },
 };
 
 // commit_count is null when the PR's checkout is gone.
 export const RepoGone: Story = {
-  args: {
-    pr: {
-      ...listPR,
+  parameters: {
+    gitStatus: {
       commit_count: null,
       push_status: { status: PushStatus.Unknown, remoteBranch: null, ahead: 0, behind: 0 },
     },
@@ -70,9 +82,9 @@ export const RepoGone: Story = {
 };
 
 export const InSync: Story = {
-  args: {
-    pr: {
-      ...listPR,
+  parameters: {
+    gitStatus: {
+      ...gitStatus,
       push_status: { ...pushStatus, status: PushStatus.InSync, ahead: 0 },
     },
   },
@@ -80,18 +92,18 @@ export const InSync: Story = {
 
 // After a rebase that is not force-pushed yet.
 export const Diverged: Story = {
-  args: {
-    pr: {
-      ...listPR,
+  parameters: {
+    gitStatus: {
+      ...gitStatus,
       push_status: { ...pushStatus, status: PushStatus.Diverged, ahead: 3, behind: 2 },
     },
   },
 };
 
 export const NotPushed: Story = {
-  args: {
-    pr: {
-      ...listPR,
+  parameters: {
+    gitStatus: {
+      ...gitStatus,
       push_status: { status: PushStatus.NotPushed, remoteBranch: null, ahead: 0, behind: 0 },
     },
   },
@@ -133,6 +145,8 @@ const stackPRs: PullRequest[] = [
     status: PullRequestStatus.Approved,
   },
 ];
+
+const stackPRUuids = stackPRs.map((p) => p.uuid);
 
 // Several PRs stacked on each other, as app/page.tsx lists them.
 export const Stack: Story = {
