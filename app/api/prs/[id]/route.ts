@@ -33,6 +33,7 @@ import {
   type AutosquashPreview,
 } from '@/lib/git';
 import { idCandidates, shaCandidates } from '@/lib/github-refs';
+import { isPatchHash } from '@/lib/patch-hash';
 import { getPRDataVersion } from '@/lib/pr-data-version';
 import {
   cascadeGroups,
@@ -47,7 +48,7 @@ import {
   reviewedChangeKeys,
   shownReviewedChangeIndexes,
 } from '@/lib/reviewed-changes';
-import { isMarkCurrent } from '@/lib/reviewed-marks';
+import { isMarkCurrent, prefetchFileChanges } from '@/lib/reviewed-marks';
 import { getAdjacentPRs, getStack } from '@/lib/stack';
 import { isOpenStatus } from '@/lib/stack-grouping';
 
@@ -109,6 +110,15 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     let preview: AutosquashPreview | null = null;
     if (autosquashView || keyed.length > 0) {
       preview = getAutosquashPreview(pr.repo_path, pr.base_commit, pr.head_commit);
+      // When something is keyed to a commit the preview no longer has,
+      // reconcilePreviewComments looks for each reviewed file's changes in
+      // the preview's commits. Their diffs are read here several at once.
+      if (preview.error === null && !preview.conflict) {
+        const previewShas = preview.commits.map((c) => c.sha);
+        if (keyed.some((sha) => !previewShas.includes(sha))) {
+          await prefetchFileChanges(pr.repo_path, pr.base_commit, pr.head_commit, previewShas);
+        }
+      }
       reconcilePreviewComments(id, pr.repo_path, pr.base_commit, pr.head_commit, keyed, preview);
     }
     const autosquash = autosquashView ? preview : null;
@@ -201,6 +211,18 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       generated.has(section.info.path) ? { ...section.info, generated: true } : section.info,
     );
     const storedMarks = getReviewedFiles(id);
+
+    // The diffs that the marks below are checked against, and those of the
+    // commits whose messages are marked, which decide whether a commit counts
+    // as reviewed: read here several at once, into the cache that
+    // isMarkCurrent and commitFilePaths read.
+    if (repoAvailable) {
+      const commitShas = new Set([...commits, ...previewCommits].map((c) => c.sha));
+      await prefetchFileChanges(pr.repo_path, pr.base_commit, pr.head_commit, [
+        ...storedMarks.filter((r) => isPatchHash(r.content_hash)).map((r) => r.commit_sha),
+        ...storedMessageMarks.map((r) => r.commit_sha).filter((sha) => commitShas.has(sha)),
+      ]);
+    }
 
     // A mark's `current` flag says whether the file's changes still match
     // the ones it was made on - see lib/reviewed-marks.ts. Without the repo

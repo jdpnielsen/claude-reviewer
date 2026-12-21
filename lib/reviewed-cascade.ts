@@ -13,15 +13,9 @@
 
 import { isFixupishSubject } from './autosquash';
 import { unsetReviewedCommitMessage, unsetReviewedFile } from './database';
-import { parseDiffFiles } from './diff';
 import { ReviewedVia } from './enum';
-import {
-  getAutosquashPreview,
-  getCommitDiff,
-  isRepoAvailable,
-  listCommits,
-  type CommitInfo,
-} from './git';
+import { getAutosquashPreview, isRepoAvailable, listCommits, type CommitInfo } from './git';
+import { commitFileChanges } from './reviewed-marks';
 
 /** One rewritten preview commit, and the PR commits it's built from. */
 export interface CascadeGroup {
@@ -83,19 +77,12 @@ export function cascadeGroups(
     }));
 }
 
-const FILES_CACHE_SIZE = 2000;
-const filesCache = new Map<string, string[]>();
-
-/** The paths a commit's own diff touches - cached, since a sha's diff
- * never changes and the PR route asks on every poll. */
+/**
+ * The paths a commit's own diff touches, from commitFileChanges, which caches
+ * the diff's changes per commit. Empty when the commit isn't in the repo.
+ */
 export function commitFilePaths(repoPath: string, sha: string): string[] {
-  const key = `${repoPath}\0${sha}`;
-  const cached = filesCache.get(key);
-  if (cached) return cached;
-  const paths = parseDiffFiles(getCommitDiff(repoPath, sha)).map((f) => f.path);
-  if (filesCache.size >= FILES_CACHE_SIZE) filesCache.clear();
-  filesCache.set(key, paths);
-  return paths;
+  return [...commitFileChanges(repoPath, sha).keys()];
 }
 
 const latest = (marks: { marked_at: string }[]) =>
