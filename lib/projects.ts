@@ -2,14 +2,22 @@ import { execFileSync } from 'child_process';
 import os from 'os';
 import path from 'path';
 
-import { getProjectRoots, listHeadCommitsByRepoPath, setProjectRoot } from './database';
+import {
+  getProjectOrigins,
+  getProjectRoots,
+  listHeadCommitsByRepoPath,
+  setProjectOrigin,
+  setProjectRoot,
+} from './database';
 import { isRepoAvailable } from './git';
 
 /**
  * A project is the repository a PR's repo_path belongs to: the main
  * worktree's directory, so a PR created in a linked worktree (such as
  * `<repo>/.claude/worktrees/<name>`) is listed under the same project as one
- * created in the main checkout.
+ * created in the main checkout. Clones whose origin remote has the same URL,
+ * such as `dashboard` and `dashboard-2`, are one project, whose path is the
+ * clone with the shortest directory name.
  */
 export type Project = {
   path: string;
@@ -106,6 +114,93 @@ function rootByCommits(repoPath: string, roots: string[], commits: string[]): st
   return rootsContaining(roots, commits).sort((a, b) => score(b) - score(a))[0] ?? null;
 }
 
+/**
+ * The host and path of a remote URL, such as `github.com/owner/repo` for
+ * `git@github.com:owner/repo.git` and `https://github.com/owner/repo`. The
+ * host is lowercased, and a user, a port, a trailing `.git` and trailing
+ * slashes are removed. null for a local path or a `file:` URL.
+ */
+export function normalizeRemoteUrl(url: string): string | null {
+  const trimmed = url.trim();
+  let host: string;
+  let repoPath: string;
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\/([^/]*)(\/.*)?$/i.exec(trimmed);
+  if (scheme) {
+    if (scheme[1].toLowerCase() === 'file') return null;
+    host = scheme[2].replace(/^[^@]*@/, '').replace(/:\d*$/, '');
+    repoPath = scheme[3] ?? '';
+  } else {
+    // scp-like syntax, `[user@]host:path`. A colon after a slash is part of a
+    // local path.
+    const scp = /^([^/:]+):(.*)$/.exec(trimmed);
+    if (!scp) return null;
+    host = scp[1].replace(/^[^@]*@/, '');
+    repoPath = scp[2];
+  }
+  repoPath = repoPath
+    .replace(/^\/+/, '')
+    .replace(/\/+$/, '')
+    .replace(/\.git$/, '');
+  if (!host || !repoPath) return null;
+  return `${host.toLowerCase()}/${repoPath}`;
+}
+
+// The normalized URL of the origin remote of the repository at `root`, or
+// null when it has none, or git fails there.
+function originFromGit(root: string): string | null {
+  try {
+    const url = execFileSync('git', ['config', '--get', 'remote.origin.url'], {
+      cwd: root,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return normalizeRemoteUrl(url);
+  } catch {
+    return null;
+  }
+}
+
+// The origin URL of each root, from git for an available root (stored in
+// project_origins when it changed) and from project_origins for a gone one.
+function originsOf(roots: Iterable<string>): Map<string, string> {
+  const stored = getProjectOrigins();
+  const origins = new Map<string, string>();
+  for (const root of roots) {
+    let origin: string | null;
+    if (isRepoAvailable(root)) {
+      origin = originFromGit(root);
+      if (origin !== null && stored.get(root) !== origin) setProjectOrigin(root, origin);
+    } else {
+      origin = stored.get(root) ?? null;
+    }
+    if (origin !== null) origins.set(root, origin);
+  }
+  return origins;
+}
+
+// For each root, the root of its project: the root with the shortest
+// directory name (then the first alphabetically, by name and then by path)
+// among the roots with the same origin URL. A root without an origin URL is
+// its own project.
+function projectPathsOf(roots: string[]): Map<string, string> {
+  const origins = originsOf(roots);
+  const byOrigin = new Map<string, string[]>();
+  for (const root of roots) {
+    const origin = origins.get(root);
+    if (origin !== undefined) byOrigin.set(origin, [...(byOrigin.get(origin) ?? []), root]);
+  }
+  const projectPaths = new Map(roots.map((root) => [root, root]));
+  for (const clones of byOrigin.values()) {
+    const [first] = [...clones].sort((a, b) => {
+      const nameA = path.basename(a);
+      const nameB = path.basename(b);
+      return nameA.length - nameB.length || nameA.localeCompare(nameB) || a.localeCompare(b);
+    });
+    for (const clone of clones) projectPaths.set(clone, first);
+  }
+  return projectPaths;
+}
+
 // A checkout's root doesn't change while it exists, so a root read from git
 // is cached for the server's lifetime, and stored in repo_projects for when
 // the checkout is gone.
@@ -135,7 +230,8 @@ export function recordProjectRoot(repoPath: string): void {
  * project whose `git worktree list` output still includes it (the worktree
  * was not pruned), else to the nearest repository whose directory contains
  * it, else to the known repository that has its PRs' head commits, else to a
- * project of its own. A root found for a gone path is stored too.
+ * project of its own. A root found for a gone path is stored too. Roots whose
+ * origin remotes have the same URL are then merged into one project.
  */
 export function groupRepoPathsByProject(repoPaths: string[]): Project[] {
   const stored = getProjectRoots();
@@ -164,15 +260,17 @@ export function groupRepoPathsByProject(repoPaths: string[]): Project[] {
     }
   }
 
+  const projectPaths = projectPathsOf([...new Set(rootByPath.values())]);
   const projects = new Map<string, Project>();
   for (const [repoPath, root] of rootByPath) {
-    const project = projects.get(root) ?? {
-      path: root,
-      name: path.basename(root),
+    const projectPath = projectPaths.get(root) ?? root;
+    const project = projects.get(projectPath) ?? {
+      path: projectPath,
+      name: path.basename(projectPath),
       repoPaths: [],
     };
     project.repoPaths.push(repoPath);
-    projects.set(root, project);
+    projects.set(projectPath, project);
   }
   return [...projects.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
