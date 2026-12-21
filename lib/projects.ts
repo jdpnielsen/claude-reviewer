@@ -112,3 +112,23 @@ export function groupRepoPathsByProject(repoPaths: string[]): Project[] {
   }
   return [...projects.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
+
+// The last grouping groupRepoPathsByProjectCached returned, and when.
+let lastGrouping: { key: string; at: number; projects: Project[] } | null = null;
+
+/**
+ * groupRepoPathsByProject, reusing its result for the same repo paths for up
+ * to `maxAgeMs`. A path that is gone is grouped with git commands and
+ * filesystem checks on every call to groupRepoPathsByProject, and the PR
+ * list's project filter requests the grouping on each load.
+ */
+export function groupRepoPathsByProjectCached(repoPaths: string[], maxAgeMs = 30_000): Project[] {
+  const key = repoPaths.join('\0');
+  const now = Date.now();
+  if (lastGrouping && lastGrouping.key === key && now - lastGrouping.at < maxAgeMs) {
+    return lastGrouping.projects;
+  }
+  const projects = groupRepoPathsByProject(repoPaths);
+  lastGrouping = { key, at: now, projects };
+  return projects;
+}

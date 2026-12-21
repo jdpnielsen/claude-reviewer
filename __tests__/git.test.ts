@@ -12,6 +12,7 @@ import {
   getFileAtCommit,
   computeCommitCorrespondence,
   generatedPaths,
+  countCommits,
 } from '../lib/git';
 
 function runGit(cwd: string, args: string[]): string {
@@ -473,5 +474,40 @@ describe('generatedPaths', () => {
   test('returns an empty list for no paths or a ref that does not exist', () => {
     expect(generatedPaths(repoDir, 'HEAD', [])).toEqual([]);
     expect(generatedPaths(repoDir, 'no-such-ref', ['dist/a.js'])).toEqual([]);
+  });
+});
+
+describe('countCommits', () => {
+  let repoDir: string;
+
+  beforeEach(() => {
+    repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-reviewer-count-commits-'));
+    runGit(repoDir, ['init']);
+    runGit(repoDir, ['config', 'user.email', 'test@example.com']);
+    runGit(repoDir, ['config', 'user.name', 'Test User']);
+    runGit(repoDir, ['commit', '--allow-empty', '-m', 'base']);
+  });
+
+  afterEach(() => {
+    fs.rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  test('counts the commits in base..head, and reuses the count for the same range', async () => {
+    const base = runGit(repoDir, ['rev-parse', 'HEAD']);
+    runGit(repoDir, ['commit', '--allow-empty', '-m', 'one']);
+    runGit(repoDir, ['commit', '--allow-empty', '-m', 'two']);
+    const head = runGit(repoDir, ['rev-parse', 'HEAD']);
+    expect(await countCommits(repoDir, base, head)).toBe(2);
+
+    // With .git gone, git rev-list would fail.
+    fs.renameSync(path.join(repoDir, '.git'), path.join(repoDir, 'moved.git'));
+    expect(await countCommits(repoDir, base, head)).toBe(2);
+  });
+
+  test('rejects, and caches nothing, when a commit does not exist', async () => {
+    const base = runGit(repoDir, ['rev-parse', 'HEAD']);
+    const missing = 'f'.repeat(40);
+    await expect(countCommits(repoDir, base, missing)).rejects.toThrow('git rev-list');
+    await expect(countCommits(repoDir, base, missing)).rejects.toThrow('git rev-list');
   });
 });

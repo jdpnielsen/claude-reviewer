@@ -1,7 +1,8 @@
-import { execFileSync } from 'child_process';
+import { execFile, execFileSync } from 'child_process';
 import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { promisify } from 'util';
 import { simpleGit, SimpleGit } from 'simple-git';
 
 import { planAutosquash, squashMessages, type AutosquashKind } from './autosquash';
@@ -52,16 +53,36 @@ export function isRepoAvailable(repoPath: string): boolean {
   }
 }
 
+const execFileAsync = promisify(execFile);
+
+// Commit counts by repo path and range. A range between two commit SHAs
+// always has the same commits, so a count is stored for the server's
+// lifetime.
+const commitCounts = new Map<string, number>();
+
 /**
  * Count the commits in `baseCommit..headCommit` - the same range listCommits
- * walks, without reading every commit's message just to take a length.
+ * walks, without reading every commit's message just to take a length. Runs
+ * git without blocking the event loop, and only once per repo path and pair
+ * of SHAs. Rejects when git fails, such as when a commit no longer exists;
+ * a failure is not stored.
  */
-export function countCommits(repoPath: string, baseCommit: string, headCommit: string): number {
-  const output = execFileSync('git', ['rev-list', '--count', `${baseCommit}..${headCommit}`], {
-    cwd: repoPath,
-    encoding: 'utf-8',
-  });
-  return parseInt(output.trim(), 10);
+export async function countCommits(
+  repoPath: string,
+  baseCommit: string,
+  headCommit: string,
+): Promise<number> {
+  const key = `${repoPath}\0${baseCommit}..${headCommit}`;
+  const stored = commitCounts.get(key);
+  if (stored !== undefined) return stored;
+  const { stdout } = await execFileAsync(
+    'git',
+    ['rev-list', '--count', `${baseCommit}..${headCommit}`],
+    { cwd: repoPath, encoding: 'utf-8' },
+  );
+  const count = parseInt(stdout.trim(), 10);
+  commitCounts.set(key, count);
+  return count;
 }
 
 /**
@@ -1071,35 +1092,50 @@ function readGit(cwd: string, args: string[]): string | null {
   }
 }
 
+async function readGitAsync(cwd: string, args: string[]): Promise<string | null> {
+  try {
+    const { stdout } = await execFileAsync('git', args, { cwd, encoding: 'utf-8' });
+    return stdout.trim();
+  } catch {
+    return null;
+  }
+}
+
+// Git reads as a generator: it yields each git command's arguments and is
+// resumed with the command's trimmed output, or null when the command fails.
+// runGitSteps and runGitStepsAsync run the same steps with readGit and
+// readGitAsync.
+type GitSteps<T> = Generator<string[], T, string | null>;
+
+function runGitSteps<T>(cwd: string, steps: GitSteps<T>): T {
+  let step = steps.next(null);
+  while (!step.done) step = steps.next(readGit(cwd, step.value));
+  return step.value;
+}
+
+async function runGitStepsAsync<T>(cwd: string, steps: GitSteps<T>): Promise<T> {
+  let step = steps.next(null);
+  while (!step.done) step = steps.next(await readGitAsync(cwd, step.value));
+  return step.value;
+}
+
 // The remote `git push` would use for a branch with no push destination
 // configured: remote.pushDefault, else the only remote, else "origin".
-function defaultPushRemote(cwd: string): string | null {
-  const remotes = (readGit(cwd, ['remote']) ?? '').split('\n').filter(Boolean);
-  const pushDefault = readGit(cwd, ['config', '--get', 'remote.pushDefault']);
+function* defaultPushRemote(): GitSteps<string | null> {
+  const remotes = ((yield ['remote']) ?? '').split('\n').filter(Boolean);
+  const pushDefault = yield ['config', '--get', 'remote.pushDefault'];
   if (pushDefault && remotes.includes(pushDefault)) return pushDefault;
   if (remotes.length === 1) return remotes[0];
   return remotes.includes('origin') ? 'origin' : null;
 }
 
-/**
- * How local branch `branch` compares with the remote-tracking branch it is
- * pushed to. Reads only refs on disk, without network access, so the result
- * is as recent as the last fetch or push.
- *
- * The remote-tracking branch is the branch's push destination (`%(push)`,
- * which follows push.default and the pushRemote settings), else its upstream,
- * else `<remote>/<branch>` on the remote from defaultPushRemote. Returns
- * Unknown rather than throwing when git can't answer.
- */
-export function getPushStatus(repoPath: string, branch: string): PushInfo {
-  if (!isRepoAvailable(repoPath)) return pushInfo(PushStatus.Unknown, null);
-  const cwd = repoPath;
+function* pushStatusSteps(branch: string): GitSteps<PushInfo> {
   const localRef = `refs/heads/${branch}`;
 
   // for-each-ref matches its pattern as a prefix or glob, so keep only the
   // line for the branch itself.
   const line = (
-    readGit(cwd, ['for-each-ref', '--format=%(refname)%00%(push)%00%(upstream)', localRef]) ?? ''
+    (yield ['for-each-ref', '--format=%(refname)%00%(push)%00%(upstream)', localRef]) ?? ''
   )
     .split('\n')
     .map((l) => l.split('\0'))
@@ -1113,28 +1149,22 @@ export function getPushStatus(repoPath: string, branch: string): PushInfo {
   } else if (upstream.startsWith(REMOTES_PREFIX)) {
     remoteRef = upstream;
   } else {
-    const remote = defaultPushRemote(cwd);
+    const remote = yield* defaultPushRemote();
     if (!remote) return pushInfo(PushStatus.Unknown, null);
     remoteRef = `${REMOTES_PREFIX}${remote}/${branch}`;
   }
 
-  const exists = (ref: string) =>
-    readGit(cwd, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) !== null;
-  if (!exists(remoteRef)) {
+  const exists = (ref: string) => ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`];
+  if ((yield exists(remoteRef)) === null) {
     // An upstream is set by a push or by tracking a remote branch, so one
     // that no longer exists was deleted on the remote and then pruned.
-    if (upstream.startsWith(REMOTES_PREFIX) && !exists(upstream)) {
+    if (upstream.startsWith(REMOTES_PREFIX) && (yield exists(upstream)) === null) {
       return pushInfo(PushStatus.RemoteDeleted, upstream);
     }
     return pushInfo(PushStatus.NotPushed, null);
   }
 
-  const counts = readGit(cwd, [
-    'rev-list',
-    '--left-right',
-    '--count',
-    `${localRef}...${remoteRef}`,
-  ]);
+  const counts = yield ['rev-list', '--left-right', '--count', `${localRef}...${remoteRef}`];
   if (counts === null) return pushInfo(PushStatus.Unknown, remoteRef);
   const [ahead, behind] = counts.split(/\s+/).map(Number);
   const status =
@@ -1146,6 +1176,27 @@ export function getPushStatus(repoPath: string, branch: string): PushInfo {
           ? PushStatus.Behind
           : PushStatus.InSync;
   return pushInfo(status, remoteRef, ahead, behind);
+}
+
+/**
+ * How local branch `branch` compares with the remote-tracking branch it is
+ * pushed to. Reads only refs on disk, without network access, so the result
+ * is as recent as the last fetch or push.
+ *
+ * The remote-tracking branch is the branch's push destination (`%(push)`,
+ * which follows push.default and the pushRemote settings), else its upstream,
+ * else `<remote>/<branch>` on the remote from defaultPushRemote. Returns
+ * Unknown rather than throwing when git fails.
+ */
+export function getPushStatus(repoPath: string, branch: string): PushInfo {
+  if (!isRepoAvailable(repoPath)) return pushInfo(PushStatus.Unknown, null);
+  return runGitSteps(repoPath, pushStatusSteps(branch));
+}
+
+/** getPushStatus, running git without blocking the event loop. */
+export async function getPushStatusAsync(repoPath: string, branch: string): Promise<PushInfo> {
+  if (!isRepoAvailable(repoPath)) return pushInfo(PushStatus.Unknown, null);
+  return runGitStepsAsync(repoPath, pushStatusSteps(branch));
 }
 
 export function getGitUserIdentity(): { name: string | null; email: string | null } {

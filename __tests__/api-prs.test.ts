@@ -22,6 +22,7 @@ import {
   POST as commentsRoute,
 } from '../app/api/prs/[id]/comments/route';
 import { GET as contextRoute } from '../app/api/prs/[id]/context/route';
+import { GET as gitStatusRoute } from '../app/api/prs/[id]/git-status/route';
 import { POST as reviewRoute } from '../app/api/prs/[id]/review/route';
 import {
   DELETE as reviewedCommitDeleteRoute,
@@ -55,6 +56,7 @@ import {
   CommentResolutionMode,
   CommentTargetType,
   PullRequestStatus,
+  PushStatus,
   ReviewAction,
 } from '../lib/enum';
 import { getRefDiff, resolveRefSha } from '../lib/git';
@@ -1263,7 +1265,7 @@ describe('GET /api/prs/[id] - generated files', () => {
   });
 });
 
-describe('GET /api/prs counts', () => {
+describe('GET /api/prs counts and GET /api/prs/[id]/git-status', () => {
   let repoDir: string;
   let baseCommit: string;
   let headCommit: string;
@@ -1296,7 +1298,15 @@ describe('GET /api/prs counts', () => {
     return (await res.json()).prs.find((pr: { uuid: string }) => pr.uuid === uuid);
   }
 
-  test('reports the commit count and only unresolved comments', async () => {
+  async function gitStatus(uuid: string) {
+    const res = await gitStatusRoute(
+      new Request(`http://test/api/prs/${uuid}/git-status`) as never,
+      routeParams(uuid),
+    );
+    return { status: res.status, body: await res.json() };
+  }
+
+  test('the list reports only unresolved comments, and no git status', async () => {
     const uuid = createPR(repoDir, 'counts', 'main', 'f', baseCommit, headCommit, 'd');
     addComment(uuid, 'f1.txt', 1, 'open one');
     addComment(uuid, 'f2.txt', 1, 'open two');
@@ -1304,16 +1314,42 @@ describe('GET /api/prs counts', () => {
     resolveComment(done, true);
 
     const pr = await listed(repoDir, uuid);
-    expect(pr.commit_count).toBe(2);
     expect(pr.unresolved_count).toBe(2);
+    expect(pr).not.toHaveProperty('commit_count');
+    expect(pr).not.toHaveProperty('push_status');
   });
 
-  test('commit_count is null when the checkout is gone, rather than failing the list', async () => {
-    const uuid = createPR('/gone/for/counts', 'gone', 'main', 'f', 'a', 'b', 'd');
+  test('git-status reports the commit count, and a push status for an open PR', async () => {
+    const uuid = createPR(repoDir, 'counts', 'main', 'f', baseCommit, headCommit, 'd');
+    const { status, body } = await gitStatus(uuid);
+    expect(status).toBe(200);
+    expect(body.commit_count).toBe(2);
+    // The branch "f" doesn't exist in the repo.
+    expect(body.push_status).toEqual({
+      status: PushStatus.Unknown,
+      remoteBranch: null,
+      ahead: 0,
+      behind: 0,
+    });
+  });
 
-    const pr = await listed('/gone/for/counts', uuid);
-    expect(pr.commit_count).toBeNull();
-    expect(pr.unresolved_count).toBe(0);
+  test('git-status has no push status for a closed PR', async () => {
+    const uuid = createPR(repoDir, 'closed', 'main', 'f', baseCommit, headCommit, 'd');
+    updatePRStatus(uuid, PullRequestStatus.Closed);
+    expect((await gitStatus(uuid)).body).toEqual({ commit_count: 2, push_status: null });
+  });
+
+  test('git-status is null when the checkout is gone or a commit is missing', async () => {
+    const gone = createPR('/gone/for/counts', 'gone', 'main', 'f', 'a', 'b', 'd');
+    expect((await gitStatus(gone)).body).toEqual({ commit_count: null, push_status: null });
+    expect((await listed('/gone/for/counts', gone)).unresolved_count).toBe(0);
+
+    const missing = createPR(repoDir, 'missing', 'main', 'f', baseCommit, 'f'.repeat(40), 'd');
+    expect((await gitStatus(missing)).body.commit_count).toBeNull();
+  });
+
+  test('git-status responds 404 for a PR that does not exist', async () => {
+    expect((await gitStatus('nosuchpr')).status).toBe(404);
   });
 });
 
