@@ -36,12 +36,13 @@ const NOISY_DEFAULT_COLLAPSE_FILENAMES = new Set([
 ]);
 
 // A file starts collapsed if it's already been marked reviewed, it's a
-// known-noisy lockfile, or its diff is large enough to hit the
-// MAX_LINES_DEFAULT render cap anyway - in all three cases expanding it by
-// default just adds scroll weight nobody's about to read. Everything else
-// opens expanded so reviewers see the change without extra clicks.
+// known-noisy lockfile, the repo marks it generated (FileInfo.generated), or
+// its diff is large enough to hit the MAX_LINES_DEFAULT render cap anyway -
+// in all four cases expanding it by default just adds scroll weight nobody's
+// about to read. Everything else opens expanded so reviewers see the change
+// without extra clicks.
 export const shouldCollapseByDefault = (file: FileInfo, isReviewed: boolean): boolean => {
-  if (isReviewed) return true;
+  if (isReviewed || file.generated) return true;
   const basename = file.path.split('/').pop() ?? file.path;
   if (NOISY_DEFAULT_COLLAPSE_FILENAMES.has(basename)) return true;
   return file.additions + file.deletions > MAX_LINES_DEFAULT;

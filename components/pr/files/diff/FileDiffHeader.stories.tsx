@@ -75,6 +75,19 @@ export const MarkdownWithPreview: Story = {
   },
 };
 
+export const Generated: Story = {
+  args: {
+    file: {
+      path: 'dist/index.js',
+      changeType: ChangeType.Modified,
+      additions: 412,
+      deletions: 398,
+      generated: true,
+    },
+    isExpanded: false,
+  },
+};
+
 export const DeletedFile: Story = {
   args: { file: files[2], editorUrl: null },
 };

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import type { FileInfo } from '@/app/prs/[id]/types';
 import { ClosePRError, closePR } from '@/lib/close-pr';
 import { previewKeyedShas, reconcilePreviewComments } from '@/lib/comment-relocation';
 import {
@@ -23,6 +24,7 @@ import { PullRequestStatus, ReviewedVia } from '@/lib/enum';
 import {
   getAutosquashPreview,
   listCommits,
+  generatedPaths,
   getCommitDiff,
   getCommitMessageHash,
   getRefDiff,
@@ -169,7 +171,20 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         )
       : null;
     const shownSections = shown ? splitDiffFiles(shown.diff) : sections;
-    const files = shownSections.map((section) => section.info);
+    // A file is `generated` when the repo's .gitattributes at the commit
+    // shown mark it `linguist-generated`. Without the repo, no file is.
+    const generated = new Set(
+      repoAvailable
+        ? generatedPaths(
+            pr.repo_path,
+            commitParam ?? pr.head_commit,
+            shownSections.map((section) => section.info.path),
+          )
+        : [],
+    );
+    const files: FileInfo[] = shownSections.map((section) =>
+      generated.has(section.info.path) ? { ...section.info, generated: true } : section.info,
+    );
     const storedMarks = getReviewedFiles(id);
 
     // A mark's `current` flag says whether the file's changes still match

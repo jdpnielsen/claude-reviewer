@@ -7,7 +7,7 @@ import { shortenRenamedPath } from '@/app/prs/[id]/utils';
 import DisclosureRow from '@/components/shared/ui/DisclosureRow';
 import type { ReviewedVia } from '@/lib/enum';
 
-interface FileDiffHeaderProps {
+type FileDiffHeaderProps = {
   file: FileInfo;
   // A permission change such as 100644 → 100755, if the diff has one.
   modeChange: { from: string; to: string } | null;
@@ -20,7 +20,7 @@ interface FileDiffHeaderProps {
   isReviewed: boolean;
   reviewedVia?: ReviewedVia;
   onToggleReviewed: () => void;
-}
+};
 
 // The top of a FileDiffCard: the path, which toggles the card, and its
 // buttons.
@@ -74,6 +74,19 @@ export default function FileDiffHeader({
         <Badge size="sm" variant="default" radius="sm" tt="none" fw={400} c="dimmed">
           {file.changeType}
         </Badge>
+        {file.generated && (
+          <Badge
+            size="sm"
+            variant="default"
+            radius="sm"
+            tt="none"
+            fw={400}
+            c="dimmed"
+            title="Marked linguist-generated in the repo's .gitattributes"
+          >
+            generated
+          </Badge>
+        )}
         {modeChange && (
           <Text span ff="monospace" fz="xs" c="dimmed" title="File mode changed">
             {modeChange.from} → {modeChange.to}
