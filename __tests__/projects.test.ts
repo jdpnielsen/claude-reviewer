@@ -177,6 +177,8 @@ describe('removed worktrees outside the repository', () => {
     // A clone named after the repository, which also has the worktree's commit.
     const clone = `${root}-2`;
     runGit(path.dirname(root), ['clone', '-q', root, clone]);
+    runGit(clone, ['config', 'user.email', 'test@example.com']);
+    runGit(clone, ['config', 'user.name', 'Test User']);
     const other = makeRepo('claude-reviewer-unrelated-project-');
     dirs.push(root, clone, other);
 
