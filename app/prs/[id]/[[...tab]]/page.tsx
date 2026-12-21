@@ -71,6 +71,7 @@ import {
 } from '@/lib/enum';
 import { useFetchProgress } from '@/lib/fetch-progress';
 import { useHideResolvedComments } from '@/lib/hide-resolved-comments';
+import { useHideWhitespace } from '@/lib/hide-whitespace';
 import type { AdjacentPR } from '@/lib/stack';
 
 export default function PRPage({ params }: { params: Promise<{ id: string; tab?: string[] }> }) {
@@ -95,6 +96,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   // opened wherever it renders (see TargetedCommentContext).
   const [targetedCommentUuid, setTargetedCommentUuid] = useState<string | null>(null);
   const [hideResolvedComments] = useHideResolvedComments();
+  const [hideWhitespace, setHideWhitespace] = useHideWhitespace();
   // Whether the Files tab includes a thread. With the "Hide resolved
   // comments" setting on, it leaves out resolved threads, except the one a
   // "View in Files" link points at.
@@ -109,7 +111,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
   // keeps the sidebar/diff pane mounted with the previous commit's data
   // (isFetching: true) instead of unmounting while the new one loads - this
   // is what the old manual latestRequestRef race-guard used to do by hand.
-  const prQuery = usePRQuery(id, selectedCommit, view);
+  const prQuery = usePRQuery(id, selectedCommit, view, hideWhitespace);
   // Deliberately a separate, always-polled query - see queries.ts for why.
   const commentsQuery = usePRCommentsPollQuery(id);
   useFetchProgress(prQuery.isFetching);
@@ -206,7 +208,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
       new Date().toISOString(),
     ),
   };
-  usePrefetchAdjacentPRs(prQuery.data?.adjacentPRs, displayedCommitSha === null);
+  usePrefetchAdjacentPRs(prQuery.data?.adjacentPRs, displayedCommitSha === null, hideWhitespace);
   const displayedSquashed = squashed?.commits.find((c) => c.sha === displayedCommitSha);
   const normalizeCommitSha = (sha: string | null) =>
     soleCommit && sha === null ? soleCommit.sha : sha;
@@ -664,6 +666,9 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
             data.repoAvailable && (hasFixupCommits || autosquashOn)
               ? { on: autosquashOn, toggle: toggleAutosquash }
               : null,
+          hideWhitespace: data.repoAvailable
+            ? { on: hideWhitespace, toggle: () => setHideWhitespace(!hideWhitespace) }
+            : null,
           keyboard,
           navigate: (href) => router.push(href),
           selectCommit,
@@ -795,6 +800,11 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
               onExpandAll={expandAll}
               onCollapseAll={collapseAll}
               canExpand={effectiveExpandedFiles.size < files.length}
+              hideWhitespace={
+                data.repoAvailable
+                  ? { on: hideWhitespace, onToggle: () => setHideWhitespace(!hideWhitespace) }
+                  : null
+              }
               autosquash={
                 data.repoAvailable && (hasFixupCommits || autosquashOn)
                   ? {
@@ -877,6 +887,8 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
                         key={file.path}
                         file={file}
                         diff={diff}
+                        whitespaceHidden={data.whitespaceHidden}
+                        whitespaceOnly={data.whitespaceOnlyPaths.includes(file.path)}
                         fileComments={getFileComments(file.path)}
                         commitSpecificComments={getCommitSpecificFileComments(file.path)}
                         commits={labelCommits}
@@ -901,7 +913,10 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
                         pendingReviewedChanges={Object.fromEntries(
                           pendingReviewedChanges
                             .filter(
-                              (p) => p.filePath === file.path && p.commitSha === displayedCommitSha,
+                              (p) =>
+                                p.filePath === file.path &&
+                                p.commitSha === displayedCommitSha &&
+                                p.ignoreWhitespace === data.whitespaceHidden,
                             )
                             .map((p) => [p.index, p.reviewed]),
                         )}
@@ -910,6 +925,7 @@ export default function PRPage({ params }: { params: Promise<{ id: string; tab?:
                             filePath: file.path,
                             commitSha: displayedCommitSha,
                             change: change.text,
+                            ignoreWhitespace: data.whitespaceHidden,
                             index,
                             reviewed,
                           })

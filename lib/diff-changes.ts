@@ -64,10 +64,68 @@ export function changeKey(text: string): string {
     .join('\n');
 }
 
-/** The keys of the changes in a file's diff text, which may start with its headers. */
-export function diffChangeKeys(fileDiff: string): string[] {
+/** The lines of a file's diff text from its first `@@` row on, or none without one. */
+export function hunkLinesOf(fileDiff: string): string[] {
   const lines = fileDiff.split('\n');
   const firstHunk = lines.findIndex((l) => l.startsWith('@@'));
-  if (firstHunk < 0) return [];
-  return diffChanges(lines.slice(firstHunk)).map((c) => changeKey(c.text));
+  return firstHunk < 0 ? [] : lines.slice(firstHunk);
+}
+
+/** The keys of the changes in a file's diff text, which may start with its headers. */
+export function diffChangeKeys(fileDiff: string): string[] {
+  return diffChanges(hunkLinesOf(fileDiff)).map((c) => changeKey(c.text));
+}
+
+/** The lines a change removes and adds, as `[first, last + 1)` ranges of line numbers. */
+type ChangeSpan = { removed: [number, number]; added: [number, number] };
+
+const HUNK_HEADER = /^@@ -(\d+)(?:,\d+)? \+(\d+)/;
+
+// The span of each change in `lines`, in diffChanges order.
+function changeSpans(lines: readonly string[]): ChangeSpan[] {
+  const spans: ChangeSpan[] = [];
+  let oldLine = 0;
+  let newLine = 0;
+  let current: ChangeSpan | null = null;
+  for (const line of lines) {
+    const header = line.match(HUNK_HEADER);
+    if (header) {
+      oldLine = Number(header[1]);
+      newLine = Number(header[2]);
+      current = null;
+    } else if (isChangeRow(line)) {
+      if (!current) {
+        current = { removed: [oldLine, oldLine], added: [newLine, newLine] };
+        spans.push(current);
+      }
+      if (line.startsWith('-')) current.removed[1] = ++oldLine;
+      else current.added[1] = ++newLine;
+    } else if (!line.startsWith('\\')) {
+      oldLine++;
+      newLine++;
+      current = null;
+    }
+  }
+  return spans;
+}
+
+// Whether two ranges share a line. An empty range shares none.
+const overlaps = ([a, b]: [number, number], [c, d]: [number, number]) =>
+  a < b && c < d && a < d && c < b;
+
+/**
+ * For each change in `shownLines`, a diff of a file with fewer changes (such
+ * as `git diff -w` leaves), the indexes of the changes in `fullLines`, the
+ * same file's full diff, that remove or add any of the same lines.
+ */
+export function overlappingChanges(
+  fullLines: readonly string[],
+  shownLines: readonly string[],
+): number[][] {
+  const full = changeSpans(fullLines);
+  return changeSpans(shownLines).map((shown) =>
+    full.flatMap((f, i) =>
+      overlaps(shown.removed, f.removed) || overlaps(shown.added, f.added) ? [i] : [],
+    ),
+  );
 }

@@ -332,6 +332,8 @@ export const prData: PRData = {
   reviewedFiles: [],
   reviewedMessages: [],
   reviewedChanges: {},
+  whitespaceHidden: false,
+  whitespaceOnlyPaths: [],
   reviewedCommits: [],
   repoAvailable: true,
   autosquash,

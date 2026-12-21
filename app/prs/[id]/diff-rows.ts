@@ -150,3 +150,9 @@ export function isInPendingSelection(
         row.anchorLine <= commentingAt.pairedEndLine))
   );
 }
+
+// The comments whose range ends on none of `rows`, so they have no row to
+// render at.
+export function commentsOffRows(rows: DiffRow[], comments: CommentWithReplies[]) {
+  return comments.filter((c) => !rows.some((row) => commentsEndingAt(row, [c]).length > 0));
+}
