@@ -10,6 +10,7 @@ import PRStatusBadge from '@/components/shared/PRStatusBadge';
 import StackRail from '@/components/shared/StackRail';
 import { formatRelativeDate } from '@/lib/format';
 import type { PullRequest } from '@/lib/queries/prs';
+import { isOpenStatus } from '@/lib/stack-grouping';
 import type { TreeGuides } from '@/lib/stack-grouping';
 
 const repoName = (path: string) => path.split('/').pop();
@@ -57,7 +58,7 @@ export default function PRCard({ pr, depth, guides, hasChildren }: PRCardProps) 
               {pr.base_ref} ← {pr.head_ref}
             </Code>
             <span>{repoName(pr.repo_path)}</span>
-            <PRGitBadges uuid={pr.uuid} enabled={near} />
+            <PRGitBadges uuid={pr.uuid} open={isOpenStatus(pr.status)} enabled={near} />
             {pr.unresolved_count > 0 && (
               <Group component="span" gap={4} title="Open conversation threads">
                 <MessageSquare size={14} />

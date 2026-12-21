@@ -25,7 +25,7 @@ const meta = {
     },
   ],
   // Not enabled, so a story without data stays loading.
-  args: { uuid: pr.uuid, enabled: false },
+  args: { uuid: pr.uuid, open: true, enabled: false },
 } satisfies Meta<typeof PRGitBadges>;
 
 export default meta;
@@ -36,8 +36,12 @@ export const Loaded: Story = {
 };
 
 export const OneCommitClosedPR: Story = {
+  args: { open: false },
   parameters: { gitStatus: { commit_count: 1, push_status: null } satisfies PRGitStatus },
 };
 
-// Renders nothing until the query has data.
+// A skeleton of each badge until the query has data.
 export const Loading: Story = {};
+
+// A closed PR has no push status, so only the commit count's skeleton.
+export const LoadingClosedPR: Story = { args: { open: false } };
