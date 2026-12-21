@@ -11,6 +11,7 @@ import {
   getGitUserIdentity,
   getFileAtCommit,
   computeCommitCorrespondence,
+  generatedPaths,
 } from '../lib/git';
 
 function runGit(cwd: string, args: string[]): string {
@@ -440,5 +441,37 @@ describe('computeCommitCorrespondence', () => {
     const result = computeCommitCorrespondence(repoDir, base, base, base, base);
     expect(result.matched.size).toBe(0);
     expect(result.unmatched).toEqual([]);
+  });
+});
+
+describe('generatedPaths', () => {
+  let repoDir: string;
+
+  beforeAll(() => {
+    repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-reviewer-git-generated-'));
+    runGit(repoDir, ['init']);
+    runGit(repoDir, ['config', 'user.email', 'test@example.com']);
+    runGit(repoDir, ['config', 'user.name', 'Test User']);
+    fs.writeFileSync(
+      path.join(repoDir, '.gitattributes'),
+      'dist/** linguist-generated\ndist/keep.js -linguist-generated\ngen.ts linguist-generated=true\n',
+    );
+    runGit(repoDir, ['add', '.gitattributes']);
+    runGit(repoDir, ['commit', '-m', 'attributes']);
+  });
+
+  afterAll(() => {
+    fs.rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  test('lists the paths marked linguist-generated, set or true, and not unset ones', () => {
+    expect(
+      generatedPaths(repoDir, 'HEAD', ['dist/a.js', 'dist/keep.js', 'gen.ts', 'src/b.ts']),
+    ).toEqual(['dist/a.js', 'gen.ts']);
+  });
+
+  test('returns an empty list for no paths or a ref that does not exist', () => {
+    expect(generatedPaths(repoDir, 'HEAD', [])).toEqual([]);
+    expect(generatedPaths(repoDir, 'no-such-ref', ['dist/a.js'])).toEqual([]);
   });
 });

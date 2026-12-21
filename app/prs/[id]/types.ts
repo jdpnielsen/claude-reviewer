@@ -90,6 +90,9 @@ export type FileInfo = {
   changeType: ChangeType;
   additions: number;
   deletions: number;
+  // Set when the repo's .gitattributes mark the file `linguist-generated`,
+  // as GitHub does for files built from others, such as `dist/**`.
+  generated?: boolean;
 };
 
 export interface CommitInfo {

@@ -1209,6 +1209,60 @@ describe('GET /api/prs/[id] - linked references', () => {
   });
 });
 
+describe('GET /api/prs/[id] - generated files', () => {
+  let repoDir: string;
+  let uuid: string;
+  let firstCommit: string;
+
+  beforeAll(() => {
+    repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-reviewer-api-generated-repo-'));
+    runGit(repoDir, ['init']);
+    runGit(repoDir, ['config', 'user.email', 'test@example.com']);
+    runGit(repoDir, ['config', 'user.name', 'Test User']);
+    fs.writeFileSync(path.join(repoDir, 'base.txt'), 'base\n');
+    runGit(repoDir, ['add', 'base.txt']);
+    runGit(repoDir, ['commit', '-m', 'base commit']);
+    const base = runGit(repoDir, ['rev-parse', 'HEAD']);
+    fs.mkdirSync(path.join(repoDir, 'dist'));
+    fs.mkdirSync(path.join(repoDir, 'src'));
+    fs.writeFileSync(path.join(repoDir, 'dist/index.js'), 'built\n');
+    fs.writeFileSync(path.join(repoDir, 'src/index.ts'), 'source\n');
+    runGit(repoDir, ['add', '.']);
+    runGit(repoDir, ['commit', '-m', 'build']);
+    firstCommit = runGit(repoDir, ['rev-parse', 'HEAD']);
+    fs.writeFileSync(path.join(repoDir, '.gitattributes'), 'dist/** linguist-generated\n');
+    runGit(repoDir, ['add', '.gitattributes']);
+    runGit(repoDir, ['commit', '-m', 'mark dist generated']);
+    const head = runGit(repoDir, ['rev-parse', 'HEAD']);
+    // Attributes are read from the commit, not the working tree.
+    fs.rmSync(path.join(repoDir, '.gitattributes'));
+    uuid = createPR(repoDir, 'gen', 'main', 'feature', base, head, getRefDiff(repoDir, base, head));
+  });
+
+  afterAll(() => {
+    fs.rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  async function generatedFiles(query = ''): Promise<string[]> {
+    const res = await prGetRoute(
+      new Request(`http://test/api/prs/${uuid}${query}`) as never,
+      routeParams(uuid),
+    );
+    const data = await res.json();
+    return data.files
+      .filter((f: { generated?: boolean }) => f.generated)
+      .map((f: { path: string }) => f.path);
+  }
+
+  test("sets generated on the files the head commit's .gitattributes mark linguist-generated", async () => {
+    expect(await generatedFiles()).toEqual(['dist/index.js']);
+  });
+
+  test('reads the attributes of the commit shown', async () => {
+    expect(await generatedFiles(`?commit=${firstCommit}`)).toEqual([]);
+  });
+});
+
 describe('GET /api/prs counts', () => {
   let repoDir: string;
   let baseCommit: string;

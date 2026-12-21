@@ -269,6 +269,10 @@ Marking a squashed commit reviewed carries over to the commits folded into it, a
   Marking a change reviewed with whitespace hidden marks the changes it overlaps in the
   full diff, so a change marked in one view is reviewed in the other too. The setting is
   stored in the browser's localStorage and applies to every PR
+- **Generated Files** - A file the repo's `.gitattributes` mark `linguist-generated`, as
+  GitHub uses for collapsing them (e.g. `dist/** linguist-generated`), is labelled
+  "generated" and starts collapsed, even when it is tracked in git. The attributes are
+  read from the commit shown, so the file needs no change in the working tree
 - **Autosquash Preview** - On a branch with `fixup!`/`amend!`/`squash!` commits, review it
   as `git rebase -i --autosquash` would leave it. Comments and reviewed marks made there
   follow each squashed commit as more fixups land, and onto the real commit once the

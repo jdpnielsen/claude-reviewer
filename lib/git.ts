@@ -102,6 +102,42 @@ export function listCommits(
     });
 }
 
+/**
+ * The paths among `paths` that the repo's `.gitattributes` files at `ref`
+ * mark `linguist-generated`, the attribute GitHub uses to collapse
+ * generated files such as `dist/**` in its diffs. The attributes are read
+ * from `ref`'s tree, so they match the commit being reviewed rather than the
+ * working tree. Returns an empty list when `git check-attr` fails, such as
+ * with a git older than 2.40, which has no `--source`.
+ */
+export function generatedPaths(repoPath: string, ref: string, paths: string[]): string[] {
+  if (paths.length === 0) return [];
+  let output: string;
+  try {
+    output = execFileSync(
+      'git',
+      ['check-attr', '-z', '--stdin', `--source=${ref}`, 'linguist-generated'],
+      {
+        cwd: repoPath,
+        input: paths.join('\0') + '\0',
+        encoding: 'utf-8',
+        maxBuffer: 10 * 1024 * 1024,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      },
+    );
+  } catch {
+    return [];
+  }
+  // With -z, each path is printed as `<path>\0<attribute>\0<value>\0`.
+  const fields = output.split('\0');
+  const generated: string[] = [];
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    const value = fields[i + 2];
+    if (value === 'set' || value === 'true') generated.push(fields[i]);
+  }
+  return generated;
+}
+
 /** Options for getCommitDiff and getRefDiff. */
 export type DiffOptions = {
   /**
