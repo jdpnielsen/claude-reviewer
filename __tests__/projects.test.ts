@@ -12,7 +12,7 @@ process.env.DATABASE_PATH = path.join(testDbDir, 'test.db');
 import { GET as projectsRoute } from '../app/api/projects/route';
 import { GET as listPRsRoute } from '../app/api/prs/route';
 import { closeDatabase, createPR, getProjectRoots } from '../lib/database';
-import { groupRepoPathsByProject, recordProjectRoot } from '../lib/projects';
+import { groupRepoPathsByProject, normalizeRemoteUrl, recordProjectRoot } from '../lib/projects';
 
 function runGit(cwd: string, args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf-8' }).trim();
@@ -202,5 +202,84 @@ describe('removed worktrees outside the repository', () => {
     expect(groupRepoPathsByProject([other, worktree]).map((p) => p.path)).toEqual(
       [other, worktree].sort((a, b) => path.basename(a).localeCompare(path.basename(b))),
     );
+  });
+});
+
+describe('normalizeRemoteUrl', () => {
+  test.each([
+    ['git@github.com:owner/repo.git', 'github.com/owner/repo'],
+    ['https://github.com/owner/repo', 'github.com/owner/repo'],
+    ['https://user@GitHub.com/owner/repo.git/', 'github.com/owner/repo'],
+    ['ssh://git@github.com:22/owner/repo.git', 'github.com/owner/repo'],
+    ['/Users/me/repo', null],
+    ['../repo', null],
+    ['file:///Users/me/repo', null],
+  ])('%s', (url, expected) => {
+    expect(normalizeRemoteUrl(url)).toBe(expected);
+  });
+});
+
+describe('clones with the same origin', () => {
+  const dirs: string[] = [];
+
+  afterAll(() => {
+    for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  // A repository, a clone of it named `<repo>-2` and an unrelated
+  // repository, none with an origin remote.
+  function clones(): string[] {
+    const root = makeRepo('claude-reviewer-clone-project-');
+    const clone = `${root}-2`;
+    runGit(path.dirname(root), ['clone', '-q', root, clone]);
+    runGit(clone, ['remote', 'remove', 'origin']);
+    const other = makeRepo('claude-reviewer-clone-other-');
+    dirs.push(root, clone, other);
+    return [root, clone, other];
+  }
+
+  // Set the origin remote of each repository to the URL at its index, or
+  // leave it without one for null.
+  function setOrigins(repos: string[], urls: (string | null)[]): void {
+    repos.forEach((dir, i) => {
+      const url = urls[i];
+      if (url !== null) runGit(dir, ['remote', 'add', 'origin', url]);
+    });
+  }
+
+  test('are one project, named after the clone with the shortest directory name', () => {
+    const repos = clones();
+    const [root, clone, other] = repos;
+    setOrigins(repos, [
+      'git@github.com:owner/project.git',
+      'https://github.com/owner/project',
+      'https://github.com/owner/other',
+    ]);
+
+    const projects = groupRepoPathsByProject([clone, root, other]);
+
+    expect(projects.find((p) => p.path === root)).toEqual({
+      path: root,
+      name: path.basename(root),
+      repoPaths: [clone, root],
+    });
+    expect(projects.find((p) => p.path === other)?.repoPaths).toEqual([other]);
+  });
+
+  test('stay one project after a clone is removed', () => {
+    const repos = clones();
+    const [root, clone] = repos;
+    setOrigins(repos, ['git@github.com:owner/gone.git', 'git@github.com:owner/gone.git', null]);
+    groupRepoPathsByProject([root, clone]);
+    fs.rmSync(clone, { recursive: true, force: true });
+
+    expect(groupRepoPathsByProject([root, clone]).map((p) => p.repoPaths)).toEqual([[root, clone]]);
+  });
+
+  test('without an origin are separate projects', () => {
+    const repos = clones();
+    const [root, clone] = repos;
+
+    expect(groupRepoPathsByProject([root, clone])).toHaveLength(2);
   });
 });

@@ -378,6 +378,14 @@ function initSchema(db: DatabaseSync): void {
         project_path TEXT NOT NULL
     );
 
+    -- The normalized origin remote URL of each project root (see
+    -- lib/projects.ts), stored while git could read it. Roots with the same
+    -- URL, such as two clones of one GitHub repository, are one project.
+    CREATE TABLE IF NOT EXISTS project_origins (
+        project_path TEXT PRIMARY KEY,
+        origin_url TEXT NOT NULL
+    );
+
     -- Authors table (human + agent identities)
     CREATE TABLE IF NOT EXISTS authors (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -945,6 +953,24 @@ export function setProjectRoot(repoPath: string, projectPath: string): void {
        ON CONFLICT(repo_path) DO UPDATE SET project_path = excluded.project_path`,
     )
     .run(repoPath, projectPath);
+}
+
+/** The stored origin URL of each project root in project_origins. */
+export function getProjectOrigins(): Map<string, string> {
+  const rows = getDatabase()
+    .prepare('SELECT project_path, origin_url FROM project_origins')
+    .all() as { project_path: string; origin_url: string }[];
+  return new Map(rows.map((row) => [row.project_path, row.origin_url]));
+}
+
+/** Store the origin URL of a project root, replacing a stored one. */
+export function setProjectOrigin(projectPath: string, originUrl: string): void {
+  getDatabase()
+    .prepare(
+      `INSERT INTO project_origins (project_path, origin_url) VALUES (?, ?)
+       ON CONFLICT(project_path) DO UPDATE SET origin_url = excluded.origin_url`,
+    )
+    .run(projectPath, originUrl);
 }
 
 /** The head_commit of each PR, by repo_path. */
