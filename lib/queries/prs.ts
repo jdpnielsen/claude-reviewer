@@ -26,9 +26,11 @@ const LIST_STALE_TIME = 30_000;
 export const prsQueryKey = (status: string, project: string | null) =>
   ['prs', { status, project }] as const;
 
-export function usePRsQuery(status: string, project: string | null) {
+// Fetched once `enabled` is set.
+export function usePRsQuery(status: string, project: string | null, enabled = true) {
   return useQuery({
     queryKey: prsQueryKey(status, project),
+    enabled,
     staleTime: LIST_STALE_TIME,
     queryFn: () =>
       apiClient.get<{ prs: PullRequest[] }>(

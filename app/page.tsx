@@ -8,14 +8,22 @@ import PRCard from '@/components/pr-list/PRCard';
 import PRListEmpty from '@/components/pr-list/PRListEmpty';
 import PRProjectFilter from '@/components/pr-list/PRProjectFilter';
 import PRStatusFilter from '@/components/pr-list/PRStatusFilter';
+import { usePRListProject } from '@/lib/pr-list-project';
 import { useProjectsQuery, usePRsQuery } from '@/lib/queries/prs';
 import { groupStacks } from '@/lib/stack-grouping';
 
 export default function Home() {
   const [statusFilter, setStatusFilter] = useState<string>('default');
-  const [projectFilter, setProjectFilter] = useState<string | null>(null);
-  const { data, isLoading } = usePRsQuery(statusFilter, projectFilter);
+  // Undefined until localStorage has been read; the PR list is fetched after.
+  const [storedProject, setProjectFilter] = usePRListProject();
   const { data: projectsData } = useProjectsQuery();
+  // A stored project with no PRs left isn't in the dropdown, so the list then
+  // includes every project.
+  const projectFilter =
+    storedProject && projectsData && !projectsData.projects.some((p) => p.path === storedProject)
+      ? null
+      : (storedProject ?? null);
+  const { data, isPending } = usePRsQuery(statusFilter, projectFilter, storedProject !== undefined);
   const prs = data?.prs ?? [];
 
   return (
@@ -35,7 +43,7 @@ export default function Home() {
         </Group>
       </Group>
 
-      {isLoading ? (
+      {isPending ? (
         <Center py={64} c="dimmed" role="status">
           <Group gap="xs">
             <Loader size="sm" />
