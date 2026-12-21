@@ -2,6 +2,7 @@ import { execFileSync } from 'child_process';
 import os from 'os';
 import path from 'path';
 
+import { getProjectRoots, listHeadCommitsByRepoPath, setProjectRoot } from './database';
 import { isRepoAvailable } from './git';
 
 /**
@@ -65,28 +66,86 @@ function rootOfEnclosingRepo(repoPath: string): string | null {
   return null;
 }
 
+// The available roots, among `roots`, whose object store has at least one of
+// `commits`. A worktree shares its repository's object store, so the commits
+// of PRs created in a removed worktree stay in the repository until git
+// prunes them.
+function rootsContaining(roots: string[], commits: string[]): string[] {
+  if (commits.length === 0) return [];
+  return roots.filter((root) => {
+    try {
+      const output = execFileSync('git', ['cat-file', '--batch-check'], {
+        cwd: root,
+        input: `${commits.join('\n')}\n`,
+        encoding: 'utf-8',
+        stdio: ['pipe', 'pipe', 'ignore'],
+      });
+      // `<sha> commit <size>` for a commit it has, `<sha> missing` for one it hasn't.
+      return output.split('\n').some((line) => / commit \d+$/.test(line));
+    } catch {
+      return false;
+    }
+  });
+}
+
+// The number of characters at the start of `a` and `b` that are the same.
+function commonPrefixLength(a: string, b: string): number {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i;
+}
+
+// The root, among the available `roots`, of the repository a gone
+// `repoPath` was a worktree of, from the commits of its PRs. When several
+// repositories have them, such as clones of one remote, the one whose
+// directory name starts with more of the gone directory's name, as with
+// `dashboard-2` for `dashboard-2-pin-actions`.
+function rootByCommits(repoPath: string, roots: string[], commits: string[]): string | null {
+  const name = path.basename(repoPath);
+  const score = (root: string) => commonPrefixLength(path.basename(root), name);
+  return rootsContaining(roots, commits).sort((a, b) => score(b) - score(a))[0] ?? null;
+}
+
 // A checkout's root doesn't change while it exists, so a root read from git
-// is cached for the server's lifetime. Roots of unavailable paths are not:
-// they depend on the other paths in the listing.
+// is cached for the server's lifetime, and stored in repo_projects for when
+// the checkout is gone.
 const rootCache = new Map<string, string>();
+
+function readRootFromGit(repoPath: string, stored: Map<string, string>): string | null {
+  const root = rootFromGit(repoPath);
+  if (root === null) return null;
+  rootCache.set(repoPath, root);
+  if (stored.get(repoPath) !== root) setProjectRoot(repoPath, root);
+  return root;
+}
+
+/**
+ * Store the project root of `repoPath` in repo_projects, for grouping its PRs
+ * after the checkout is removed. Does nothing when git fails in the
+ * directory.
+ */
+export function recordProjectRoot(repoPath: string): void {
+  readRootFromGit(repoPath, getProjectRoots());
+}
 
 /**
  * Group repo paths by project. The root of a path that git can run in comes
- * from git. A path that is gone, such as a removed worktree, is assigned to
- * the project whose `git worktree list` output still includes it (the
- * worktree was not pruned), else to the nearest repository whose directory
- * contains it, else to a project of its own.
+ * from git, and is stored in repo_projects. A path that is gone, such as a
+ * removed worktree, is assigned to the root stored for it, else to the
+ * project whose `git worktree list` output still includes it (the worktree
+ * was not pruned), else to the nearest repository whose directory contains
+ * it, else to the known repository that has its PRs' head commits, else to a
+ * project of its own. A root found for a gone path is stored too.
  */
 export function groupRepoPathsByProject(repoPaths: string[]): Project[] {
+  const stored = getProjectRoots();
   const rootByPath = new Map<string, string>();
   const unresolved: string[] = [];
 
   for (const repoPath of repoPaths) {
     let root = rootCache.get(repoPath) ?? null;
-    if (root === null && isRepoAvailable(repoPath)) {
-      root = rootFromGit(repoPath);
-      if (root !== null) rootCache.set(repoPath, root);
-    }
+    if (root === null && isRepoAvailable(repoPath)) root = readRootFromGit(repoPath, stored);
+    root ??= stored.get(repoPath) ?? null;
     if (root === null) unresolved.push(repoPath);
     else rootByPath.set(repoPath, root);
   }
@@ -94,9 +153,14 @@ export function groupRepoPathsByProject(repoPaths: string[]): Project[] {
   if (unresolved.length > 0) {
     const knownRoots = [...new Set(rootByPath.values())].filter(isRepoAvailable);
     const worktreesByRoot = new Map(knownRoots.map((root) => [root, listWorktreePaths(root)]));
+    const headCommits = listHeadCommitsByRepoPath();
     for (const repoPath of unresolved) {
-      const listedIn = knownRoots.find((root) => worktreesByRoot.get(root)?.includes(repoPath));
-      rootByPath.set(repoPath, listedIn ?? rootOfEnclosingRepo(repoPath) ?? repoPath);
+      const root =
+        knownRoots.find((known) => worktreesByRoot.get(known)?.includes(repoPath)) ??
+        rootOfEnclosingRepo(repoPath) ??
+        rootByCommits(repoPath, knownRoots, headCommits.get(repoPath) ?? []);
+      if (root !== null) setProjectRoot(repoPath, root);
+      rootByPath.set(repoPath, root ?? repoPath);
     }
   }
 

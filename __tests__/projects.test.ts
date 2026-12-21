@@ -11,8 +11,8 @@ process.env.DATABASE_PATH = path.join(testDbDir, 'test.db');
 
 import { GET as projectsRoute } from '../app/api/projects/route';
 import { GET as listPRsRoute } from '../app/api/prs/route';
-import { closeDatabase, createPR } from '../lib/database';
-import { groupRepoPathsByProject } from '../lib/projects';
+import { closeDatabase, createPR, getProjectRoots } from '../lib/database';
+import { groupRepoPathsByProject, recordProjectRoot } from '../lib/projects';
 
 function runGit(cwd: string, args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf-8' }).trim();
@@ -130,5 +130,75 @@ describe('GET /api/projects and GET /api/prs?project=', () => {
       new Request('http://test/api/prs?project=/no/such/project') as never,
     );
     expect((await unknownRes.json()).prs).toEqual([]);
+  });
+});
+
+describe('removed worktrees outside the repository', () => {
+  const dirs: string[] = [];
+
+  afterAll(() => {
+    for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  // A worktree of `root` next to it, with one commit on its own branch, and
+  // a PR created in it. Returns the worktree's path and the commit.
+  function worktreeWithPR(root: string, name: string): { worktree: string; commit: string } {
+    const worktree = `${root}-${name}`;
+    runGit(root, ['worktree', 'add', '-b', name, worktree]);
+    fs.writeFileSync(path.join(worktree, `${name}.txt`), `${name}\n`);
+    runGit(worktree, ['add', '.']);
+    runGit(worktree, ['commit', '-m', name]);
+    const commit = runGit(worktree, ['rev-parse', 'HEAD']);
+    const base = runGit(worktree, ['rev-parse', 'HEAD^']);
+    createPR(worktree, name, 'main', name, base, commit, 'diff');
+    return { worktree, commit };
+  }
+
+  const removeWorktree = (root: string, worktree: string) =>
+    runGit(root, ['worktree', 'remove', '--force', worktree]);
+
+  test('uses the root stored when the PR was created', () => {
+    const root = makeRepo('claude-reviewer-stored-project-');
+    dirs.push(root);
+    const { worktree } = worktreeWithPR(root, 'stored');
+    recordProjectRoot(worktree);
+    expect(getProjectRoots().get(worktree)).toBe(root);
+    removeWorktree(root, worktree);
+    // The repository has no PR, so nothing but the stored root links the two.
+    fs.rmSync(path.join(root, '.git'), { recursive: true, force: true });
+
+    expect(groupRepoPathsByProject([worktree])).toEqual([
+      { path: root, name: path.basename(root), repoPaths: [worktree] },
+    ]);
+  });
+
+  test("groups a removed and pruned worktree under the repository that has its PRs' commits", () => {
+    const root = makeRepo('claude-reviewer-commit-project-');
+    // A clone named after the repository, which also has the worktree's commit.
+    const clone = `${root}-2`;
+    runGit(path.dirname(root), ['clone', '-q', root, clone]);
+    const other = makeRepo('claude-reviewer-unrelated-project-');
+    dirs.push(root, clone, other);
+
+    const { worktree } = worktreeWithPR(clone, 'feature');
+    runGit(root, ['fetch', '-q', clone, 'feature']);
+    removeWorktree(clone, worktree);
+
+    const projects = groupRepoPathsByProject([root, clone, other, worktree]);
+    expect(projects.find((p) => p.path === clone)?.repoPaths).toEqual([clone, worktree]);
+    expect(projects.find((p) => p.path === root)?.repoPaths).toEqual([root]);
+    expect(getProjectRoots().get(worktree)).toBe(clone);
+  });
+
+  test('leaves a removed worktree whose commits no known repository has in a project of its own', () => {
+    const root = makeRepo('claude-reviewer-pruned-commit-project-');
+    const other = makeRepo('claude-reviewer-other-commit-project-');
+    dirs.push(root, other);
+    const { worktree } = worktreeWithPR(root, 'gone');
+    removeWorktree(root, worktree);
+
+    expect(groupRepoPathsByProject([other, worktree]).map((p) => p.path)).toEqual(
+      [other, worktree].sort((a, b) => path.basename(a).localeCompare(path.basename(b))),
+    );
   });
 });

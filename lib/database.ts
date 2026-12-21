@@ -370,6 +370,14 @@ function initSchema(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_reviews_pr ON reviews(pr_id);
 
+    -- The project root (see lib/projects.ts) of each checkout PRs were
+    -- created in, stored while git could read it, for when the checkout is
+    -- gone.
+    CREATE TABLE IF NOT EXISTS repo_projects (
+        repo_path TEXT PRIMARY KEY,
+        project_path TEXT NOT NULL
+    );
+
     -- Authors table (human + agent identities)
     CREATE TABLE IF NOT EXISTS authors (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -918,6 +926,38 @@ export function listRepoPaths(): string[] {
     repo_path: string;
   }[];
   return rows.map((row) => row.repo_path);
+}
+
+/** The stored project root of each checkout path in repo_projects. */
+export function getProjectRoots(): Map<string, string> {
+  const rows = getDatabase().prepare('SELECT repo_path, project_path FROM repo_projects').all() as {
+    repo_path: string;
+    project_path: string;
+  }[];
+  return new Map(rows.map((row) => [row.repo_path, row.project_path]));
+}
+
+/** Store the project root of a checkout path, replacing a stored one. */
+export function setProjectRoot(repoPath: string, projectPath: string): void {
+  getDatabase()
+    .prepare(
+      `INSERT INTO repo_projects (repo_path, project_path) VALUES (?, ?)
+       ON CONFLICT(repo_path) DO UPDATE SET project_path = excluded.project_path`,
+    )
+    .run(repoPath, projectPath);
+}
+
+/** The head_commit of each PR, by repo_path. */
+export function listHeadCommitsByRepoPath(): Map<string, string[]> {
+  const rows = getDatabase().prepare('SELECT repo_path, head_commit FROM pull_requests').all() as {
+    repo_path: string;
+    head_commit: string;
+  }[];
+  const commits = new Map<string, string[]>();
+  for (const row of rows) {
+    commits.set(row.repo_path, [...(commits.get(row.repo_path) ?? []), row.head_commit]);
+  }
+  return commits;
 }
 
 // Unresolved comment count per PR id, for the list page - one query for the

@@ -9,7 +9,7 @@ import {
   toPublicPR,
 } from '@/lib/database';
 import { GitManager } from '@/lib/git';
-import { groupRepoPathsByProjectCached } from '@/lib/projects';
+import { groupRepoPathsByProjectCached, recordProjectRoot } from '@/lib/projects';
 
 // GET /api/prs - List PRs, optionally of one repo path, project or status.
 // Reads only the database: each PR's commit count and push status come from
@@ -77,6 +77,7 @@ export async function POST(req: NextRequest) {
       diff,
       description || '',
     );
+    recordProjectRoot(repoPath);
 
     const pr = getPRByUuid(uuid);
 

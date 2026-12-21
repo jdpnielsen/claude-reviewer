@@ -36,6 +36,7 @@ import {
 } from '../../lib/git';
 import { sameChanges } from '../../lib/patch-hash';
 import { statusAfterUpdate } from '../../lib/pr-sync';
+import { recordProjectRoot } from '../../lib/projects';
 import { describePushStatus, pushStatusLabel, type PushInfo } from '../../lib/push-status';
 import { shortSha } from '../../lib/short-sha';
 import { getStack, type StackEntry } from '../../lib/stack';
@@ -588,6 +589,7 @@ async function create(options: CreateOptions): Promise<void> {
     diff,
     options.description,
   );
+  recordProjectRoot(repoPath);
 
   const reviewUrl = getReviewUrl(prUuid, options.port);
   const webUIStatus = (await serverDeps.isWebUiRunning(options.port))
