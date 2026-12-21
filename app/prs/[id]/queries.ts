@@ -108,16 +108,42 @@ export const isUnknownCommitError = (error: unknown): boolean =>
   error.data !== null &&
   'relocatedTo' in error.data;
 
-// Deliberately separate from usePRQuery and polled every 5s on its own: only
-// comments/status/commits are refreshed in the background, so a large diff
-// never gets silently re-fetched/re-rendered just because the polling tick
-// fired.
+export const prVersionQueryKey = (id: string) => ['pr-version', id] as const;
+
+// How often the page requests GET /api/prs/[id]/version.
+const VERSION_POLL_INTERVAL = 5000;
+// How often the comments query is fetched when the version doesn't change,
+// for what changes only in git, such as a branch in the stack moving.
+const COMMENTS_FALLBACK_INTERVAL = 60_000;
+
+// Deliberately separate from usePRQuery: only comments/status/commits are
+// refreshed in the background, so a large diff never gets silently
+// re-fetched/re-rendered just because the polling tick fired.
+//
+// The whole PR is requested again only when GET /api/prs/[id]/version returns
+// a version other than the one the last response has (see getPRDataVersion),
+// which the page requests every 5s, and otherwise every minute.
 export function usePRCommentsPollQuery(id: string) {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const query = useQuery({
     queryKey: prCommentsQueryKey(id),
     queryFn: () => apiClient.get<PRData>(`/api/prs/${id}`),
-    refetchInterval: 5000,
+    refetchInterval: COMMENTS_FALLBACK_INTERVAL,
   });
+  const versionQuery = useQuery({
+    queryKey: prVersionQueryKey(id),
+    queryFn: () => apiClient.get<{ version: string }>(`/api/prs/${id}/version`),
+    refetchInterval: VERSION_POLL_INTERVAL,
+  });
+  const loadedVersion = query.data?.version;
+  const latestVersion = versionQuery.data?.version;
+  const { isFetching } = query;
+  useEffect(() => {
+    if (loadedVersion && latestVersion && latestVersion !== loadedVersion && !isFetching) {
+      void queryClient.invalidateQueries({ queryKey: prCommentsQueryKey(id), exact: true });
+    }
+  }, [queryClient, id, loadedVersion, latestVersion, isFetching]);
+  return query;
 }
 
 function updateComments(

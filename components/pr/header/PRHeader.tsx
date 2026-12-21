@@ -26,12 +26,12 @@ import {
 import Link from 'next/link';
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import PRPushStatus from './PRPushStatus';
 import type { PullRequest } from '@/app/prs/[id]/types';
 import PRStatusBadge from '@/components/shared/PRStatusBadge';
-import PushStatusBadge from '@/components/shared/PushStatusBadge';
 import CopyableText from '@/components/shared/ui/CopyableText';
 import { PullRequestStatus } from '@/lib/enum';
-import type { PushInfo } from '@/lib/push-status';
+import { isOpenStatus } from '@/lib/stack-grouping';
 
 type PRHeaderProps = {
   pr: PullRequest;
@@ -41,9 +41,6 @@ type PRHeaderProps = {
   // False when the PR's checkout is gone - Sync runs git in it, so it's
   // disabled rather than left to fail.
   repoAvailable: boolean;
-  // How the PR's branch compares with its remote-tracking branch; null or
-  // left out when that isn't known.
-  pushStatus?: PushInfo | null;
   // `merged` records that the branch landed elsewhere (e.g. on GitHub) -
   // nothing here merges it.
   // `deleteBranch` asks for the PR's local branch to be deleted after closing.
@@ -59,7 +56,6 @@ export default function PRHeader({
   syncing,
   deleting,
   repoAvailable,
-  pushStatus,
   onClose,
   onReopen,
   onSync,
@@ -232,7 +228,7 @@ export default function PRHeader({
             {pr.head_ref}
           </CopyableText>
         </Code>
-        {pushStatus && <PushStatusBadge push={pushStatus} />}
+        {repoAvailable && isOpenStatus(pr.status) && <PRPushStatus uuid={pr.uuid} />}
       </Group>
     </Box>
   );

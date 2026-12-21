@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { fn } from 'storybook/test';
 
 import { pr, pushStatus } from '../../../.storybook/fixtures';
+import { withGitStatus } from '../../../.storybook/git-status';
 import { PullRequestStatus } from '../../../lib/enum';
 import PRHeader from './PRHeader';
 
@@ -11,13 +12,14 @@ const withStatus = (status: PullRequestStatus) => ({
 
 const meta = {
   component: PRHeader,
+  decorators: [withGitStatus],
+  parameters: { gitStatuses: { [pr.uuid]: { commit_count: 3, push_status: pushStatus } } },
   args: {
     ...withStatus(PullRequestStatus.Pending),
     statusChanging: false,
     syncing: false,
     deleting: false,
     repoAvailable: true,
-    pushStatus,
     onClose: fn(),
     onReopen: fn(),
     onSync: fn(),
@@ -57,6 +59,12 @@ export const Merged: Story = {
 
 export const Closed: Story = {
   args: withStatus(PullRequestStatus.Closed),
+};
+
+// The push status is requested after the PR has loaded, so the header shows
+// a skeleton of its badge until then.
+export const PushStatusLoading: Story = {
+  parameters: { gitStatuses: { [pr.uuid]: null } },
 };
 
 export const Busy: Story = {

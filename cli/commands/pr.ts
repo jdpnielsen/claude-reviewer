@@ -919,7 +919,7 @@ function show(prId: string): void {
   panel(info, `PR #${pr.uuid}`);
 
   // Staleness needs git; without the repo the stack is printed without it.
-  const stack = getStack(pr, isRepoAvailable(pr.repo_path));
+  const stack = getStack(pr, { checkStale: isRepoAvailable(pr.repo_path) });
   if (stack) printStack(pr, stack);
 
   const comments = getComments(prId);

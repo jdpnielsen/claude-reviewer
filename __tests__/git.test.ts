@@ -13,6 +13,12 @@ import {
   computeCommitCorrespondence,
   generatedPaths,
   countCommits,
+  listCommitsAsync,
+  getCommitDiffAsync,
+  getRefDiffAsync,
+  getCommitMessage,
+  getCommitMessageAsync,
+  generatedPathsAsync,
 } from '../lib/git';
 
 function runGit(cwd: string, args: string[]): string {
@@ -509,5 +515,75 @@ describe('countCommits', () => {
     const missing = 'f'.repeat(40);
     await expect(countCommits(repoDir, base, missing)).rejects.toThrow('git rev-list');
     await expect(countCommits(repoDir, base, missing)).rejects.toThrow('git rev-list');
+  });
+});
+
+describe('the async variants and the results cached by full SHA', () => {
+  let repoDir: string;
+  let base: string;
+  let head: string;
+
+  beforeEach(() => {
+    repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-reviewer-git-cache-'));
+    runGit(repoDir, ['init']);
+    runGit(repoDir, ['config', 'user.email', 'test@example.com']);
+    runGit(repoDir, ['config', 'user.name', 'Test User']);
+    fs.writeFileSync(path.join(repoDir, '.gitattributes'), 'dist/** linguist-generated\n');
+    runGit(repoDir, ['add', '.gitattributes']);
+    runGit(repoDir, ['commit', '-m', 'base']);
+    base = runGit(repoDir, ['rev-parse', 'HEAD']);
+    fs.writeFileSync(path.join(repoDir, 'a.txt'), 'a  \n');
+    runGit(repoDir, ['add', 'a.txt']);
+    runGit(repoDir, ['commit', '-m', 'add a', '-m', 'with a body']);
+    head = runGit(repoDir, ['rev-parse', 'HEAD']);
+  });
+
+  afterEach(() => {
+    fs.rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  // With .git gone, every git command fails, so only a cached result is
+  // returned.
+  const removeGit = () =>
+    fs.renameSync(path.join(repoDir, '.git'), path.join(repoDir, 'moved.git'));
+
+  test('the async variants return what the sync ones return', async () => {
+    expect(await listCommitsAsync(repoDir, base, head)).toEqual(listCommits(repoDir, base, head));
+    expect(await getCommitDiffAsync(repoDir, head)).toBe(getCommitDiff(repoDir, head));
+    expect(await getCommitDiffAsync(repoDir, head, { ignoreWhitespace: true })).toBe(
+      getCommitDiff(repoDir, head, { ignoreWhitespace: true }),
+    );
+    expect(await getRefDiffAsync(repoDir, base, head)).toBe(getRefDiff(repoDir, base, head));
+    expect(await getCommitMessageAsync(repoDir, head)).toBe('add a\n\nwith a body');
+    expect(await generatedPathsAsync(repoDir, head, ['dist/x.js', 'a.txt'])).toEqual(['dist/x.js']);
+  });
+
+  test('caches commit lists, messages and generated paths read for full SHAs', async () => {
+    const commits = listCommits(repoDir, base, head);
+    // A caller changing the list it got leaves the cached one as it was.
+    commits.pop();
+    expect(getCommitMessage(repoDir, head)).toBe('add a\n\nwith a body');
+    expect(generatedPaths(repoDir, head, ['dist/x.js'])).toEqual(['dist/x.js']);
+    removeGit();
+
+    expect(listCommits(repoDir, base, head).map((c) => c.message)).toEqual(['add a']);
+    expect((await listCommitsAsync(repoDir, base, head)).map((c) => c.message)).toEqual(['add a']);
+    expect(getCommitMessage(repoDir, head)).toBe('add a\n\nwith a body');
+    expect(await getCommitMessageAsync(repoDir, head)).toBe('add a\n\nwith a body');
+    expect(generatedPaths(repoDir, head, ['dist/x.js'])).toEqual(['dist/x.js']);
+    expect(await generatedPathsAsync(repoDir, head, ['dist/x.js'])).toEqual(['dist/x.js']);
+  });
+
+  test('does not cache what was read for a ref or an abbreviated SHA', async () => {
+    expect(getCommitMessage(repoDir, 'HEAD')).toBe('add a\n\nwith a body');
+    expect(getCommitMessage(repoDir, head.slice(0, 8))).toBe('add a\n\nwith a body');
+    expect(generatedPaths(repoDir, 'HEAD', ['dist/x.js'])).toEqual(['dist/x.js']);
+    expect(listCommits(repoDir, base, 'HEAD')).toHaveLength(1);
+    removeGit();
+
+    expect(getCommitMessage(repoDir, 'HEAD')).toBeNull();
+    expect(await getCommitMessageAsync(repoDir, head.slice(0, 8))).toBeNull();
+    expect(generatedPaths(repoDir, 'HEAD', ['dist/x.js'])).toEqual([]);
+    expect(() => listCommits(repoDir, base, 'HEAD')).toThrow('git log');
   });
 });

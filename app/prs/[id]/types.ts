@@ -10,7 +10,6 @@ import {
   ReviewedVia,
 } from '@/lib/enum';
 import type { AutosquashResult, SquashedCommit } from '@/lib/git';
-import type { PushInfo } from '@/lib/push-status';
 import type { AdjacentPR, StackEntry } from '@/lib/stack';
 
 export interface PullRequest {
@@ -132,8 +131,12 @@ export type ReviewedMessageMark = {
   via?: ReviewedVia;
 };
 
-export interface PRData {
+export type PRData = {
   pr: PullRequest;
+  // The hash of the database rows this response was read from (see
+  // getPRDataVersion). The page fetches the PR again when GET
+  // /api/prs/[id]/version returns another.
+  version: string;
   diff: string;
   files: FileInfo[];
   comments: CommentWithReplies[];
@@ -186,10 +189,7 @@ export interface PRData {
   // The GitHub repo ("owner/name") of the repo's origin remote, for linking
   // #7 and full SHAs. Null when origin is not on GitHub or the repo is gone.
   githubRepo: string | null;
-  // How the PR's branch compares with its remote-tracking branch (see
-  // getPushStatus). Null when the repo is gone or the PR is closed or merged.
-  pushStatus: PushInfo | null;
-}
+};
 
 export type AutosquashView = ({ error: null } & AutosquashResult) | { error: string };
 

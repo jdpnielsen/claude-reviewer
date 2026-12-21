@@ -35,6 +35,7 @@ import {
 import { POST as reviewedFileRoute } from '../app/api/prs/[id]/reviewed/route';
 import { DELETE as prDeleteRoute, GET as prGetRoute, PATCH } from '../app/api/prs/[id]/route';
 import { POST as syncRoute } from '../app/api/prs/[id]/sync/route';
+import { GET as versionRoute } from '../app/api/prs/[id]/version/route';
 import { GET as listPRsRoute } from '../app/api/prs/route';
 import {
   addComment,
@@ -1211,6 +1212,100 @@ describe('GET /api/prs/[id] - linked references', () => {
   });
 });
 
+describe('GET /api/prs/[id]/version', () => {
+  let repoDir: string;
+  let baseCommit: string;
+  let headCommit: string;
+
+  beforeAll(() => {
+    repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-reviewer-api-version-repo-'));
+    runGit(repoDir, ['init']);
+    runGit(repoDir, ['config', 'user.email', 'test@example.com']);
+    runGit(repoDir, ['config', 'user.name', 'Test User']);
+    fs.writeFileSync(path.join(repoDir, 'base.txt'), 'base\n');
+    runGit(repoDir, ['add', 'base.txt']);
+    runGit(repoDir, ['commit', '-m', 'base commit']);
+    baseCommit = runGit(repoDir, ['rev-parse', 'HEAD']);
+    fs.writeFileSync(path.join(repoDir, 'feature.txt'), 'first\n');
+    runGit(repoDir, ['add', 'feature.txt']);
+    runGit(repoDir, ['commit', '-m', 'feature']);
+    headCommit = runGit(repoDir, ['rev-parse', 'HEAD']);
+  });
+
+  afterAll(() => {
+    fs.rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  const make = (title: string) =>
+    createPR(repoDir, title, 'main', 'feature', baseCommit, headCommit, 'diff');
+
+  async function version(id: string): Promise<string> {
+    const res = await versionRoute(
+      new Request(`http://test/api/prs/${id}/version`) as never,
+      routeParams(id),
+    );
+    return (await res.json()).version;
+  }
+
+  async function prVersion(id: string): Promise<string> {
+    const res = await prGetRoute(
+      new Request(`http://test/api/prs/${id}`) as never,
+      routeParams(id),
+    );
+    return (await res.json()).version;
+  }
+
+  test('returns the version that GET /api/prs/[id] includes, the same until a write', async () => {
+    const uuid = make('version');
+    const before = await version(uuid);
+    expect(before).toMatch(/^[0-9a-f]{40}$/);
+    expect(await prVersion(uuid)).toBe(before);
+    expect(await version(uuid)).toBe(before);
+  });
+
+  test('GET /api/prs/[id] leaves out the push status, which git-status returns', async () => {
+    const uuid = make('no push status');
+    const res = await prGetRoute(
+      new Request(`http://test/api/prs/${uuid}`) as never,
+      routeParams(uuid),
+    );
+    expect(await res.json()).not.toHaveProperty('pushStatus');
+  });
+
+  test('changes with each write the PR page shows', async () => {
+    const uuid = make('version writes');
+    const seen = new Set([await version(uuid)]);
+    const expectNew = async () => {
+      const next = await version(uuid);
+      expect(seen).not.toContain(next);
+      expect(await prVersion(uuid)).toBe(next);
+      seen.add(next);
+    };
+
+    const comment = addComment(uuid, 'feature.txt', 1, 'a comment');
+    await expectNew();
+    addReply(comment, 'a reply');
+    await expectNew();
+    resolveComment(comment);
+    await expectNew();
+    setReviewedCommitMessage(uuid, headCommit, 'hash', 'feature');
+    await expectNew();
+    updatePRStatus(uuid, PullRequestStatus.Approved);
+    await expectNew();
+    // Another open PR in the repo can join this one's stack.
+    createPR(repoDir, 'other', 'feature', 'other', headCommit, headCommit, 'diff');
+    await expectNew();
+  });
+
+  test('responds 404 for an unknown PR', async () => {
+    const res = await versionRoute(
+      new Request('http://test/api/prs/nope/version') as never,
+      routeParams('nope'),
+    );
+    expect(res.status).toBe(404);
+  });
+});
+
 describe('GET /api/prs/[id] - generated files', () => {
   let repoDir: string;
   let uuid: string;
@@ -1412,7 +1507,8 @@ describe('stacked PRs', () => {
         [a, 0],
         [b, 1],
       ]);
-      expect(stack[1]).toMatchObject({ head_ref: 'b', base_ref: 'a', stale: false });
+      // Push status is requested from GET /api/prs/[id]/git-status instead.
+      expect(stack[1]).toMatchObject({ head_ref: 'b', base_ref: 'a', stale: false, push: null });
     }
   });
 

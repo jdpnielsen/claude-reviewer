@@ -3,10 +3,13 @@
  * current PR is marked rather than linked, and a stale PR shows the restack
  * command for its parent.
  */
+import { QueryClient } from '@tanstack/react-query';
+
 import { render, screen, within } from '../test-config/render';
 import type { PRData } from '@/app/prs/[id]/types';
 import StackNavigator from '@/components/pr/header/StackNavigator';
 import { PullRequestStatus, PushStatus } from '@/lib/enum';
+import { prGitStatusQueryKey } from '@/lib/queries/prs';
 
 type Stack = NonNullable<PRData['stack']>;
 
@@ -71,15 +74,26 @@ describe('StackNavigator', () => {
     expect(screen.getByText('claude-reviewer restack aaaa1111')).toBeInTheDocument();
   });
 
-  test("shows each PR's push status, with the remote branch and counts in its label", () => {
-    const pushed: Stack = [
-      {
-        ...entry('aaaa1111', 'main', 'feat-a', 0),
-        push: { status: PushStatus.Diverged, remoteBranch: 'origin/feat-a', ahead: 2, behind: 1 },
+  test("shows each open PR's push status from its git status query", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(prGitStatusQueryKey('aaaa1111'), {
+      commit_count: 3,
+      push_status: {
+        status: PushStatus.Diverged,
+        remoteBranch: 'origin/feat-a',
+        ahead: 2,
+        behind: 1,
       },
+    });
+    queryClient.setQueryData(prGitStatusQueryKey('bbbb2222'), {
+      commit_count: 1,
+      push_status: null,
+    });
+    const pushed: Stack = [
+      entry('aaaa1111', 'main', 'feat-a', 0),
       entry('bbbb2222', 'feat-a', 'feat-b', 1),
     ];
-    render(<StackNavigator stack={pushed} currentUuid="aaaa1111" />);
+    render(<StackNavigator stack={pushed} currentUuid="aaaa1111" />, { queryClient });
     const [a, b] = screen.getAllByRole('listitem');
     expect(
       within(a).getByRole('img', {

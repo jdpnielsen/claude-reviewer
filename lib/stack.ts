@@ -5,7 +5,7 @@ import { findChildren, findParent, isOpenStatus } from './stack-grouping';
 
 // Server-side stack derivation - see lib/stack-grouping.ts for the rule.
 
-export interface StackEntry {
+export type StackEntry = {
   uuid: string;
   title: string;
   status: PullRequest['status'];
@@ -17,9 +17,17 @@ export interface StackEntry {
   // Always false for the root.
   stale: boolean;
   // How the PR's branch compares with its remote-tracking branch, or null
-  // when `checkStale` is false.
+  // when getStack's `push` option is false.
   push: PushInfo | null;
-}
+};
+
+export type StackOptions = {
+  // Run git per entry for `stale`. Pass false when the repo may be
+  // unavailable. Defaults to true.
+  checkStale?: boolean;
+  // Run git per entry for `push`. Defaults to `checkStale`.
+  push?: boolean;
+};
 
 export function getParent(pr: PullRequest): PullRequest | null {
   if (!isOpenStatus(pr.status)) return null;
@@ -36,10 +44,11 @@ export function isStale(repoPath: string, parentRef: string, childRef: string): 
 }
 
 // The whole stack `pr` belongs to, flattened depth-first from its root, or
-// null when it isn't stacked (a closed/merged PR never is). `checkStale`
-// runs git per entry, for `stale` and `push`, so pass false when the repo may
-// be unavailable.
-export function getStack(pr: PullRequest, checkStale = true): StackEntry[] | null {
+// null when it isn't stacked (a closed/merged PR never is).
+export function getStack(
+  pr: PullRequest,
+  { checkStale = true, push = checkStale }: StackOptions = {},
+): StackEntry[] | null {
   if (!isOpenStatus(pr.status)) return null;
   const open = listOpenPRs(pr.repo_path);
 
@@ -64,7 +73,7 @@ export function getStack(pr: PullRequest, checkStale = true): StackEntry[] | nul
       base_ref: node.base_ref,
       depth,
       stale: checkStale && parent !== null && isStale(pr.repo_path, parent.head_ref, node.head_ref),
-      push: checkStale ? getPushStatus(pr.repo_path, node.head_ref) : null,
+      push: push ? getPushStatus(pr.repo_path, node.head_ref) : null,
     });
     for (const child of findChildren(node, open)) visit(child, node, depth + 1);
   };

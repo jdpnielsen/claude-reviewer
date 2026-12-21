@@ -8,6 +8,7 @@ import { simpleGit, SimpleGit } from 'simple-git';
 import { planAutosquash, squashMessages, type AutosquashKind } from './autosquash';
 import { PushStatus } from './enum';
 import { parseGitHubRemote } from './github-refs';
+import { BoundedCache, isFullSha } from './memo';
 import type { PushInfo } from './push-status';
 import { shortSha } from './short-sha';
 
@@ -55,6 +56,26 @@ export function isRepoAvailable(repoPath: string): boolean {
 
 const execFileAsync = promisify(execFile);
 
+const MAX_BUFFER = 10 * 1024 * 1024;
+
+// execFile's stdout, with `input` written to the command's stdin.
+function execFileWithInput(
+  file: string,
+  args: string[],
+  cwd: string,
+  input: string,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      file,
+      args,
+      { cwd, encoding: 'utf-8', maxBuffer: MAX_BUFFER },
+      (error, stdout) => (error ? reject(error) : resolve(stdout)),
+    );
+    child.stdin?.end(input);
+  });
+}
+
 // Commit counts by repo path and range. A range between two commit SHAs
 // always has the same commits, so a count is stored for the server's
 // lifetime.
@@ -85,6 +106,43 @@ export async function countCommits(
   return count;
 }
 
+function listCommitsArgs(baseCommit: string, headCommit: string): string[] {
+  return [
+    'log',
+    // NUL-terminates each commit's record instead of the default blank
+    // line, so records split unambiguously even though %b (body) may
+    // itself contain blank lines/newlines - a plain '\n' split (safe when
+    // the format was subject-only) would otherwise fragment a single
+    // commit's body across multiple "records". A literal NUL can't be
+    // embedded in an argv string (Node/execve both reject it), so this
+    // relies on git's own -z flag to emit it in the output instead.
+    '-z',
+    '--reverse',
+    `--format=%H${FIELD_SEP}%s${FIELD_SEP}%b${FIELD_SEP}%an${FIELD_SEP}%aI`,
+    `${baseCommit}..${headCommit}`,
+  ];
+}
+
+function parseCommits(output: string): CommitInfo[] {
+  return output
+    .split('\0')
+    .filter((record) => record.length > 0)
+    .map((record) => {
+      const [sha, message, body, author, date] = record.split(FIELD_SEP);
+      return { sha, shortSha: shortSha(sha), message, body, author, date };
+    });
+}
+
+// listCommits' results by repo path and range, for ranges between two full
+// SHAs, which always have the same commits.
+const commitLists = new BoundedCache<CommitInfo[]>(500);
+
+function commitListKey(repoPath: string, baseCommit: string, headCommit: string): string | null {
+  return isFullSha(baseCommit) && isFullSha(headCommit)
+    ? `${repoPath}\0${baseCommit}..${headCommit}`
+    : null;
+}
+
 /**
  * List the commits in `baseCommit..headCommit`, oldest-first (`--reverse`)
  * so callers can render/step through them in the order they were authored.
@@ -94,33 +152,37 @@ export function listCommits(
   baseCommit: string,
   headCommit: string,
 ): CommitInfo[] {
-  const cwd = repoPath;
-  const output = execFileSync(
-    'git',
-    [
-      'log',
-      // NUL-terminates each commit's record instead of the default blank
-      // line, so records split unambiguously even though %b (body) may
-      // itself contain blank lines/newlines - a plain '\n' split (safe when
-      // the format was subject-only) would otherwise fragment a single
-      // commit's body across multiple "records". A literal NUL can't be
-      // embedded in an argv string (Node/execve both reject it), so this
-      // relies on git's own -z flag to emit it in the output instead.
-      '-z',
-      '--reverse',
-      `--format=%H${FIELD_SEP}%s${FIELD_SEP}%b${FIELD_SEP}%an${FIELD_SEP}%aI`,
-      `${baseCommit}..${headCommit}`,
-    ],
-    { cwd, encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024 },
+  const key = commitListKey(repoPath, baseCommit, headCommit);
+  const cached = key && commitLists.get(key);
+  if (cached) return [...cached];
+  const commits = parseCommits(
+    execFileSync('git', listCommitsArgs(baseCommit, headCommit), {
+      cwd: repoPath,
+      encoding: 'utf-8',
+      maxBuffer: MAX_BUFFER,
+    }),
   );
+  if (key) commitLists.set(key, commits);
+  return [...commits];
+}
 
-  return output
-    .split('\0')
-    .filter((record) => record.length > 0)
-    .map((record) => {
-      const [sha, message, body, author, date] = record.split(FIELD_SEP);
-      return { sha, shortSha: shortSha(sha), message, body, author, date };
-    });
+/** listCommits, running git without blocking the event loop. */
+export async function listCommitsAsync(
+  repoPath: string,
+  baseCommit: string,
+  headCommit: string,
+): Promise<CommitInfo[]> {
+  const key = commitListKey(repoPath, baseCommit, headCommit);
+  const cached = key && commitLists.get(key);
+  if (cached) return [...cached];
+  const { stdout } = await execFileAsync('git', listCommitsArgs(baseCommit, headCommit), {
+    cwd: repoPath,
+    encoding: 'utf-8',
+    maxBuffer: MAX_BUFFER,
+  });
+  const commits = parseCommits(stdout);
+  if (key) commitLists.set(key, commits);
+  return [...commits];
 }
 
 /**
@@ -133,22 +195,64 @@ export function listCommits(
  */
 export function generatedPaths(repoPath: string, ref: string, paths: string[]): string[] {
   if (paths.length === 0) return [];
+  const key = generatedPathsKey(repoPath, ref, paths);
+  const cached = key && generatedPathLists.get(key);
+  if (cached) return [...cached];
   let output: string;
   try {
-    output = execFileSync(
-      'git',
-      ['check-attr', '-z', '--stdin', `--source=${ref}`, 'linguist-generated'],
-      {
-        cwd: repoPath,
-        input: paths.join('\0') + '\0',
-        encoding: 'utf-8',
-        maxBuffer: 10 * 1024 * 1024,
-        stdio: ['pipe', 'pipe', 'pipe'],
-      },
-    );
+    output = execFileSync('git', generatedArgs(ref), {
+      cwd: repoPath,
+      input: paths.join('\0') + '\0',
+      encoding: 'utf-8',
+      maxBuffer: MAX_BUFFER,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
   } catch {
     return [];
   }
+  const generated = parseGenerated(output);
+  if (key) generatedPathLists.set(key, generated);
+  return [...generated];
+}
+
+/** generatedPaths, running git without blocking the event loop. */
+export async function generatedPathsAsync(
+  repoPath: string,
+  ref: string,
+  paths: string[],
+): Promise<string[]> {
+  if (paths.length === 0) return [];
+  const key = generatedPathsKey(repoPath, ref, paths);
+  const cached = key && generatedPathLists.get(key);
+  if (cached) return [...cached];
+  let output: string;
+  try {
+    output = await execFileWithInput('git', generatedArgs(ref), repoPath, paths.join('\0') + '\0');
+  } catch {
+    return [];
+  }
+  const generated = parseGenerated(output);
+  if (key) generatedPathLists.set(key, generated);
+  return [...generated];
+}
+
+const generatedArgs = (ref: string): string[] => [
+  'check-attr',
+  '-z',
+  '--stdin',
+  `--source=${ref}`,
+  'linguist-generated',
+];
+
+// generatedPaths' results by repo path, commit and paths, for a full SHA,
+// whose .gitattributes files don't change.
+const generatedPathLists = new BoundedCache<string[]>(200);
+
+function generatedPathsKey(repoPath: string, ref: string, paths: string[]): string | null {
+  return isFullSha(ref) ? `${repoPath}\0${ref}\0${paths.join('\0')}` : null;
+}
+
+function parseGenerated(output: string): string[] {
   // With -z, each path is printed as `<path>\0<attribute>\0<value>\0`.
   const fields = output.split('\0');
   const generated: string[] = [];
@@ -179,8 +283,22 @@ export function getCommitDiff(repoPath: string, sha: string, options: DiffOption
   return execFileSync('git', diffArgs(`${sha}^..${sha}`, options), {
     cwd,
     encoding: 'utf-8',
-    maxBuffer: 10 * 1024 * 1024,
+    maxBuffer: MAX_BUFFER,
   });
+}
+
+/** getCommitDiff, running git without blocking the event loop. */
+export async function getCommitDiffAsync(
+  repoPath: string,
+  sha: string,
+  options: DiffOptions = {},
+): Promise<string> {
+  const { stdout } = await execFileAsync('git', diffArgs(`${sha}^..${sha}`, options), {
+    cwd: repoPath,
+    encoding: 'utf-8',
+    maxBuffer: MAX_BUFFER,
+  });
+  return stdout;
 }
 
 /**
@@ -199,8 +317,23 @@ export function getRefDiff(
   return execFileSync('git', diffArgs(`${baseRef}...${headRef}`, options), {
     cwd,
     encoding: 'utf-8',
-    maxBuffer: 10 * 1024 * 1024,
+    maxBuffer: MAX_BUFFER,
   });
+}
+
+/** getRefDiff, running git without blocking the event loop. */
+export async function getRefDiffAsync(
+  repoPath: string,
+  baseRef: string,
+  headRef: string,
+  options: DiffOptions = {},
+): Promise<string> {
+  const { stdout } = await execFileAsync('git', diffArgs(`${baseRef}...${headRef}`, options), {
+    cwd: repoPath,
+    encoding: 'utf-8',
+    maxBuffer: MAX_BUFFER,
+  });
+  return stdout;
 }
 
 /** Resolve a ref (branch/tag/sha) to its full commit SHA. */
@@ -365,17 +498,46 @@ export function getBlobHash(repoPath: string, sha: string, filePath: string): st
  * the hash below depend on git's formatting rather than on the message.
  */
 export function getCommitMessage(repoPath: string, sha: string): string | null {
-  const cwd = repoPath;
+  const key = `${repoPath}\0${sha}`;
+  const cached = commitMessages.get(key);
+  if (cached !== undefined) return cached;
+  let message: string;
   try {
-    return execFileSync('git', ['log', '-1', '--format=%B', sha], {
-      cwd,
+    message = execFileSync('git', ['log', '-1', '--format=%B', sha], {
+      cwd: repoPath,
       encoding: 'utf-8',
-      maxBuffer: 10 * 1024 * 1024,
+      maxBuffer: MAX_BUFFER,
     }).trimEnd();
   } catch {
     return null;
   }
+  if (isFullSha(sha)) commitMessages.set(key, message);
+  return message;
 }
+
+/** getCommitMessage, running git without blocking the event loop. */
+export async function getCommitMessageAsync(repoPath: string, sha: string): Promise<string | null> {
+  const key = `${repoPath}\0${sha}`;
+  const cached = commitMessages.get(key);
+  if (cached !== undefined) return cached;
+  let message: string;
+  try {
+    const { stdout } = await execFileAsync('git', ['log', '-1', '--format=%B', sha], {
+      cwd: repoPath,
+      encoding: 'utf-8',
+      maxBuffer: MAX_BUFFER,
+    });
+    message = stdout.trimEnd();
+  } catch {
+    return null;
+  }
+  if (isFullSha(sha)) commitMessages.set(key, message);
+  return message;
+}
+
+// Commit messages by repo path and full SHA. A commit's message is part of
+// what its SHA hashes, so it never changes.
+const commitMessages = new BoundedCache<string>(2000);
 
 /**
  * A fingerprint of a commit's message text, playing exactly the role
@@ -387,7 +549,19 @@ export function getCommitMessage(repoPath: string, sha: string): string | null {
  */
 export function getCommitMessageHash(repoPath: string, sha: string): string | null {
   const message = getCommitMessage(repoPath, sha);
-  if (message === null) return null;
+  return message === null ? null : messageHash(message);
+}
+
+/** getCommitMessageHash, running git without blocking the event loop. */
+export async function getCommitMessageHashAsync(
+  repoPath: string,
+  sha: string,
+): Promise<string | null> {
+  const message = await getCommitMessageAsync(repoPath, sha);
+  return message === null ? null : messageHash(message);
+}
+
+function messageHash(message: string): string {
   return createHash('sha1').update(message, 'utf-8').digest('hex');
 }
 

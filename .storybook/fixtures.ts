@@ -325,6 +325,7 @@ export const stack: StackEntry[] = [
 
 export const prData: PRData = {
   pr,
+  version: 'fixture',
   diff,
   files,
   comments,
@@ -345,5 +346,4 @@ export const prData: PRData = {
   },
   linkedRefs: { prs: [], comments: [], relocatedCommits: {} },
   githubRepo: null,
-  pushStatus,
 };
