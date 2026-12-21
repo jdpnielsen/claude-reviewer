@@ -21,10 +21,13 @@ import {
   type DiffOptions,
   getBlobHash,
   getCommitDiff,
+  getCommitDiffAsync,
   getCommitMessage,
   getCommitMessageHash,
   getRefDiff,
+  getRefDiffAsync,
 } from './git';
+import { createLimiter } from './limit';
 import { PATCH_HASH_PREFIX, fileChanges, isPatchHash, type FileChange } from './patch-hash';
 
 /** The hash of a file the diff doesn't change. */
@@ -47,13 +50,61 @@ function cachedChanges(key: string, diff: () => string): Map<string, FileChange>
     // cached, since a fetch can bring it back.
     return new Map();
   }
+  store(key, changes);
+  return changes;
+}
+
+function store(key: string, changes: Map<string, FileChange>): void {
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
   cache.set(key, changes);
-  return changes;
 }
 
 // The part of a cache key that tells the diffs `options` makes apart.
 const optionsKey = (options: DiffOptions) => (options.ignoreWhitespace ? '\0-w' : '');
+
+const commitKey = (repoPath: string, sha: string, options: DiffOptions = {}) =>
+  `${repoPath}\0${sha}${optionsKey(options)}`;
+
+const rangeKey = (
+  repoPath: string,
+  baseCommit: string,
+  headCommit: string,
+  options: DiffOptions = {},
+) => `${repoPath}\0${baseCommit}...${headCommit}${optionsKey(options)}`;
+
+// At most 4 `git diff`s from prefetchFileChanges run at once, across requests.
+const prefetchLimit = createLimiter(4);
+
+/**
+ * Read the changes of each commit in `commitShas` into the cache that
+ * commitFileChanges and rangeFileChanges read, running `git diff` for
+ * several at once without blocking the event loop. A null sha stands for
+ * the PR's base...head. A commit that isn't in the repo is skipped and not
+ * cached.
+ */
+export async function prefetchFileChanges(
+  repoPath: string,
+  baseCommit: string,
+  headCommit: string,
+  commitShas: (string | null)[],
+): Promise<void> {
+  await Promise.all(
+    [...new Set(commitShas)].map((sha) =>
+      prefetchLimit(async () => {
+        const key = sha ? commitKey(repoPath, sha) : rangeKey(repoPath, baseCommit, headCommit);
+        if (cache.has(key)) return;
+        try {
+          const diff = sha
+            ? await getCommitDiffAsync(repoPath, sha)
+            : await getRefDiffAsync(repoPath, baseCommit, headCommit);
+          store(key, fileChanges(diff));
+        } catch {
+          // Not cached, since a fetch can bring the commit back.
+        }
+      }),
+    ),
+  );
+}
 
 /** The changes of each file a commit's own diff changes. */
 export function commitFileChanges(
@@ -61,7 +112,7 @@ export function commitFileChanges(
   sha: string,
   options: DiffOptions = {},
 ): Map<string, FileChange> {
-  return cachedChanges(`${repoPath}\0${sha}${optionsKey(options)}`, () =>
+  return cachedChanges(commitKey(repoPath, sha, options), () =>
     getCommitDiff(repoPath, sha, options),
   );
 }
@@ -73,7 +124,7 @@ export function rangeFileChanges(
   headCommit: string,
   options: DiffOptions = {},
 ): Map<string, FileChange> {
-  return cachedChanges(`${repoPath}\0${baseCommit}...${headCommit}${optionsKey(options)}`, () =>
+  return cachedChanges(rangeKey(repoPath, baseCommit, headCommit, options), () =>
     getRefDiff(repoPath, baseCommit, headCommit, options),
   );
 }

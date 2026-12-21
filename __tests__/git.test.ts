@@ -19,6 +19,7 @@ import {
   getCommitMessage,
   getCommitMessageAsync,
   generatedPathsAsync,
+  getBlobHash,
 } from '../lib/git';
 
 function runGit(cwd: string, args: string[]): string {
@@ -558,13 +559,16 @@ describe('the async variants and the results cached by full SHA', () => {
     expect(await generatedPathsAsync(repoDir, head, ['dist/x.js', 'a.txt'])).toEqual(['dist/x.js']);
   });
 
-  test('caches commit lists, messages and generated paths read for full SHAs', async () => {
+  test('caches commit lists, messages, generated paths and blob hashes read for full SHAs', async () => {
     const commits = listCommits(repoDir, base, head);
     // A caller changing the list it got leaves the cached one as it was.
     commits.pop();
     expect(getCommitMessage(repoDir, head)).toBe('add a\n\nwith a body');
     expect(generatedPaths(repoDir, head, ['dist/x.js'])).toEqual(['dist/x.js']);
+    const blob = getBlobHash(repoDir, head, 'a.txt');
     removeGit();
+
+    expect(getBlobHash(repoDir, head, 'a.txt')).toBe(blob);
 
     expect(listCommits(repoDir, base, head).map((c) => c.message)).toEqual(['add a']);
     expect((await listCommitsAsync(repoDir, base, head)).map((c) => c.message)).toEqual(['add a']);

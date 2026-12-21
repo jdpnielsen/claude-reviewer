@@ -470,6 +470,9 @@ export function worktreeForBranch(
   return null;
 }
 
+// getBlobHash's results for full SHAs.
+const blobHashes = new BoundedCache<string>(2000);
+
 /**
  * The git blob hash of a file's content as of a specific commit/ref, or null
  * if the file doesn't exist there (deleted, not yet added, or renamed away).
@@ -480,13 +483,18 @@ export function worktreeForBranch(
  * reviewed-files API route) without needing to re-read/diff the file.
  */
 export function getBlobHash(repoPath: string, sha: string, filePath: string): string | null {
-  const cwd = repoPath;
+  const key = isFullSha(sha) ? `${repoPath}\0${sha}\0${filePath}` : null;
+  const cached = key && blobHashes.get(key);
+  if (cached) return cached;
   try {
-    return execFileSync('git', ['rev-parse', '--verify', `${sha}:${filePath}`], {
-      cwd,
+    const hash = execFileSync('git', ['rev-parse', '--verify', `${sha}:${filePath}`], {
+      cwd: repoPath,
       encoding: 'utf-8',
     }).trim();
+    if (key) blobHashes.set(key, hash);
+    return hash;
   } catch {
+    // Not cached, since a fetch can bring the commit in.
     return null;
   }
 }
@@ -1065,6 +1073,12 @@ export function autosquashCommits(
   let tip = git(['merge-base', baseCommit, headCommit]);
   const squashed: SquashedCommit[] = [];
 
+  // The parent of each commit that absorbs nothing, read in one git process:
+  // such a commit is reused as is when its parent is the fold so far.
+  const kept = groups.filter((g) => g.steps.length === 0).map((g) => g.target.sha);
+  const keptParents = kept.length > 0 ? git(['rev-parse', ...kept.map((sha) => `${sha}^`)]) : '';
+  const parents = new Map(keptParents.split('\n').map((parent, i) => [kept[i], parent]));
+
   for (const { target, steps, unmatchedMarker } of groups) {
     const absorbed = steps.map(({ commit, kind }) => ({
       sha: commit.sha,
@@ -1073,7 +1087,7 @@ export function autosquashCommits(
       kind,
     }));
 
-    if (steps.length === 0 && git(['rev-parse', `${target.sha}^`]) === tip) {
+    if (steps.length === 0 && parents.get(target.sha) === tip) {
       squashed.push({
         ...target,
         originalSha: target.sha,
@@ -1155,8 +1169,10 @@ export function autosquashCommits(
     }
   }
 
-  const matchesHead =
-    git(['rev-parse', `${tip}^{tree}`]) === git(['rev-parse', `${headCommit}^{tree}`]);
+  const [tipTree, headTree] = git(['rev-parse', `${tip}^{tree}`, `${headCommit}^{tree}`]).split(
+    '\n',
+  );
+  const matchesHead = tipTree === headTree;
   return { commits: squashed, conflict: null, matchesHead, sourceShas };
 }
 

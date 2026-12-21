@@ -15,7 +15,14 @@ import { relocateComments } from '../lib/comment-relocation';
 import { closeDatabase, createPR, getReviewedFiles, setReviewedFile } from '../lib/database';
 import { getBlobHash } from '../lib/git';
 import { filePatchHashes, sameChanges } from '../lib/patch-hash';
-import { isMarkCurrent, markHash } from '../lib/reviewed-marks';
+import { commitFilePaths } from '../lib/reviewed-cascade';
+import {
+  commitFileChanges,
+  isMarkCurrent,
+  markHash,
+  prefetchFileChanges,
+  rangeFileChanges,
+} from '../lib/reviewed-marks';
 
 function runGit(cwd: string, args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf-8' }).trim();
@@ -211,6 +218,59 @@ describe('reviewed marks across a rebase', () => {
     });
     for (const mark of marks) {
       expect(isMarkCurrent(repoDir, base, partG, mark)).toBe(true);
+    }
+  });
+});
+
+describe('prefetchFileChanges', () => {
+  let repoDir: string;
+  let base: string;
+  let head: string;
+
+  beforeEach(() => {
+    repoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-reviewer-prefetch-repo-'));
+    runGit(repoDir, ['init', '-q', '-b', 'main']);
+    runGit(repoDir, ['config', 'user.email', 'test@example.com']);
+    runGit(repoDir, ['config', 'user.name', 'Test User']);
+    runGit(repoDir, ['config', 'commit.gpgSign', 'false']);
+    fs.writeFileSync(path.join(repoDir, 'f.txt'), lines(3));
+    runGit(repoDir, ['add', 'f.txt']);
+    runGit(repoDir, ['commit', '-q', '-m', 'base']);
+    base = runGit(repoDir, ['rev-parse', 'HEAD']);
+    fs.writeFileSync(path.join(repoDir, 'f.txt'), lines(3, { 2: 'changed' }));
+    fs.writeFileSync(path.join(repoDir, 'g.txt'), 'g\n');
+    runGit(repoDir, ['add', 'f.txt', 'g.txt']);
+    runGit(repoDir, ['commit', '-q', '-m', 'change f, add g']);
+    head = runGit(repoDir, ['rev-parse', 'HEAD']);
+  });
+
+  afterEach(() => {
+    fs.rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  test('reads the changes that commitFileChanges and rangeFileChanges then return without git', async () => {
+    const missing = 'f'.repeat(40);
+    await prefetchFileChanges(repoDir, base, head, [head, null, head, missing]);
+    // With .git gone, every git command fails, so only a cached result is
+    // returned.
+    fs.renameSync(path.join(repoDir, '.git'), path.join(repoDir, 'moved.git'));
+
+    expect([...commitFileChanges(repoDir, head).keys()]).toEqual(['f.txt', 'g.txt']);
+    expect([...rangeFileChanges(repoDir, base, head).keys()]).toEqual(['f.txt', 'g.txt']);
+    expect(commitFilePaths(repoDir, head)).toEqual(['f.txt', 'g.txt']);
+    // The missing commit's diff failed, and nothing was cached for it.
+    expect(commitFilePaths(repoDir, missing)).toEqual([]);
+  });
+
+  test('matches what commitFileChanges reads itself', async () => {
+    const expected = commitFileChanges(repoDir, head);
+    const otherDir = `${repoDir}-copy`;
+    fs.cpSync(repoDir, otherDir, { recursive: true });
+    try {
+      await prefetchFileChanges(otherDir, base, head, [head]);
+      expect(commitFileChanges(otherDir, head)).toEqual(expected);
+    } finally {
+      fs.rmSync(otherDir, { recursive: true, force: true });
     }
   });
 });
